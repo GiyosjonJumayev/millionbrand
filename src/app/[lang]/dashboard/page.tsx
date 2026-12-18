@@ -2,7 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { analyticsFor, logoUrl, placementsFor, type Brand } from "@/lib/brands";
+import { analyticsFor, logoUrl, placementsFor } from "@/lib/brands";
+import { managedBrands } from "@/lib/team";
+import { telegramEnabled } from "@/lib/telegram";
+import { TelegramConnect } from "@/components/TelegramConnect";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
 import { langOf } from "@/i18n/server";
@@ -29,7 +32,12 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
   if (!user) redirect(href(lang, `/login?next=${href(lang, "/dashboard")}`));
   releaseExpired();
   const sp = await props.searchParams;
-  const brands = db().prepare("SELECT * FROM brands WHERE user_id = ? ORDER BY id DESC").all(user.id) as Brand[];
+  const brands = managedBrands(user.id);
+  const unread = (db().prepare(
+    `SELECT COUNT(*) n FROM enquiries e JOIN brands b ON b.id = e.brand_id
+     WHERE e.read_at IS NULL AND (b.user_id = ? OR b.id IN (SELECT brand_id FROM brand_members WHERE user_id = ?))`
+  ).get(user.id, user.id) as { n: number }).n;
+  const tg = db().prepare("SELECT telegram_chat_id FROM users WHERE id = ?").get(user.id) as { telegram_chat_id: string | null };
   const orders = db().prepare(
     `SELECT o.*, b.name brand, p.w, p.h FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
      WHERE o.user_id = ? ORDER BY o.id DESC LIMIT 50`
@@ -48,7 +56,13 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
           <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{d.brands}</h1>
           <p className="mt-1 text-muted">{fill(d.signedIn, { email: user.email })}</p>
         </div>
-        <Link href={href(lang, "/advertise")} className="btn btn-primary">{d.buyMore}</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={href(lang, "/dashboard/inbox")} className="btn btn-ghost">
+            {t.owner.inbox}
+            {unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">{fill(t.owner.unread, { n: unread })}</span>}
+          </Link>
+          <Link href={href(lang, "/advertise")} className="btn btn-primary">{d.buyMore}</Link>
+        </div>
       </div>
 
       {brands.length === 0 && (
@@ -58,6 +72,8 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
           <Link href={href(lang, "/advertise")} className="btn btn-primary mt-5">{t.nav.getSpot}</Link>
         </div>
       )}
+
+      {brands.length > 0 && <div className="mt-6"><TelegramConnect enabled={telegramEnabled()} connected={!!tg.telegram_chat_id} /></div>}
 
       <div className="mt-8 space-y-6">
         {brands.map((b) => {
@@ -72,10 +88,13 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                 <img src={logoUrl(b)} alt="" className="h-14 w-14 rounded-xl border border-line object-contain" />
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate font-display text-xl font-bold">{b.name}</h2>
-                  <p className="text-sm text-muted">{b.status === "live" ? d.live : d.private}</p>
+                  <p className="text-sm text-muted">{b.status === "live" ? d.live : d.private}{b.my_role === "editor" ? ` · ${t.owner.sharedWithYou}` : ""}</p>
                 </div>
                 <Link href={href(lang, `/b/${b.slug}`)} className="btn btn-ghost">{d.view}</Link>
                 <Link href={href(lang, `/dashboard/brand/${b.id}`)} className="btn btn-ghost">{d.edit}</Link>
+                <Link href={href(lang, `/dashboard/brand/${b.id}/stats`)} className="btn btn-ghost">{t.owner.stats}</Link>
+                <Link href={href(lang, `/dashboard/brand/${b.id}/promote`)} className="btn btn-ghost">{t.owner.promote}</Link>
+                <Link href={href(lang, `/dashboard/brand/${b.id}/team`)} className="btn btn-ghost">{t.owner.team}</Link>
               </div>
               <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="min-w-0">

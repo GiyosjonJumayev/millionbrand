@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
-import { db } from "@/lib/db";
 import { logoUrl } from "@/lib/brands";
+import { managedBrands } from "@/lib/team";
 import { AdvertiseFlow } from "@/components/AdvertiseFlow";
 import { langOf } from "@/i18n/server";
 import { href } from "@/i18n/config";
@@ -18,7 +18,7 @@ export default async function Advertise(props: PageProps<"/[lang]/advertise">) {
   const pkg = typeof sp.pkg === "string" ? sp.pkg : "business";
   const user = await currentUser();
   if (!user) redirect(href(lang, `/register?next=${encodeURIComponent(href(lang, `/advertise?pkg=${pkg}`))}`));
-  const brands = (db().prepare("SELECT id, name, status, logo_version FROM brands WHERE user_id = ? ORDER BY id DESC").all(user.id) as { id: number; name: string; status: string; logo_version: number }[])
+  const brands = managedBrands(user.id)
     .map((b) => ({ id: b.id, name: b.name, status: b.status, logo: logoUrl(b) }));
   return <AdvertiseFlow initialPkg={pkg} brands={brands} />;
 }
