@@ -12,8 +12,8 @@ export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/brands/
   const b = sanitizeBrand(JSON.parse(String(form.get("data") ?? "{}")));
   const d = db();
   d.prepare(
-    `UPDATE brands SET name=?, tagline=?, description=?, category=?, country=?, city=?, website=?, email=?, phone=?, address=?, socials=?, updated_at=datetime('now') WHERE id=?`
-  ).run(b.name, b.tagline, b.description, b.category, b.country, b.city, b.website, b.email, b.phone, b.address, b.socials, id);
+    `UPDATE brands SET name=?, tagline=?, description=?, category=?, country=?, city=?, website=?, email=?, phone=?, address=?, socials=?, main_lang=?, i18n=?, updated_at=datetime('now') WHERE id=?`
+  ).run(b.name, b.tagline, b.description, b.category, b.country, b.city, b.website, b.email, b.phone, b.address, b.socials, b.main_lang, b.i18n, id);
   saveItems(id, b.items);
   const logo = form.get("logo");
   if (logo instanceof File && logo.size) {

@@ -164,6 +164,17 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 `;
 
+/** Additive migrations for databases created by earlier versions. */
+function migrate(db: Database.Database) {
+  const has = (table: string, col: string) =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === col);
+  // Phase 1: brand content in three languages.
+  if (!has("brands", "main_lang")) db.exec("ALTER TABLE brands ADD COLUMN main_lang TEXT NOT NULL DEFAULT 'en'");
+  if (!has("brands", "i18n")) db.exec("ALTER TABLE brands ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
+  if (!has("products_services", "i18n")) db.exec("ALTER TABLE products_services ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
+  if (!has("users", "lang")) db.exec("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'uz'");
+}
+
 type G = typeof globalThis & { __mbdb?: Database.Database };
 
 function open(): Database.Database {
@@ -172,7 +183,10 @@ function open(): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 5000");
+  // SQLite's lower() only folds ASCII; search needs Cyrillic and Uzbek letters folded too.
+  db.function("ulower", { deterministic: true }, (v: unknown) => (v == null ? null : String(v).toLowerCase()));
   db.exec(SCHEMA);
+  migrate(db);
   const empty = (db.prepare("SELECT COUNT(*) n FROM users").get() as { n: number }).n === 0;
   if (empty) seedDatabase(db);
   return db;

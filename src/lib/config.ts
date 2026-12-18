@@ -32,22 +32,11 @@ export const PACKAGES: Package[] = [
 export const units = (w: number, h: number) => w * h;
 export const priceCents = (w: number, h: number) => units(w, h) * UNIT_PRICE_CENTS;
 
-export const money = (cents: number) =>
-  "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0 });
+export const money = (cents: number, locale = "en-US") =>
+  "$" + (cents / 100).toLocaleString(locale, { minimumFractionDigits: cents % 100 ? 2 : 0 });
 
+/** Category slugs. Their names in each language live in the dictionaries (t.categories). */
 export const CATEGORIES = [
-  { slug: "technology", name: "Technology" },
-  { slug: "food-drink", name: "Food & drink" },
-  { slug: "fashion", name: "Fashion" },
-  { slug: "travel", name: "Travel & hospitality" },
-  { slug: "health", name: "Health & beauty" },
-  { slug: "finance", name: "Finance" },
-  { slug: "education", name: "Education" },
-  { slug: "home", name: "Home & construction" },
-  { slug: "auto", name: "Automotive" },
-  { slug: "services", name: "Business services" },
-  { slug: "retail", name: "Retail" },
-  { slug: "media", name: "Media & entertainment" },
-];
-
-export const categoryName = (slug: string) => CATEGORIES.find((c) => c.slug === slug)?.name ?? slug;
+  "technology", "food-drink", "fashion", "travel", "health", "finance",
+  "education", "home", "auto", "services", "retail", "media",
+].map((slug) => ({ slug }));
