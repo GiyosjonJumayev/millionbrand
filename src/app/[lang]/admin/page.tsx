@@ -7,6 +7,8 @@ import { langOf } from "@/i18n/server";
 import { ago, duration, fill, href, INTL, num, parseTime } from "@/i18n/config";
 import { ReviewActions, BrandToggles, ReportActions } from "@/components/AdminActions";
 import { VerificationActions } from "@/components/AdminTrust";
+import { ReviewDecision } from "@/components/AdminGrowth";
+import { Stars } from "@/components/Community";
 import { AdminNav } from "@/components/AdminNav";
 import { screenBrand } from "@/lib/screening";
 import type { Verification } from "@/lib/verification";
@@ -42,6 +44,10 @@ export default async function Admin(props: PageProps<"/[lang]/admin">) {
     `SELECT AVG((julianday(closed_at) - julianday(created_at)) * 86400000) ms, COUNT(*) n FROM reports WHERE closed_at IS NOT NULL AND closed_at > datetime('now', '-30 days')`
   ).get() as { ms: number | null; n: number };
   const flagText = tr.flags as Record<string, string>;
+  const pendingReviews = d.prepare(
+    `SELECT r.id, r.rating, r.body, r.created_at, b.name, b.slug, u.email FROM reviews r JOIN brands b ON b.id = r.brand_id JOIN users u ON u.id = r.user_id
+     WHERE r.status = 'pending' ORDER BY r.id LIMIT 50`
+  ).all() as { id: number; rating: number; body: string; created_at: string; name: string; slug: string; email: string }[];
   const reports = d.prepare(
     "SELECT r.*, b.name, b.slug, b.status bstatus, b.id bid FROM reports r JOIN brands b ON b.id = r.brand_id WHERE r.status = 'open' ORDER BY r.id DESC"
   ).all() as { id: number; reason: string; details: string; created_at: string; name: string; slug: string; bstatus: string; bid: number }[];
@@ -107,6 +113,22 @@ export default async function Admin(props: PageProps<"/[lang]/admin">) {
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="mt-12">
+        <h2 className="font-display text-2xl font-bold">{t.growth.reviewQueue}</h2>
+        {pendingReviews.length === 0 && <p className="mt-4 rounded-xl bg-paper p-5">{t.growth.reviewQueueEmpty}</p>}
+        <ul className="mt-4 space-y-3">
+          {pendingReviews.map((r) => (
+            <li key={r.id} className="card flex flex-wrap items-start gap-4 p-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2"><Stars value={r.rating} /><Link href={href(lang, `/b/${r.slug}`)} className="font-semibold hover:underline">{r.name}</Link><span className="text-sm text-muted">{r.email} · {ago(r.created_at, lang)}</span></div>
+                <p className="mt-1 whitespace-pre-line text-[15px]">{r.body}</p>
+              </div>
+              <ReviewDecision id={r.id} />
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="mt-12">

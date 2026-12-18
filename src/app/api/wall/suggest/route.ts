@@ -14,7 +14,7 @@ export const GET = handle(async (req: NextRequest) => {
     return Response.json({ free: isFree(r) });
   }
   validateRect({ x: 0, y: 0, w, h });
-  const spot = suggestSpot(w, h, Number(p.get("cx") ?? 500), Number(p.get("cy") ?? 500));
+  const spot = suggestSpot(w, h, Number(p.get("cx") ?? 500), Number(p.get("cy") ?? 500), p.get("zone") === "centre" ? "centre" : "standard");
   if (!spot) throw new HttpError(404, "No free space of that size is left.");
   return Response.json(spot);
 });

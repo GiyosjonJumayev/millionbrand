@@ -3,6 +3,7 @@ import { Inter, Outfit } from "next/font/google";
 import "../globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { RefCapture } from "@/components/RefCapture";
 import { I18nProvider } from "@/i18n/client";
 import { LOCALES } from "@/i18n/config";
 import { langOf, alternates } from "@/i18n/server";
@@ -35,6 +36,7 @@ export default async function RootLayout(props: LayoutProps<"/[lang]">) {
           <Header lang={lang} t={t} />
           <main id="main" tabIndex={-1} className="flex-1 outline-none">{props.children}</main>
           <Footer lang={lang} t={t} />
+          <RefCapture />
         </I18nProvider>
       </body>
     </html>

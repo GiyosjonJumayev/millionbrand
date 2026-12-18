@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { BrandTabs } from "@/components/BrandTabs";
 import { CopyField } from "@/components/CopyField";
+import { UpgradeBuy } from "@/components/Upgrades";
+import { activeSponsors, nextSponsorStart } from "@/lib/growth";
+import { CENTRE, FEATURED_WEEK_CENTS, SPONSOR_WEEK_CENTS, money } from "@/lib/config";
+import { db } from "@/lib/db";
 import { langOf } from "@/i18n/server";
-import { fill, href, LOCALES, LOCALE_NAMES, isLocale } from "@/i18n/config";
+import { fill, href, INTL, LOCALES, LOCALE_NAMES, isLocale } from "@/i18n/config";
 import { brandPage } from "../guard";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -20,6 +24,12 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
   const qrLang = isLocale(sp.qr) ? sp.qr : lang;
   const site = process.env.SITE_URL ?? "http://localhost:3000";
   const page = `${site}/${qrLang}/b/${brand.slug}`;
+  const g = t.growth;
+  const m = (c: number) => money(c, INTL[lang]);
+  const featuredUntil = (db().prepare("SELECT CASE WHEN featured_until > datetime('now') THEN featured_until END f FROM brands WHERE id = ?").get(brand.id) as { f: string | null }).f;
+  const sponsor = activeSponsors()[brand.category];
+  const nextStart = nextSponsorStart(brand.category);
+  const catName = (t.categories as Record<string, string>)[brand.category];
   const badge = `<a href="${site}/${lang}/b/${brand.slug}" target="_blank" rel="noopener"><img src="${site}/api/badge/${brand.slug}?lang=${lang}" width="240" height="56" alt="${esc(`${o.badgeLine}: ${brand.name}`)}"></a>`;
 
   return (
@@ -30,7 +40,35 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
         {brand.status !== "live" ? (
           <p className="mt-6 rounded-xl bg-paper p-5">{t.dashboard.private}</p>
         ) : (
-          <div className="mt-8 grid gap-6 lg:grid-cols-2">
+          <>
+          <h2 className="mt-8 font-display text-2xl font-bold">{g.boostTitle}</h2>
+          <p className="mt-1 text-muted">{g.boostLead}</p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <section className="card p-5">
+              <h3 className="font-display text-xl font-bold">{g.featuredTitle}</h3>
+              <p className="mt-1 text-[15px] text-muted">{g.featuredText}</p>
+              {featuredUntil && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{fill(g.featuredUntil, { date: featuredUntil.slice(0, 10) })}</p>}
+              <UpgradeBuy brandId={brand.id} kind="featured" weekPrice={m(FEATURED_WEEK_CENTS)} />
+            </section>
+            <section className="card p-5">
+              <h3 className="font-display text-xl font-bold">{fill(g.sponsorTitle, { category: catName })}</h3>
+              <p className="mt-1 text-[15px] text-muted">{g.sponsorText}</p>
+              <p className="mt-3 text-sm">{sponsor ? fill(sponsor.brandId === brand.id ? g.sponsorYou : g.sponsorNow, { name: sponsor.name, date: nextStart.slice(0, 10) }) : g.sponsorFree}</p>
+              <UpgradeBuy brandId={brand.id} kind="sponsor" weekPrice={m(SPONSOR_WEEK_CENTS)} />
+            </section>
+            <section className="card p-5">
+              <h3 className="font-display text-xl font-bold">{g.growTitle}</h3>
+              <p className="mt-1 text-[15px] text-muted">{g.growText}</p>
+              <Link href={href(lang, `/advertise?brand=${brand.id}&grow=1&pkg=medium`)} className="btn btn-ghost mt-4">{g.growCta}</Link>
+            </section>
+            <section className="card p-5">
+              <h3 className="font-display text-xl font-bold">{g.centreTitle}</h3>
+              <p className="mt-1 text-[15px] text-muted">{fill(g.centreText, { x: CENTRE.multiplier })}</p>
+              <Link href={href(lang, `/advertise?brand=${brand.id}&zone=centre&pkg=medium`)} className="btn btn-ghost mt-4">{g.centreCta}</Link>
+            </section>
+          </div>
+          <h2 className="mt-12 font-display text-2xl font-bold">{g.shareTitle}</h2>
+          <div className="mt-4 grid gap-6 lg:grid-cols-2">
             <section className="card p-5">
               <h2 className="font-display text-xl font-bold">{o.qrTitle}</h2>
               <p className="mt-1 text-[15px] text-muted">{o.qrText}</p>
@@ -59,6 +97,7 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
               </section>
             </div>
           </div>
+          </>
         )}
       </div>
     </>

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { Honeypot } from "./Honeypot";
+import { storedRef } from "./RefCapture";
 
 export function AuthForm({ mode, demoHint }: { mode: "login" | "register"; demoHint?: boolean }) {
   const router = useRouter();
@@ -25,7 +26,9 @@ export function AuthForm({ mode, demoHint }: { mode: "login" | "register"; demoH
     setBusy(true);
     setError("");
     const url = mfa ? "/api/auth/2fa" : `/api/auth/${mode}`;
-    const res = await fetch(url, { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))) });
+    const data: Record<string, unknown> = Object.fromEntries(new FormData(e.currentTarget));
+    if (mode === "register" && !mfa) data.ref = storedRef();
+    const res = await fetch(url, { method: "POST", body: JSON.stringify(data) });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json.mfa) {
       setMfa(true);

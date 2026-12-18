@@ -1,6 +1,7 @@
 import { db, audit } from "./db";
-import { GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceCents, units } from "./config";
+import { CENTRE, GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceStep, quoteCents, units } from "./config";
 import { HttpError } from "./auth";
+import { activateUpgrade, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -18,6 +19,16 @@ export function validateRect(r: Rect) {
 export function releaseExpired() {
   const d = db();
   const now = new Date().toISOString();
+  // Upgrade orders hold no wall space, only a sponsorship slot and credit.
+  const staleUpgrades = d.prepare("SELECT id FROM orders WHERE kind != 'placement' AND status = 'pending' AND expires_at < ?").all(now) as { id: number }[];
+  if (staleUpgrades.length)
+    d.transaction(() => {
+      for (const { id } of staleUpgrades) {
+        d.prepare("UPDATE orders SET status = 'expired' WHERE id = ?").run(id);
+        releaseSponsorship(id);
+        returnCredit(id);
+      }
+    })();
   const stale = d
     .prepare("SELECT id FROM placements WHERE status = 'reserved' AND expires_at < ?")
     .all(now) as { id: number }[];
@@ -26,7 +37,11 @@ export function releaseExpired() {
     for (const { id } of stale) {
       d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(id);
       d.prepare("UPDATE placements SET status = 'expired' WHERE id = ?").run(id);
-      d.prepare("UPDATE orders SET status = 'expired' WHERE placement_id = ? AND status = 'pending'").run(id);
+      const orders = d.prepare("SELECT id FROM orders WHERE placement_id = ? AND kind = 'placement' AND status = 'pending'").all(id) as { id: number }[];
+      for (const o of orders) {
+        d.prepare("UPDATE orders SET status = 'expired' WHERE id = ?").run(o.id);
+        returnCredit(o.id);
+      }
     }
   })();
 }
@@ -63,19 +78,51 @@ export function reserve(userId: number, brandId: number, r: Rect) {
   releaseExpired();
   const d = db();
   const expires = new Date(Date.now() + RESERVATION_MINUTES * 60_000).toISOString();
-  return d.transaction(() => {
+  const list = quoteCents(r, priceStep(inventoryStats().sold).unitCents);
+  const result = d.transaction(() => {
     const p = d
       .prepare("INSERT INTO placements (brand_id, x, y, w, h, status, expires_at) VALUES (?,?,?,?,?, 'reserved', ?)")
       .run(brandId, r.x, r.y, r.w, r.h, expires);
     const placementId = Number(p.lastInsertRowid);
     claimUnits(placementId, r);
     const o = d
-      .prepare("INSERT INTO orders (user_id, placement_id, units, amount_cents, amount_uzs, status) VALUES (?,?,?,?,?, 'pending')")
-      .run(userId, placementId, units(r.w, r.h), priceCents(r.w, r.h), centsToUzs(priceCents(r.w, r.h)));
+      .prepare("INSERT INTO orders (user_id, placement_id, units, amount_cents, list_cents, amount_uzs, status) VALUES (?,?,?,?,?,?, 'pending')")
+      .run(userId, placementId, units(r.w, r.h), list, list, centsToUzs(list));
     const orderId = Number(o.lastInsertRowid);
-    audit(userId, "reserve", "placement", placementId, { ...r, orderId });
-    return { orderId, placementId, expiresAt: expires };
+    const credit = useCredit(orderId, userId, list);
+    if (credit) d.prepare("UPDATE orders SET credit_cents = ?, amount_cents = ?, amount_uzs = ? WHERE id = ?").run(credit, list - credit, centsToUzs(list - credit), orderId);
+    audit(userId, "reserve", "placement", placementId, { ...r, orderId, list, credit });
+    return { orderId, placementId, expiresAt: expires, amount: list - credit };
   })();
+  // Fully paid with credit: nothing to collect.
+  if (result.amount === 0) markOrderPaid(result.orderId, "credit", `credit_${result.orderId}`);
+  return result;
+}
+
+/**
+ * Opens an order for an upgrade of a brand already on the wall. The order points at the
+ * brand's live placement only to keep one orders table; it never touches wall units.
+ */
+export function reserveUpgrade(userId: number, brandId: number, kind: "featured" | "sponsor", weeks: number, category: string, weekCents: number) {
+  releaseExpired();
+  const d = db();
+  const p = d.prepare("SELECT id FROM placements WHERE brand_id = ? AND status = 'live' ORDER BY id DESC LIMIT 1").get(brandId) as { id: number } | undefined;
+  if (!p) throw new HttpError(400, "Upgrades are for brands that are already on the wall.");
+  const list = weekCents * weeks;
+  const expires = new Date(Date.now() + RESERVATION_MINUTES * 60_000).toISOString();
+  const result = d.transaction(() => {
+    const o = d.prepare(
+      "INSERT INTO orders (user_id, placement_id, units, amount_cents, list_cents, amount_uzs, status, kind, meta, expires_at) VALUES (?,?,0,?,?,?, 'pending', ?, ?, ?)"
+    ).run(userId, p.id, list, list, centsToUzs(list), kind, JSON.stringify({ brandId, weeks, category }), expires);
+    const orderId = Number(o.lastInsertRowid);
+    if (kind === "sponsor") holdSponsorship(orderId, brandId, category, weeks);
+    const credit = useCredit(orderId, userId, list);
+    if (credit) d.prepare("UPDATE orders SET credit_cents = ?, amount_cents = ?, amount_uzs = ? WHERE id = ?").run(credit, list - credit, centsToUzs(list - credit), orderId);
+    audit(userId, `reserve_${kind}`, "brand", brandId, { orderId, weeks, category, list, credit });
+    return { orderId, expiresAt: expires, amount: list - credit };
+  })();
+  if (result.amount === 0) markOrderPaid(result.orderId, "credit", `credit_${result.orderId}`);
+  return result;
 }
 
 /**
@@ -85,16 +132,30 @@ export function reserve(userId: number, brandId: number, r: Rect) {
 export function markOrderPaid(orderId: number, provider: string, providerRef: string) {
   const d = db();
   return d.transaction(() => {
-    const o = d.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as
-      | { id: number; placement_id: number; amount_cents: number; status: string; user_id: number }
-      | undefined;
+    const o = d.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as OrderRow | undefined;
     if (!o) throw new HttpError(404, "Order not found.");
     if (o.status === "paid") return { already: true };
+    if (o.status === "expired" && !reapplyCredit(orderId)) {
+      // Paid after the hold lapsed and the credit it used is gone: record the money and flag for refund.
+      d.prepare("INSERT OR IGNORE INTO payments (order_id, provider, provider_ref, amount_cents, status) VALUES (?,?,?,?, 'succeeded')").run(orderId, provider, providerRef, o.amount_cents);
+      d.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(orderId);
+      if (o.kind === "placement") d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ? AND status = 'expired'").run(o.placement_id);
+      audit(o.user_id, "paid_after_expiry_needs_refund", "order", orderId, {});
+      return { needsRefund: true };
+    }
 
     d.prepare(
       `INSERT INTO payments (order_id, provider, provider_ref, amount_cents, status) VALUES (?,?,?,?, 'succeeded')
        ON CONFLICT(provider, provider_ref) DO UPDATE SET status = 'succeeded', updated_at = datetime('now')`
     ).run(orderId, provider, providerRef, o.amount_cents);
+
+    if (o.kind !== "placement") {
+      d.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(orderId);
+      activateUpgrade(o);
+      rewardReferral(o.user_id, orderId);
+      audit(o.user_id, "paid", "order", orderId, { provider, providerRef, kind: o.kind });
+      return { ok: true };
+    }
 
     const p = d.prepare("SELECT * FROM placements WHERE id = ?").get(o.placement_id) as Rect & { status: string; id: number };
     if (p.status === "expired") {
@@ -104,12 +165,14 @@ export function markOrderPaid(orderId: number, provider: string, providerRef: st
       } catch {
         d.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(orderId);
         d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ?").run(p.id);
+        returnCredit(orderId);
         audit(o.user_id, "paid_after_expiry_needs_refund", "order", orderId, {});
         return { needsRefund: true };
       }
     }
     d.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(orderId);
     d.prepare("UPDATE placements SET status = 'in_review', expires_at = NULL WHERE id = ?").run(p.id);
+    rewardReferral(o.user_id, orderId);
     audit(o.user_id, "paid", "order", orderId, { provider, providerRef });
     return { ok: true };
   })();
@@ -124,9 +187,20 @@ export function markOrderPaid(orderId: number, provider: string, providerRef: st
 export function ensureHeld(orderId: number, minutes = 30): boolean {
   const d = db();
   return d.transaction(() => {
-    const o = d.prepare("SELECT status, placement_id FROM orders WHERE id = ?").get(orderId) as { status: string; placement_id: number } | undefined;
+    const o = d.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as OrderRow | undefined;
     if (!o) return false;
     const until = new Date(Date.now() + minutes * 60_000).toISOString();
+    if (o.kind !== "placement") {
+      if (o.status === "pending") {
+        d.prepare("UPDATE orders SET expires_at = MAX(expires_at, ?) WHERE id = ?").run(until, orderId);
+        return true;
+      }
+      if (o.status !== "expired" || !reapplyCredit(orderId)) return false;
+      const meta = JSON.parse(o.meta) as { brandId: number; weeks: number; category: string };
+      if (o.kind === "sponsor") holdSponsorship(orderId, meta.brandId, meta.category, meta.weeks);
+      d.prepare("UPDATE orders SET status = 'pending', expires_at = ? WHERE id = ?").run(until, orderId);
+      return true;
+    }
     if (o.status === "pending") {
       d.prepare("UPDATE placements SET expires_at = MAX(expires_at, ?) WHERE id = ? AND status = 'reserved'").run(until, o.placement_id);
       return true;
@@ -138,6 +212,7 @@ export function ensureHeld(orderId: number, minutes = 30): boolean {
     } catch {
       return false;
     }
+    if (!reapplyCredit(orderId)) throw new HttpError(409, "This order can no longer be paid."); // rolls back the units
     d.prepare("UPDATE placements SET status = 'reserved', expires_at = ? WHERE id = ?").run(until, p.id);
     d.prepare("UPDATE orders SET status = 'pending' WHERE id = ?").run(orderId);
     return true;
@@ -148,11 +223,14 @@ export function ensureHeld(orderId: number, minutes = 30): boolean {
 export function cancelUnpaid(orderId: number) {
   const d = db();
   d.transaction(() => {
-    const o = d.prepare("SELECT placement_id FROM orders WHERE id = ? AND status IN ('pending','expired')").get(orderId) as { placement_id: number } | undefined;
+    const o = d.prepare("SELECT placement_id, kind FROM orders WHERE id = ? AND status IN ('pending','expired')").get(orderId) as { placement_id: number; kind: string } | undefined;
     if (!o) return;
-    d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
-    d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ? AND status IN ('reserved','expired')").run(o.placement_id);
+    if (o.kind === "placement") {
+      d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
+      d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ? AND status IN ('reserved','expired')").run(o.placement_id);
+    } else releaseSponsorship(orderId);
     d.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(orderId);
+    returnCredit(orderId);
   })();
 }
 
@@ -163,17 +241,20 @@ export function cancelUnpaid(orderId: number) {
 export function refundOrder(orderId: number, actorId: number | null, note = "") {
   const d = db();
   return d.transaction(() => {
-    const o = d.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as { id: number; status: string; placement_id: number; user_id: number } | undefined;
+    const o = d.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as OrderRow | undefined;
     if (!o) throw new HttpError(404, "Order not found.");
     if (o.status === "refunded") return { already: true, payments: [] as { provider: string; provider_ref: string }[] };
     if (o.status !== "paid") throw new HttpError(400, "Only paid orders can be refunded.");
-    d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
-    d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ?").run(o.placement_id);
+    if (o.kind === "placement") {
+      d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
+      d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ?").run(o.placement_id);
+    } else undoUpgrade(o);
     d.prepare("UPDATE orders SET status = 'refunded', refunded_at = datetime('now') WHERE id = ?").run(orderId);
+    returnCredit(orderId);
     const payments = d.prepare("SELECT provider, provider_ref FROM payments WHERE order_id = ? AND status = 'succeeded'").all(orderId) as { provider: string; provider_ref: string }[];
     d.prepare("UPDATE payments SET status = 'refunded', refunded_at = datetime('now'), updated_at = datetime('now') WHERE order_id = ? AND status = 'succeeded'").run(orderId);
     // A brand with nothing left on the wall goes back to private.
-    d.prepare(
+    if (o.kind === "placement") d.prepare(
       `UPDATE brands SET status = 'draft' WHERE status = 'live' AND id = (SELECT brand_id FROM placements WHERE id = ?)
        AND NOT EXISTS (SELECT 1 FROM placements WHERE brand_id = brands.id AND status = 'live')`
     ).run(o.placement_id);
@@ -186,12 +267,15 @@ export function cancelReservation(userId: number, orderId: number) {
   const d = db();
   d.transaction(() => {
     const o = d.prepare("SELECT * FROM orders WHERE id = ? AND user_id = ? AND status = 'pending'").get(orderId, userId) as
-      | { placement_id: number }
+      | { placement_id: number; kind: string }
       | undefined;
     if (!o) throw new HttpError(404, "No open order to cancel.");
-    d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
-    d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ?").run(o.placement_id);
+    if (o.kind === "placement") {
+      d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
+      d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ?").run(o.placement_id);
+    } else releaseSponsorship(orderId);
     d.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(orderId);
+    returnCredit(orderId);
     audit(userId, "cancel", "order", orderId);
   })();
 }
@@ -212,11 +296,12 @@ export function moderate(adminId: number, placementId: number, decision: "approv
     } else {
       d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(placementId);
       d.prepare("UPDATE placements SET status = 'rejected' WHERE id = ?").run(placementId);
-      d.prepare("UPDATE orders SET status = 'refunded' WHERE placement_id = ? AND status = 'paid'").run(placementId);
-      d.prepare(
-        `UPDATE payments SET status = 'refunded', refunded_at = datetime('now')
-         WHERE order_id IN (SELECT id FROM orders WHERE placement_id = ?)`
-      ).run(placementId);
+      const paid = d.prepare("SELECT id FROM orders WHERE placement_id = ? AND kind = 'placement' AND status = 'paid'").all(placementId) as { id: number }[];
+      for (const o of paid) {
+        d.prepare("UPDATE orders SET status = 'refunded', refunded_at = datetime('now') WHERE id = ?").run(o.id);
+        d.prepare("UPDATE payments SET status = 'refunded', refunded_at = datetime('now') WHERE order_id = ?").run(o.id);
+        returnCredit(o.id);
+      }
     }
     audit(adminId, decision, "placement", placementId, { notes });
   })();
@@ -234,16 +319,21 @@ export function inventoryStats() {
 }
 
 /** Finds the free spot of size w x h nearest the given point, scanning outward. */
-export function suggestSpot(w: number, h: number, cx = GRID / 2, cy = GRID / 2): Rect | null {
+export function suggestSpot(w: number, h: number, cx = GRID / 2, cy = GRID / 2, zone: "standard" | "centre" = "standard"): Rect | null {
   releaseExpired();
   const taken = db()
     .prepare("SELECT x, y, w, h FROM placements WHERE status IN ('reserved','in_review','live')")
     .all() as Rect[];
+  // Standard spots stay out of the centre zone so nobody pays the centre price by surprise;
+  // centre spots must sit fully inside it.
+  if (zone === "standard") taken.push(CENTRE);
+  const inZone = (x: number, y: number) =>
+    zone === "standard" || (x >= CENTRE.x && y >= CENTRE.y && x + w <= CENTRE.x + CENTRE.w && y + h <= CENTRE.y + CENTRE.h);
   const hit = (x: number, y: number) =>
     taken.some((t) => x < t.x + t.w && x + w > t.x && y < t.y + t.h && y + h > t.y);
   // Walk square rings outward from the target so the nearest free spot wins.
   const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
-  const fits = (x: number, y: number) => x >= 0 && y >= 0 && x + w <= GRID && y + h <= GRID && !hit(x, y);
+  const fits = (x: number, y: number) => x >= 0 && y >= 0 && x + w <= GRID && y + h <= GRID && inZone(x, y) && !hit(x, y);
   for (let r = 0; r <= GRID; r++) {
     for (let d = -r; d <= r; d++) {
       const pts: [number, number][] = [[x0 + d, y0 - r], [x0 + d, y0 + r], [x0 - r, y0 + d], [x0 + r, y0 + d]];

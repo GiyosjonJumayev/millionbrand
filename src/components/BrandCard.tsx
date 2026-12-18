@@ -4,7 +4,7 @@ import { href, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict/en";
 import { Verified } from "./Verified";
 
-export function BrandCard({ b, lang, t }: { b: Brand; lang: Locale; t: Dict }) {
+export function BrandCard({ b, lang, t, offer, sponsor }: { b: Brand; lang: Locale; t: Dict; offer?: boolean; sponsor?: boolean }) {
   const { tagline } = localize(b, lang);
   return (
     <Link href={href(lang, `/b/${b.slug}`)} className="card group flex gap-4 p-4 transition hover:border-brand-200 hover:shadow-md">
@@ -16,6 +16,12 @@ export function BrandCard({ b, lang, t }: { b: Brand; lang: Locale; t: Dict }) {
           {b.verified ? <Verified label={t.brand.verified} /> : null}
         </div>
         <div className="text-sm text-muted">{(t.categories as Record<string, string>)[b.category] ?? b.category}{b.city ? ` · ${b.city}` : ""}</div>
+        {(offer || sponsor) && (
+          <div className="mt-1 flex gap-1.5">
+            {sponsor && <span className="rounded-full bg-sun px-2 py-0.5 text-xs font-bold text-ink">{t.growth.sponsored}</span>}
+            {offer && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{t.growth.offerBadge}</span>}
+          </div>
+        )}
         <p className="mt-1 line-clamp-2 text-[15px] text-ink/80">{tagline}</p>
       </div>
     </Link>

@@ -1,3 +1,5 @@
+import { creditBalance } from "@/lib/growth";
+import { orderItem } from "@/components/orderItem";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
@@ -41,7 +43,8 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
   const orders = db().prepare(
     `SELECT o.*, b.name brand, p.w, p.h FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
      WHERE o.user_id = ? ORDER BY o.id DESC LIMIT 50`
-  ).all(user.id) as { id: number; status: string; amount_cents: number; units: number; created_at: string; brand: string; w: number; h: number }[];
+  ).all(user.id) as { id: number; status: string; amount_cents: number; units: number; created_at: string; brand: string; w: number; h: number; kind: string; meta: string }[];
+  const credit = creditBalance(user.id);
 
   return (
     <div className="wrap py-10">
@@ -60,6 +63,10 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
           <Link href={href(lang, "/dashboard/inbox")} className="btn btn-ghost">
             {t.owner.inbox}
             {unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">{fill(t.owner.unread, { n: unread })}</span>}
+          </Link>
+          <Link href={href(lang, "/dashboard/invite")} className="btn btn-ghost">
+            {t.growth.inviteTitle}
+            {credit > 0 && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">{money(credit, INTL[lang])}</span>}
           </Link>
           <Link href={href(lang, "/advertise")} className="btn btn-primary">{d.buyMore}</Link>
         </div>
@@ -148,7 +155,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                     <td className="py-3">#{o.id}</td>
                     <td>{new Date(o.created_at.replace(" ", "T") + "Z").toLocaleDateString(INTL[lang])}</td>
                     <td>{o.brand}</td>
-                    <td>{o.w} × {o.h}</td>
+                    <td>{o.kind === "placement" ? `${o.w} × ${o.h}` : orderItem(o, t)}</td>
                     <td>{money(o.amount_cents, INTL[lang])}</td>
                     <td>{o.status === "pending" ? <Link href={href(lang, `/checkout/${o.id}`)} className="font-semibold text-brand-600 hover:underline">{d.finish}</Link> : d.orderStatus[o.status] ?? o.status}</td>
                     <td>{o.status !== "pending" && <Link href={href(lang, `/receipt/${o.id}`)} className="text-brand-600 hover:underline">{t.pay.receipt}</Link>}</td>

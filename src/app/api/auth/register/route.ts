@@ -1,5 +1,6 @@
 import { db, audit } from "@/lib/db";
 import { claimInvites } from "@/lib/team";
+import { setReferrer } from "@/lib/growth";
 import { createSession, langFrom, handle, hashPassword, HttpError } from "@/lib/auth";
 import { limit, botCheck } from "@/lib/ratelimit";
 
@@ -19,6 +20,7 @@ export const POST = handle(async (req: Request) => {
   audit(id, "register", "user", id);
   db().prepare("UPDATE users SET lang = ? WHERE id = ?").run(lang, id);
   claimInvites(id, e);
+  setReferrer(id, body.ref);
   await createSession(id);
   return Response.json({ ok: true });
 });
