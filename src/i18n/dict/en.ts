@@ -7,6 +7,7 @@ const en = {
     tagline: "Discover. Connect. Grow.",
   },
   nav: {
+    saved: "Saved",
     search: "Search brands, products, cities",
     searchLabel: "Search brands",
     directory: "Directory",
@@ -37,6 +38,12 @@ const en = {
     sample: "Brands on this demo are fictional sample data.",
   },
   wall: {
+    lens: "Highlight on the wall",
+    everything: "Everything",
+    cityLens: "City",
+    hintTitle: "Welcome to the wall",
+    hint: "Drag to move, scroll or pinch to zoom, and click any logo to open its page.",
+    hintOk: "Got it",
     aria: "Interactive logo wall. Drag to move, scroll or pinch to zoom, arrow keys to pan, plus and minus to zoom.",
     loading: "Loading the wall…",
     units: "{n} units · click to open",
@@ -48,6 +55,9 @@ const en = {
     show: "Show",
   },
   home: {
+    brandOfDay: "Brand of the day",
+    newest: "New on the wall",
+    seeAll: "See all",
     title: "One wall. A million brands.",
     lead: "Zoom, pan and click any logo to meet the business behind it. Own a piece of the wall from {price}.",
     brandsLive: "Brands live",
@@ -103,6 +113,11 @@ const en = {
     media: "Media & entertainment",
   },
   brand: {
+    save: "Save",
+    saved: "Saved",
+    share: "Share",
+    copied: "Link copied",
+    showOnWall: "Show on the wall",
     preview: "This is a preview. Your page goes public once your placement is approved.",
     verified: "Verified business",
     edit: "Edit page",
@@ -135,6 +150,8 @@ const en = {
     reported: "Thanks. Our team will review this brand.",
   },
   directory: {
+    city: "City",
+    allCities: "All cities",
     title: "Brand directory",
     results: "Results for “{q}”",
     count: "{n} brands",
@@ -376,6 +393,17 @@ const en = {
     back: "Back to the wall",
   },
   // Server error messages, keyed by the English text the server throws.
+  saved: {
+    title: "Saved brands",
+    lead: "Brands you save are kept on this device.",
+    emptyTitle: "Nothing saved yet",
+    emptyText: "Tap Save on any brand page and it will appear here.",
+    browse: "Browse the directory",
+    remove: "Remove",
+  },
+  a11y: {
+    skip: "Skip to content",
+  },
   errors: {
     "Please sign in first.": "Please sign in first.",
     "Admins only.": "Admins only.",

@@ -34,8 +34,10 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Area | Details |
 |---|---|
 | Logo wall | One `<canvas>` (no DOM node per logo). Spatial index draws only what's on screen; small blocks draw as colour, larger ones load the logo on demand. Drag, wheel, pinch, keyboard, minimap, "find on the wall" search that flies to a brand. |
-| Brand pages | Logo, verified badge, category, story, products and services, website, contact form, socials, report button. |
-| Directory | Search across name, tagline, description, city and products; category chips, country filter, sorting, paging. |
+| Brand pages | Logo, verified badge, category, story, products and services, website, contact form, socials, report button. Save, share, and "show on the wall". Structured data for search engines. |
+| Visitors | Category and city lenses that light up matching brands on the wall, a one-time hint for first visitors, brand of the day, newest brands, saved brands (kept on the device, no account), skip link. |
+| Search engines | `sitemap.xml` with every public page in three languages, `robots.txt`, `hreflang` links, LocalBusiness data on brand pages. Set `SITE_URL` in production. |
+| Directory | Search across name, tagline, description, city and products; category chips, country and city filters, sorting, paging. |
 | Buying space | 7 packages from the doc plus any custom size up to 200 × 200. Click the wall to place it (blue free, red taken) or "find a free spot". Live price, preview with your own logo on the wall. |
 | Inventory safety | Each sold or held unit is a row in `ad_units` with the unit number as primary key, so two buyers can never get the same unit. Reservation, unit claims and order are one transaction. Holds expire after 15 minutes. |
 | Payments | Provider interface. `demo` (default) is a test checkout. `stripe` creates a Stripe Checkout session; only a signed webhook marks an order paid. Payme, Click or Uzum plug in the same way. |

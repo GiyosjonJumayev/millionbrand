@@ -7,6 +7,7 @@ import { langOf, alternates } from "@/i18n/server";
 import { fill, href, LOCALE_NAMES } from "@/i18n/config";
 import { Verified } from "@/components/Verified";
 import { BrandActions } from "@/components/BrandActions";
+import { SaveShare } from "@/components/SaveShare";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +41,23 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
   const socials = Object.entries(JSON.parse(b.socials || "{}") as Record<string, string>);
   const owned = user && user.id === b.user_id;
 
+  // Structured data so search engines can show the business properly.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: b.name,
+    description: l.tagline || l.description.slice(0, 200),
+    image: logoUrl(b),
+    url: b.website || undefined,
+    email: b.email || undefined,
+    telephone: b.phone || undefined,
+    address: b.city || b.country ? { "@type": "PostalAddress", addressLocality: b.city || undefined, addressCountry: b.country || undefined, streetAddress: b.address || undefined } : undefined,
+    sameAs: socials.map(([, url]) => url),
+  };
+
   return (
     <>
+      {b.status === "live" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
       {b.status !== "live" && (
         <div className="bg-sun/30 py-3 text-center text-[15px]">{tb.preview}</div>
       )}
@@ -61,6 +77,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
               {b.city || b.country ? ` · ${[b.city, b.country].filter(Boolean).join(", ")}` : ""}
               {b.verified ? ` · ${tb.verified}` : ""}
             </p>
+            {b.status === "live" && <div className="mt-4"><SaveShare slug={b.slug} name={b.name} onWall={spots.length > 0} /></div>}
           </div>
           {owned && <Link href={href(lang, `/dashboard/brand/${b.id}`)} className="btn bg-white text-ink">{tb.edit}</Link>}
         </div>

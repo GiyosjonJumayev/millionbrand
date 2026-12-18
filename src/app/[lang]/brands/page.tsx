@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandCard } from "@/components/BrandCard";
-import { categoryCounts, countries, searchBrands } from "@/lib/brands";
+import { categoryCounts, countries, searchBrands, topCities } from "@/lib/brands";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, num } from "@/i18n/config";
 
@@ -19,14 +19,14 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
   const cat = t.categories as Record<string, string>;
   const sp = await props.searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-  const q = one(sp.q), category = one(sp.category), country = one(sp.country);
+  const q = one(sp.q), category = one(sp.category), country = one(sp.country), city = one(sp.city);
   const sort = (one(sp.sort) || "size") as "size" | "new" | "name";
   const page = Math.max(1, Number(one(sp.page)) || 1);
-  const { rows, total } = searchBrands({ q, category, country, sort, limit: PER, offset: (page - 1) * PER });
+  const { rows, total } = searchBrands({ q, category, country, city, sort, limit: PER, offset: (page - 1) * PER });
   const cats = categoryCounts();
   const pages = Math.ceil(total / PER);
   const link = (o: Record<string, string | number>) => {
-    const p = new URLSearchParams(Object.entries({ q, category, country, sort, page: 1, ...o }).filter(([, v]) => v !== "" && v !== 1 && v !== "size").map(([k, v]) => [k, String(v)]));
+    const p = new URLSearchParams(Object.entries({ q, category, country, city, sort, page: 1, ...o }).filter(([, v]) => v !== "" && v !== 1 && v !== "size").map(([k, v]) => [k, String(v)]));
     return href(lang, `/brands${p.size ? `?${p}` : ""}`);
   };
 
@@ -37,13 +37,20 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
       </h1>
       <p className="mt-2 text-muted">{total === 1 ? d.countOne : fill(d.count, { n: num(total, lang) })}</p>
 
-      <form action={href(lang, "/brands")} className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_180px_auto]">
+      <form action={href(lang, "/brands")} className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_170px_170px_180px_auto]">
         <div><label htmlFor="dq" className="sr-only">{d.searchLabel}</label><input id="dq" name="q" defaultValue={q} placeholder={d.search} className="input" /></div>
         <div>
           <label htmlFor="dc" className="sr-only">{d.country}</label>
           <select id="dc" name="country" defaultValue={country} className="input">
             <option value="">{d.allCountries}</option>
             {countries().map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="dcity" className="sr-only">{d.city}</label>
+          <select id="dcity" name="city" defaultValue={city} className="input">
+            <option value="">{d.allCities}</option>
+            {topCities(50).map((c) => <option key={c.city} value={c.city}>{c.city}</option>)}
           </select>
         </div>
         <div>
