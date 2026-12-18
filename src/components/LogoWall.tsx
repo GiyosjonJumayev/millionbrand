@@ -28,10 +28,26 @@ type Props = {
 };
 
 const BUCKET = 25; // spatial index cell, in units
+const TILE = 100; // server tile, in units (src/lib/wall.ts)
+const TILES = GRID / TILE;
+const MAX_TILES = 16; // zoomed out further than this many tiles, the overview image stands in
+type Row = [number, number, number, number, number, number, string, string, string, number, string, string];
+const toItem = (r: Row): WallItem => ({ id: r[0], x: r[1], y: r[2], w: r[3], h: r[4], brandId: r[5], slug: r[6], name: r[7], color: r[8], v: r[9], category: r[10], city: r[11] });
+type Data = {
+  version: number; held: Rect[]; index: Map<number, WallItem[]>; ids: Set<number>;
+  tiles: Set<number>; loading: Map<number, Promise<void>>;
+  /** The whole wall, one pixel per unit, and its alpha channel for "is this unit taken". */
+  overview: HTMLCanvasElement | null; occ: Uint8ClampedArray | null;
+  lens: { key: string; img: HTMLImageElement | null } | null;
+};
+const emptyData = (): Data => ({ version: 0, held: [], index: new Map(), ids: new Set(), tiles: new Set(), loading: new Map(), overview: null, occ: null, lens: null });
+const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
 const MIN_SCALE = 0.25, MAX_SCALE = 48;
 
 /**
  * The interactive wall. One <canvas>, never one DOM node per logo, so it stays fast at a million units.
+ * - Zoomed out: one 1000 × 1000 overview image (a pixel per unit) plus the big blocks' logos.
+ * - Zoomed in: the 100 × 100 tiles on screen are fetched and drawn block by block.
  * - Only placements inside the viewport are drawn (spatial buckets).
  * - Level of detail: tiny placements draw as colour, larger ones load their logo image on demand.
  */
@@ -44,7 +60,7 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const view = useRef({ cx: GRID / 2, cy: GRID / 2, scale: 4 });
-  const data = useRef<{ live: WallItem[]; held: Rect[]; index: Map<number, WallItem[]> }>({ live: [], held: [], index: new Map() });
+  const data = useRef<Data>(emptyData());
   const images = useRef(new Map<number, HTMLImageElement | "loading" | "error">());
   const raf = useRef(0);
   const pulse = useRef<{ r: Rect; until: number } | null>(null);
@@ -138,12 +154,25 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
     for (let y = gy0; y <= gy1; y += step) { const Y = Math.round(sy(y)) + 0.5; ctx.moveTo(sx(gx0), Y); ctx.lineTo(sx(gx1), Y); }
     ctx.stroke();
 
+    // Zoomed out, or tiles still on their way: the overview image stands in for the small blocks.
+    const ln = props.current.lens;
+    const tilesOnScreen = tilesIn(vis.x0, vis.y0, vis.x1, vis.y1);
+    const near = tilesOnScreen.length <= MAX_TILES;
+    if (near && data.current.version) ensureTiles(tilesOnScreen);
+    if (!near || tilesOnScreen.some((t) => !data.current.tiles.has(t))) {
+      const ov = ln ? lensOverview(ln) : data.current.overview;
+      if (ov) {
+        ctx.imageSmoothingEnabled = s < 1;
+        ctx.drawImage(ov, sx(0), sy(0), GRID * s, GRID * s);
+        ctx.imageSmoothingEnabled = true;
+      }
+    }
+
     // Held (reserved / in review) areas
     ctx.fillStyle = "#cfd6e4";
     for (const r of data.current.held) if (r.x < vis.x1 && r.x + r.w > vis.x0 && r.y < vis.y1 && r.y + r.h > vis.y0) ctx.fillRect(sx(r.x), sy(r.y), r.w * s, r.h * s);
 
     // Live brands
-    const ln = props.current.lens;
     const inLens = (it: WallItem) => !ln || ((!ln.category || it.category === ln.category) && (!ln.city || (it.city ?? "").toLowerCase() === ln.city.toLowerCase()));
     for (const it of itemsIn(vis.x0, vis.y0, vis.x1, vis.y1)) {
       ctx.globalAlpha = inLens(it) ? 1 : 0.12;
@@ -217,7 +246,7 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
     const M = Math.min(120, W * 0.22), mx = W - M - 12, my = H - M - 12, k = M / GRID;
     ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.fillRect(mx, my, M, M);
     ctx.strokeStyle = "#b9c3d6"; ctx.lineWidth = 1; ctx.strokeRect(mx + 0.5, my + 0.5, M - 1, M - 1);
-    for (const it of data.current.live) { ctx.fillStyle = it.color; ctx.fillRect(mx + it.x * k, my + it.y * k, Math.max(1, it.w * k), Math.max(1, it.h * k)); }
+    if (data.current.overview) ctx.drawImage(data.current.overview, mx, my, M, M);
     ctx.strokeStyle = "#1f47d6"; ctx.lineWidth = 1.5;
     const vx0 = Math.max(0, vis.x0), vy0 = Math.max(0, vis.y0), vx1 = Math.min(GRID, vis.x1), vy1 = Math.min(GRID, vis.y1);
     if (vx1 > vx0 && vy1 > vy0) ctx.strokeRect(mx + vx0 * k, my + vy0 * k, Math.max(2, (vx1 - vx0) * k), Math.max(2, (vy1 - vy0) * k));
@@ -226,8 +255,76 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
   function isFree(r: Rect) {
     if (r.x < 0 || r.y < 0 || r.x + r.w > GRID || r.y + r.h > GRID) return false;
     const clash = (o: Rect) => r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y;
-    return !itemsIn(r.x, r.y, r.x + r.w, r.y + r.h).some(clash) && !data.current.held.some(clash);
+    if (itemsIn(r.x, r.y, r.x + r.w, r.y + r.h).some(clash) || data.current.held.some(clash)) return false;
+    const occ = data.current.occ;
+    if (occ)
+      for (let y = r.y; y < r.y + r.h; y++)
+        for (let x = r.x; x < r.x + r.w; x++) if (occ[(y * GRID + x) * 4 + 3]) return false;
+    return true;
   }
+
+  function tilesIn(x0: number, y0: number, x1: number, y1: number) {
+    const out: number[] = [];
+    const tx0 = Math.max(0, Math.floor(x0 / TILE)), ty0 = Math.max(0, Math.floor(y0 / TILE));
+    const tx1 = Math.min(TILES - 1, Math.floor((x1 - 1e-6) / TILE)), ty1 = Math.min(TILES - 1, Math.floor((y1 - 1e-6) / TILE));
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) out.push(ty * TILES + tx);
+    return out;
+  }
+
+  function addItems(items: WallItem[]) {
+    const d = data.current;
+    for (const it of items) {
+      if (d.ids.has(it.id)) continue;
+      d.ids.add(it.id);
+      for (let by = Math.floor(it.y / BUCKET); by <= Math.floor((it.y + it.h - 1) / BUCKET); by++)
+        for (let bx = Math.floor(it.x / BUCKET); bx <= Math.floor((it.x + it.w - 1) / BUCKET); bx++) {
+          const k = by * 1000 + bx;
+          if (!d.index.has(k)) d.index.set(k, []);
+          d.index.get(k)!.push(it);
+        }
+    }
+  }
+
+  /** Fetches the tiles not loaded yet. Resolves when all of them are in. */
+  function ensureTiles(ts: number[]) {
+    const d = data.current;
+    return Promise.all(ts.filter((t) => !d.tiles.has(t)).map((t) => {
+      let p = d.loading.get(t);
+      if (!p) {
+        p = fetch(`/api/wall/tile/${t}?v=${d.version}`)
+          .then((r) => r.json() as Promise<{ version: number; items: Row[] }>)
+          .then((j) => {
+            if (data.current !== d) return;
+            if (j.version !== d.version) { reloadSoon(); return; }
+            addItems(j.items.map(toItem));
+            d.tiles.add(t);
+            draw();
+          })
+          .catch(() => {})
+          .finally(() => d.loading.delete(t));
+        d.loading.set(t, p);
+      }
+      return p;
+    }));
+  }
+
+  /** The overview with one category or city picked out; the plain one until it arrives. */
+  function lensOverview(l: NonNullable<Lens>) {
+    const d = data.current;
+    const key = `${l.category ?? ""}|${l.city ?? ""}`;
+    if (d.lens?.key !== key) {
+      const entry: Data["lens"] = { key, img: null };
+      d.lens = entry;
+      const q = new URLSearchParams({ v: String(d.version) });
+      if (l.category) q.set("category", l.category);
+      if (l.city) q.set("city", l.city.toLowerCase());
+      loadImage(`/api/wall/overview?${q}`).then((img) => { entry.img = img; draw(); }).catch(() => {});
+    }
+    return d.lens!.img ?? d.overview;
+  }
+
+  const reloadTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  function reloadSoon() { clearTimeout(reloadTimer.current); reloadTimer.current = setTimeout(load, 300); }
 
   function clampView() {
     const v = view.current;
@@ -305,19 +402,25 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
 
   async function load() {
     const res = await fetch("/api/wall", { cache: "no-store" });
-    const json = (await res.json()) as { live: WallItem[]; held: Rect[] };
-    const index = new Map<number, WallItem[]>();
-    for (const it of json.live)
-      for (let by = Math.floor(it.y / BUCKET); by <= Math.floor((it.y + it.h - 1) / BUCKET); by++)
-        for (let bx = Math.floor(it.x / BUCKET); bx <= Math.floor((it.x + it.w - 1) / BUCKET); bx++) {
-          const k = by * 1000 + bx;
-          if (!index.has(k)) index.set(k, []);
-          index.get(k)!.push(it);
-        }
-    data.current = { live: json.live, held: json.held, index };
+    const json = (await res.json()) as { version: number; bigItems: Row[]; held: Rect[] };
+    const d: Data = { ...emptyData(), version: json.version, held: json.held, overview: data.current.overview, occ: data.current.occ };
+    if (d.version !== data.current.version) { d.overview = null; d.occ = null; }
+    data.current = d;
+    addItems(json.bigItems.map(toItem));
     setLoaded(true);
     draw();
     scheduleImpressions();
+    if (!d.overview) {
+      const img = await loadImage(`/api/wall/overview?v=${d.version}`).catch(() => null);
+      if (!img || data.current !== d) return;
+      const cv = document.createElement("canvas");
+      cv.width = GRID; cv.height = GRID;
+      const cx = cv.getContext("2d", { willReadFrequently: true })!;
+      cx.drawImage(img, 0, 0);
+      d.overview = cv;
+      d.occ = cx.getImageData(0, 0, GRID, GRID).data;
+      draw();
+    }
   }
 
   useEffect(() => {
@@ -329,7 +432,7 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
     load();
     const ro = new ResizeObserver(() => { if (canvas.current && box.current) { sizeCanvas(); draw(); } });
     ro.observe(box.current!);
-    return () => { ro.disconnect(); clearTimeout(impTimer.current); cancelAnimationFrame(raf.current); };
+    return () => { ro.disconnect(); clearTimeout(impTimer.current); clearTimeout(reloadTimer.current); cancelAnimationFrame(raf.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -397,6 +500,8 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
         draw();
         return;
       }
+      const under = tilesIn(p.x, p.y, p.x + 0.001, p.y + 0.001);
+      if (under.length && data.current.version && !data.current.tiles.has(under[0])) ensureTiles(under);
       const it = itemsIn(p.x, p.y, p.x + 0.001, p.y + 0.001)[0] ?? null;
       if (it !== hoverRef.current) {
         hoverRef.current = it;
@@ -406,16 +511,18 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
       const r = c.getBoundingClientRect();
       setHover(it ? { item: it, x: e.clientX - r.left, y: e.clientY - r.top } : null);
     }
-    function click(e: PointerEvent) {
+    async function click(e: PointerEvent) {
       const p = toWorld(e.clientX, e.clientY);
       if (props.current.mode === "select") {
         const { w, h } = props.current.size;
         const r = { x: Math.round(p.x - w / 2), y: Math.round(p.y - h / 2), w, h };
         r.x = Math.min(GRID - w, Math.max(0, r.x));
         r.y = Math.min(GRID - h, Math.max(0, r.y));
+        await ensureTiles(tilesIn(r.x, r.y, r.x + r.w, r.y + r.h));
         props.current.onSelect?.(r, isFree(r));
         return;
       }
+      await ensureTiles(tilesIn(p.x, p.y, p.x + 0.001, p.y + 0.001));
       const it = itemsIn(p.x, p.y, p.x + 0.001, p.y + 0.001)[0];
       if (it) {
         // A tap on a tiny logo zooms in first, so people can see what they're opening.

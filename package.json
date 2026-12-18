@@ -12,7 +12,9 @@
     "test:payments": "node tests/payments.mjs",
     "test:trust": "node tests/trust.mjs",
     "admin:reset-2fa": "node scripts/reset-2fa.mjs",
-    "test:growth": "node tests/growth.mjs"
+    "test:growth": "node tests/growth.mjs",
+    "loadtest": "node scripts/loadtest.mjs",
+    "test:scale": "node tests/scale.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

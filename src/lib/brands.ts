@@ -1,4 +1,5 @@
 import { db, today } from "./db";
+import { perWallVersion } from "./memo";
 import { HttpError } from "./auth";
 import { CATEGORIES } from "./config";
 import { LOCALES, isLocale, type Locale } from "@/i18n/config";
@@ -88,28 +89,36 @@ export function featuredBrands(limit = 8) {
 }
 
 export function categoryCounts() {
+  return perWallVersion("categoryCounts", () => {
   const rows = db().prepare("SELECT category, COUNT(*) n FROM brands WHERE status = 'live' GROUP BY category").all() as { category: string; n: number }[];
   return CATEGORIES.map((c) => ({ ...c, n: rows.find((r) => r.category === c.slug)?.n ?? 0 }));
+  });
 }
 
 /** Cities with the most live brands, for the wall's city lens and the directory filter. */
 export function topCities(limit = 8) {
-  return db()
+  return perWallVersion("topCities", () => db()
     .prepare("SELECT city, COUNT(*) n FROM brands WHERE status = 'live' AND city != '' GROUP BY ulower(city) ORDER BY n DESC, city LIMIT ?")
-    .all(limit) as { city: string; n: number }[];
+    .all(limit) as { city: string; n: number }[], String(limit));
 }
 
 export function newestBrands(limit = 6) {
-  return db().prepare("SELECT * FROM brands WHERE status = 'live' ORDER BY created_at DESC, id DESC LIMIT ?").all(limit) as Brand[];
+  return perWallVersion("newestBrands", () =>
+    db().prepare("SELECT * FROM brands WHERE status = 'live' ORDER BY created_at DESC, id DESC LIMIT ?").all(limit) as Brand[], String(limit));
 }
 
 /** One live brand per calendar day, the same for every visitor, rotating through all brands. */
 export function brandOfDay(date = new Date()) {
+  const id = perWallVersion("brandOfDay", () => brandOfDayId(date), date.toISOString().slice(0, 10));
+  return id ? (brandById(id) ?? null) : null;
+}
+
+function brandOfDayId(date: Date) {
   const ids = (db().prepare("SELECT id FROM brands WHERE status = 'live' AND description != '' ORDER BY id").all() as { id: number }[]).map((r) => r.id);
   if (!ids.length) return null;
   const day = Math.floor(date.getTime() / 86_400_000);
   // Multiply by a large prime so neighbouring days are far apart in the list.
-  return brandById(ids[(day * 7919) % ids.length]) ?? null;
+  return ids[(day * 7919) % ids.length];
 }
 
 export function brandsBySlugs(slugs: string[]) {
@@ -123,17 +132,6 @@ export function countries() {
 }
 
 /** Everything the wall needs: live placements with brand info, plus held areas drawn as taken. */
-export function wallData() {
-  const live = db()
-    .prepare(
-      `SELECT p.id, p.x, p.y, p.w, p.h, b.id brandId, b.slug, b.name, b.color, b.logo_version v, b.category, b.city
-       FROM placements p JOIN brands b ON b.id = p.brand_id WHERE p.status = 'live' AND b.status = 'live'`
-    )
-    .all();
-  const held = db().prepare("SELECT x, y, w, h FROM placements WHERE status IN ('reserved','in_review')").all();
-  return { live, held };
-}
-
 const EVENT_TYPES = new Set(["impression", "wall_click", "profile_view", "website_click", "contact_click"]);
 
 export function track(brandIds: number[], type: string) {

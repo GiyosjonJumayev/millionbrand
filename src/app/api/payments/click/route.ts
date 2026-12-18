@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { handleClick } from "@/lib/click";
 import { isEnabled } from "@/lib/payments";
 
@@ -6,5 +7,7 @@ import { isEnabled } from "@/lib/payments";
 export async function POST(req: Request) {
   if (!isEnabled("click")) return new Response("Not found", { status: 404 });
   const form = Object.fromEntries(new URLSearchParams(await req.text())) as Record<string, string>;
-  return Response.json(handleClick(form));
+  const res = handleClick(form);
+  revalidatePath("/[lang]", "page"); // a paid upgrade can change the home page
+  return Response.json(res);
 }

@@ -48,6 +48,9 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Accounts | Email and password (scrypt), http-only session cookies, advertiser and admin roles. Password reset by email (one-hour, single-use link that signs the account out everywhere). Two-step sign-in with an authenticator app, required for admins at launch. |
 | Trust and safety | Business verification: the owner sends legal name, tax number (STIR) and a registration document (kept private, admins only); an approved request gives the verified badge. Automatic checks flag prohibited words (Uzbek, Russian, English), famous trademarks, copycat names or websites, blank logos and missing contacts in the review queue. Rate limits on sign-in, sign-up, password reset, messages, reports and holds; a hidden bot trap on public forms; lock after 5 wrong passwords. |
 | Growth | Rising price: $1 a unit for the first 100,000 sold, then $1.50, $2 and $3 (`PRICE_STEPS` in `config.ts`); the page shows how many units are left at today's price. A 200 × 200 centre zone at double price, with "find a centre spot". Upgrades from the dashboard: featured on the home page or category sponsor by the week, grow a block, buy a centre block. Renewal reminders by email and Telegram before they end. Invite links: the friend's first paid order gives the inviter $10 credit, spent automatically at checkout. Partner and promo codes (percent or fixed, limits, expiry) made by admins. Owner offers with coupon codes, shown as badges on the wall and directory. Customer reviews (one per account, moderated, owner replies) with star ratings in search results. Treasure hunt: admins hide prizes on brand pages and visitors find them. |
+| Scale | The wall comes in three parts: a small summary with the big blocks, one 1000 × 1000 overview image for far zoom, and 100 × 100 tiles loaded only when zoomed in. Overview and tiles are addressed by the wall's version (bumped by database triggers), so browsers, the service worker and a CDN can keep them forever. Unit totals are kept by triggers; home page queries are cached per wall version; the home page itself is cached for 10 seconds and refreshed after any change through the APIs. `npm run loadtest` fills a throwaway copy to a full million units and sends 10,000 visitors. |
+| App | Installable web app: manifest, icons, a service worker that keeps visited public pages and versioned wall data for weak connections, an offline page, and an "Install the app" button (with Add to Home Screen steps on iPhone). |
+| Countries | Uzbekistan, Kazakhstan, Kyrgyzstan and Turkey. A brand's country sets its payment methods (Payme and Click for Uzbekistan, cards elsewhere until Kaspi, Freedom Pay, iyzico and others are connected) and shows prices in tenge, som or lira next to dollars. Admin overview lists each country's methods and rate. Kazakh and Turkish translations of the visitor pages are ready as drafts (`NEXT_PUBLIC_LOCALES`). |
 | Admin tools | Users (search, suspend, reactivate), verification queue, review waiting times, report age and average response time, full audit history with filters, payments, security. |
 
 ## Checks
@@ -59,6 +62,8 @@ npm run e2e                  # in another: browser tests in all three languages
 npm run test:payments        # Payme and Click protocol tests (start the server with the test keys from ci.yml)
 npm run test:trust           # verification, password reset, rate limits, suspension, two-step sign-in
 npm run test:growth          # price steps, centre zone, credit, referrals, promo codes, upgrades, offers, reviews, hunts
+npm run test:scale           # wall tiles and caching, installable app, cached home page, countries
+npm run loadtest             # full million-unit wall, 10,000 visitors (after npm run build; takes a few minutes)
 ```
 
 GitHub Actions runs all of them on every pull request (`.github/workflows/ci.yml`).
@@ -87,6 +92,8 @@ src/lib/screening.ts   automatic checks before review
 src/lib/verification.ts business verification documents
 src/lib/growth.ts      credit, referrals, promo codes, sponsorships, upgrades
 src/lib/community.ts   offers, reviews, treasure hunts
+src/lib/wall.ts        wall summary, tiles and overview image, cached per version
+src/lib/markets.ts     countries: payment methods and local currency
 src/lib/logo.ts        upload validation and processing
 src/lib/seed.ts        fictional sample data
 src/i18n/              languages: dictionaries, routing helpers, Uzbek script conversion
@@ -104,6 +111,14 @@ tests/payments.mjs     payment protocol tests
 
 Schedule `POST /api/cron/daily` once a day with `Authorization: Bearer $CRON_SECRET`. It sends renewal reminders and clears expired holds.
 
-## Still to come (roadmap phase 7)
+## Scale notes
 
-An installable mobile app (PWA), load testing at a full million units, and new countries.
+Measured with `npm run loadtest` on one Node process (4 shared CPU cores, load generator on the same machine). The full results are in the project files.
+
+- Realistic full wall (about 45,000 blocks, 1,000,000 units): 10,000 visitors in 222 s, each loading the home page, the summary, the overview and 9 tiles (120,000 requests). Home page p95 0.9 s, summary p95 0.8 s, tiles p95 1.0 s. 129 of 90,000 tile requests failed, from the 1,800 connections the test machine held open at once.
+- Worst case (a million separate 1 × 1 brands): works without errors, but each tile is about 870 KB and the overview 3.4 MB, so it is slow on phones. If the wall heads that way, use smaller tiles at deep zoom.
+- In production put a CDN in front: overview and tiles with `?v=` are immutable, and the home page sends `s-maxage`. Run several app processes (SQLite allows many readers), and move to PostgreSQL when writes grow.
+
+## Still to come
+
+All seven roadmap phases are in. Next: connect local payment providers in Kazakhstan (Kaspi Pay, Freedom Pay), Kyrgyzstan and Turkey (iyzico, PayTR) once merchant contracts exist; native-speaker review of Uzbek, Russian, Kazakh and Turkish texts; iOS and Android apps if usage of the installed web app justifies them.

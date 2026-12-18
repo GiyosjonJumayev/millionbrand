@@ -2,6 +2,7 @@
 // Start the app first (npm run build && npm start), then: npm run e2e
 // BASE_URL defaults to http://localhost:3000. Uses a fresh or sample database.
 import { chromium } from "playwright";
+import { wallLive } from "./wall-helper.mjs";
 import { fileURLToPath } from "node:url";
 
 // Each test visitor gets its own network address, so rate limits apply per visitor and runs can repeat.
@@ -27,6 +28,9 @@ try {
   ok(r.url().endsWith("/ru"), "a Russian browser lands on /ru");
   ok((await r.getAttribute("html", "lang")) === "ru", "<html lang> follows the page language");
   await r.click("a[hreflang=en]"); await r.waitForURL("**/en");
+  // The switcher stores the choice when its click runs, which can be just after the page
+  // finishes loading on a first visit.
+  await r.waitForFunction(() => document.cookie.includes("mb_lang=en"), null, { timeout: 5000 }).catch(() => {});
   ok(await r.isVisible("text=One wall. A million brands."), "language switcher opens English");
   await r.goto(B + "/brands");
   ok(r.url().includes("/en/brands"), "the chosen language is remembered");
@@ -70,8 +74,7 @@ try {
   await a.click("form button"); await a.waitForURL("**/en/dashboard");
   await a.goto(B + "/en/admin");
   await a.locator("article", { hasText: name }).locator("button:has-text('Approve')").click(); await a.waitForTimeout(800);
-  const wall = await (await a.request.get(B + "/api/wall")).json();
-  const spot = wall.live.find((x) => x.name === name);
+  const spot = (await wallLive(a.request, B)).find((x) => x.name === name);
   ok(spot && /^choyxona-/.test(spot.slug), "approved brand is on the wall, with a Latin web address");
 
   // Brand page per language
