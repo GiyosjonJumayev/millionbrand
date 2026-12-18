@@ -1,0 +1,26 @@
+import { db, audit } from "@/lib/db";
+import { handle, requireUser, HttpError } from "@/lib/auth";
+import { brandById, saveItems, sanitizeBrand } from "@/lib/brands";
+import { processLogoUpload } from "@/lib/logo";
+
+export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/brands/[id]">) => {
+  const user = await requireUser();
+  const id = Number((await ctx.params).id);
+  const brand = brandById(id);
+  if (!brand || (brand.user_id !== user.id && user.role !== "admin")) throw new HttpError(404, "Brand not found.");
+  const form = await req.formData();
+  const b = sanitizeBrand(JSON.parse(String(form.get("data") ?? "{}")));
+  const d = db();
+  d.prepare(
+    `UPDATE brands SET name=?, tagline=?, description=?, category=?, country=?, city=?, website=?, email=?, phone=?, address=?, socials=?, updated_at=datetime('now') WHERE id=?`
+  ).run(b.name, b.tagline, b.description, b.category, b.country, b.city, b.website, b.email, b.phone, b.address, b.socials, id);
+  saveItems(id, b.items);
+  const logo = form.get("logo");
+  if (logo instanceof File && logo.size) {
+    const { file, color } = await processLogoUpload(id, logo);
+    // A new logo on a live brand goes back to review would be stricter; for the MVP admins see it in the audit log.
+    d.prepare("UPDATE brands SET logo_file = ?, color = ?, logo_version = logo_version + 1 WHERE id = ?").run(file, color, id);
+  }
+  audit(user.id, "update", "brand", id, { logoChanged: logo instanceof File && logo.size > 0 });
+  return Response.json({ ok: true });
+});

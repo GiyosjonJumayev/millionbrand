@@ -1,0 +1,164 @@
+import { db, today } from "./db";
+import { HttpError } from "./auth";
+import { CATEGORIES } from "./config";
+
+export type Brand = {
+  id: number; user_id: number; slug: string; name: string; tagline: string; description: string;
+  category: string; country: string; city: string; website: string; email: string; phone: string;
+  address: string; socials: string; color: string; logo_file: string | null; logo_version: number;
+  verified: number; featured: number; status: string; is_sample: number; created_at: string;
+};
+export type Item = { id: number; kind: "product" | "service"; name: string; description: string; price_text: string };
+
+export const logoUrl = (b: Pick<Brand, "id" | "logo_version">) => `/api/logo/${b.id}?v=${b.logo_version}`;
+
+export function brandBySlug(slug: string) {
+  return db().prepare("SELECT * FROM brands WHERE slug = ?").get(slug) as Brand | undefined;
+}
+export function brandById(id: number) {
+  return db().prepare("SELECT * FROM brands WHERE id = ?").get(id) as Brand | undefined;
+}
+export function itemsFor(brandId: number) {
+  return db().prepare("SELECT * FROM products_services WHERE brand_id = ? ORDER BY position, id").all(brandId) as Item[];
+}
+export function placementsFor(brandId: number) {
+  return db()
+    .prepare("SELECT id, x, y, w, h, status, created_at, published_at FROM placements WHERE brand_id = ? AND status NOT IN ('expired','cancelled') ORDER BY id")
+    .all(brandId) as { id: number; x: number; y: number; w: number; h: number; status: string; created_at: string; published_at: string | null }[];
+}
+
+export type SearchOpts = { q?: string; category?: string; country?: string; limit?: number; offset?: number; sort?: "size" | "new" | "name" };
+
+/** Directory search across name, tagline, description, location and products/services. */
+export function searchBrands(o: SearchOpts) {
+  const where = ["b.status = 'live'"];
+  const args: (string | number)[] = [];
+  if (o.q?.trim()) {
+    const like = `%${o.q.trim().toLowerCase()}%`;
+    where.push(`(lower(b.name) LIKE ? OR lower(b.tagline) LIKE ? OR lower(b.description) LIKE ? OR lower(b.city) LIKE ? OR lower(b.country) LIKE ?
+      OR EXISTS (SELECT 1 FROM products_services p WHERE p.brand_id = b.id AND (lower(p.name) LIKE ? OR lower(p.description) LIKE ?)))`);
+    args.push(like, like, like, like, like, like, like);
+  }
+  if (o.category) { where.push("b.category = ?"); args.push(o.category); }
+  if (o.country) { where.push("b.country = ?"); args.push(o.country); }
+  const order = o.sort === "new" ? "b.created_at DESC, b.id DESC" : o.sort === "name" ? "b.name" : "size DESC, b.verified DESC, b.name";
+  const sql = `SELECT b.*, COALESCE((SELECT SUM(w*h) FROM placements p WHERE p.brand_id = b.id AND p.status = 'live'),0) size
+    FROM brands b WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ? OFFSET ?`;
+  const rows = db().prepare(sql).all(...args, o.limit ?? 24, o.offset ?? 0) as (Brand & { size: number })[];
+  const total = (db().prepare(`SELECT COUNT(*) n FROM brands b WHERE ${where.join(" AND ")}`).get(...args) as { n: number }).n;
+  return { rows, total };
+}
+
+export function featuredBrands(limit = 8) {
+  return db()
+    .prepare("SELECT * FROM brands WHERE status = 'live' AND featured = 1 ORDER BY verified DESC, id LIMIT ?")
+    .all(limit) as Brand[];
+}
+
+export function categoryCounts() {
+  const rows = db().prepare("SELECT category, COUNT(*) n FROM brands WHERE status = 'live' GROUP BY category").all() as { category: string; n: number }[];
+  return CATEGORIES.map((c) => ({ ...c, n: rows.find((r) => r.category === c.slug)?.n ?? 0 }));
+}
+
+export function countries() {
+  return (db().prepare("SELECT DISTINCT country FROM brands WHERE status = 'live' AND country != '' ORDER BY country").all() as { country: string }[]).map((r) => r.country);
+}
+
+/** Everything the wall needs: live placements with brand info, plus held areas drawn as taken. */
+export function wallData() {
+  const live = db()
+    .prepare(
+      `SELECT p.id, p.x, p.y, p.w, p.h, b.id brandId, b.slug, b.name, b.color, b.logo_version v, b.category
+       FROM placements p JOIN brands b ON b.id = p.brand_id WHERE p.status = 'live' AND b.status = 'live'`
+    )
+    .all();
+  const held = db().prepare("SELECT x, y, w, h FROM placements WHERE status IN ('reserved','in_review')").all();
+  return { live, held };
+}
+
+const EVENT_TYPES = new Set(["impression", "wall_click", "profile_view", "website_click", "contact_click"]);
+
+export function track(brandIds: number[], type: string) {
+  if (!EVENT_TYPES.has(type)) throw new HttpError(400, "Unknown event.");
+  const st = db().prepare(
+    `INSERT INTO analytics_events (brand_id, day, type, count) VALUES (?,?,?,1)
+     ON CONFLICT(brand_id, day, type) DO UPDATE SET count = count + 1`
+  );
+  const d = today();
+  db().transaction(() => {
+    for (const id of brandIds.slice(0, 500)) st.run(id, d, type);
+  })();
+}
+
+export function analyticsFor(brandId: number, days = 30) {
+  const since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+  const rows = db()
+    .prepare("SELECT day, type, count FROM analytics_events WHERE brand_id = ? AND day >= ? ORDER BY day")
+    .all(brandId, since) as { day: string; type: string; count: number }[];
+  const totals: Record<string, number> = { impression: 0, wall_click: 0, profile_view: 0, website_click: 0, contact_click: 0 };
+  const byDay = new Map<string, Record<string, number>>();
+  for (let i = days - 1; i >= 0; i--) byDay.set(new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), {});
+  for (const r of rows) {
+    totals[r.type] += r.count;
+    const d = byDay.get(r.day);
+    if (d) d[r.type] = r.count;
+  }
+  return { totals, days: [...byDay.entries()].map(([day, v]) => ({ day, impression: v.impression ?? 0, wall_click: v.wall_click ?? 0 })) };
+}
+
+const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const httpsOrEmpty = (v: unknown) => {
+  const s = clean(v, 300);
+  if (!s) return "";
+  const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  try {
+    const u = new URL(withProto);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : "";
+  } catch {
+    return "";
+  }
+};
+
+export type BrandInput = Partial<Record<"name" | "tagline" | "description" | "category" | "country" | "city" | "website" | "email" | "phone" | "address", string>> & {
+  socials?: Record<string, string>;
+  items?: { kind?: string; name?: string; description?: string; price_text?: string }[];
+  rights_confirmed?: boolean;
+};
+
+export function sanitizeBrand(input: BrandInput) {
+  const name = clean(input.name, 80);
+  if (name.length < 2) throw new HttpError(400, "Please enter your business name.");
+  const category = CATEGORIES.some((c) => c.slug === input.category) ? input.category! : "";
+  if (!category) throw new HttpError(400, "Please choose a category.");
+  const email = clean(input.email, 120);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "That email address doesn't look right.");
+  const socials: Record<string, string> = {};
+  for (const k of ["instagram", "facebook", "telegram", "linkedin", "youtube", "x"]) {
+    const v = httpsOrEmpty(input.socials?.[k]);
+    if (v) socials[k] = v;
+  }
+  const items = (input.items ?? [])
+    .map((i) => ({ kind: i.kind === "service" ? "service" : "product", name: clean(i.name, 80), description: clean(i.description, 300), price_text: clean(i.price_text, 40) }))
+    .filter((i) => i.name)
+    .slice(0, 12);
+  return {
+    name, category, email, items, socials: JSON.stringify(socials),
+    tagline: clean(input.tagline, 120), description: clean(input.description, 3000),
+    country: clean(input.country, 60), city: clean(input.city, 60), website: httpsOrEmpty(input.website),
+    phone: clean(input.phone, 40), address: clean(input.address, 200),
+  };
+}
+
+export function uniqueSlug(name: string) {
+  const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "brand";
+  let slug = base, n = 1;
+  while (db().prepare("SELECT 1 FROM brands WHERE slug = ?").get(slug)) slug = `${base}-${++n}`;
+  return slug;
+}
+
+export function saveItems(brandId: number, items: ReturnType<typeof sanitizeBrand>["items"]) {
+  const d = db();
+  d.prepare("DELETE FROM products_services WHERE brand_id = ?").run(brandId);
+  const ins = d.prepare("INSERT INTO products_services (brand_id, kind, name, description, price_text, position) VALUES (?,?,?,?,?,?)");
+  items.forEach((i, k) => ins.run(brandId, i.kind, i.name, i.description, i.price_text, k));
+}
