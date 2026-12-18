@@ -1,0 +1,21 @@
+import Link from "next/link";
+import { href, type Locale } from "@/i18n/config";
+import type { Dict } from "@/i18n/dict/en";
+
+export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "home" | "users" | "payments" | "audit" | "security" }) {
+  const tabs = [
+    ["home", t.admin.title, ""],
+    ["users", t.trust.users, "/users"],
+    ["payments", t.pay.payments, "/payments"],
+    ["audit", t.trust.audit, "/audit"],
+    ["security", t.trust.security, "/security"],
+  ] as const;
+  return (
+    <nav className="flex gap-1 overflow-x-auto" aria-label={t.admin.title}>
+      {tabs.map(([k, label, path]) => (
+        <Link key={k} href={href(lang, `/admin${path}`)} aria-current={active === k ? "page" : undefined}
+          className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${active === k ? "bg-ink text-white" : "text-ink hover:bg-paper"}`}>{label}</Link>
+      ))}
+    </nav>
+  );
+}

@@ -5,11 +5,13 @@
 import crypto from "node:crypto";
 import { request } from "playwright";
 
+// Each test visitor gets its own network address, so rate limits apply per visitor and runs can repeat.
+const fakeIp = () => ({ "x-forwarded-for": `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}` });
 const B = process.env.BASE_URL ?? "http://localhost:3000";
 let failed = 0;
 const ok = (c, m) => { console.log(c ? "ok  " : "FAIL", m); if (!c) failed++; };
 
-const user = await request.newContext({ baseURL: B });
+const user = await request.newContext({ baseURL: B, extraHTTPHeaders: fakeIp() });
 await user.post("/api/auth/login", { data: { email: "demo@millionbrands.test", password: "demo1234" } });
 const brandId = (await (await user.get("/api/wall")).json()).live.find((x) => x.slug === "silk-road-coffee").brandId;
 async function newOrder(w = 2, h = 2) {
@@ -79,7 +81,7 @@ try {
   ok((await orderStatus(o3.id)) === "отменён", "Click: the spot is released");
 
   // Admin: reconciliation, refund, receipt
-  const admin = await request.newContext({ baseURL: B });
+  const admin = await request.newContext({ baseURL: B, extraHTTPHeaders: fakeIp() });
   await admin.post("/api/auth/login", { data: { email: "admin@millionbrands.test", password: process.env.ADMIN_PASSWORD ?? "admin1234" } });
   const csv = await (await admin.get("/api/admin/payments")).text();
   ok(csv.includes(pid) && csv.includes(base.click_trans_id), "Reconciliation lists Payme and Click transactions");
@@ -88,7 +90,7 @@ try {
   ok((await (await admin.get("/api/admin/payments")).text()).includes("refundAtProvider"), "Reconciliation flags a refund still paid at the provider");
   const receipt = await user.get(`/en/receipt/${o.id}`);
   ok(receipt.status() === 200 && (await receipt.text()).includes("Payme"), "Receipt page shows the payment");
-  const stranger = await request.newContext({ baseURL: B });
+  const stranger = await request.newContext({ baseURL: B, extraHTTPHeaders: fakeIp() });
   await stranger.post("/api/auth/register", { data: { name: "Stranger", email: `s${Date.now()}@example.com`, password: "password123" } });
   ok((await stranger.get(`/en/receipt/${o.id}`)).status() === 404, "Receipts are private");
 } catch (e) {

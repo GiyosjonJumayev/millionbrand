@@ -1,0 +1,77 @@
+import fs from "node:fs";
+import path from "node:path";
+import sharp from "sharp";
+import { db, UPLOAD_DIR } from "./db";
+import type { Brand } from "./brands";
+
+/**
+ * Automatic checks run before a person reviews a placement. They never reject on their
+ * own: they put flags in front of the reviewer so a review takes under two minutes.
+ */
+export type Flag = { kind: "banned" | "trademark" | "duplicate" | "blankLogo" | "noContact"; detail: string };
+
+// Words that mean the business is prohibited on the wall (gambling, drugs, adult, weapons,
+// fake documents, pyramid schemes), in Uzbek (Latin and Cyrillic), Russian and English.
+// Matched as word starts, so "casino" also catches "casinos".
+const BANNED = [
+  "casino", "kazino", "казино", "betting", "bukmeker", "букмекер", "1xbet", "melbet",
+  "narkotik", "наркот", "cannabis", "marijuana", "марихуан", "гашиш", "спайс",
+  "porn", "порно", "escort", "эскорт", "intim", "интим", "xxx",
+  "weapon", "qurol", "оружи", "пистолет", "pistol",
+  "diplom sotiladi", "купить диплом", "fake id", "soxta", "поддельн",
+  "piramida", "пирамид", "forex signal", "obnal", "обнал",
+];
+
+// Well-known marks a small business is unlikely to own. A verified brand is not flagged.
+const MARKS = [
+  "coca-cola", "coca cola", "pepsi", "apple", "samsung", "nike", "adidas", "mcdonald", "kfc", "google", "microsoft",
+  "amazon", "facebook", "instagram", "telegram", "whatsapp", "youtube", "tiktok", "visa", "mastercard", "louis vuitton",
+  "gucci", "chanel", "zara", "ikea", "toyota", "chevrolet", "uzauto", "uzum", "payme", "click", "uzcard", "humo",
+  "beeline", "ucell", "mobiuz", "uzmobile", "artel", "korzinka", "makro", "havas", "yandex", "wildberries", "ozon",
+];
+
+const words = (s: string) => s.toLowerCase().normalize("NFKC");
+
+function matchList(text: string, list: string[]) {
+  const t = " " + words(text).replace(/[^\p{L}\p{N}\-]+/gu, " ") + " ";
+  return list.filter((w) => t.includes(" " + w));
+}
+
+/** Returns the reasons a reviewer should look twice at this brand. */
+export async function screenBrand(b: Brand): Promise<Flag[]> {
+  const flags: Flag[] = [];
+  const products = db().prepare("SELECT name, description FROM products_services WHERE brand_id = ?").all(b.id) as { name: string; description: string }[];
+  const text = [b.name, b.tagline, b.description, b.website, b.i18n ?? "", ...products.flatMap((p) => [p.name, p.description])].join(" ");
+  const banned = matchList(text, BANNED);
+  if (banned.length) flags.push({ kind: "banned", detail: [...new Set(banned)].join(", ") });
+
+  if (!b.verified) {
+    const marks = matchList(`${b.name} ${b.website.replace(/https?:\/\//, "").replace(/\./g, " ")}`, MARKS);
+    if (marks.length) flags.push({ kind: "trademark", detail: [...new Set(marks)].join(", ") });
+  }
+
+  // Same name, or the same website address (host and path, so pages on shared hosts such
+  // as instagram.com or t.me only match when they are the same page).
+  const norm = (u: string) => { try { const x = new URL(u); return (x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/+$/, "")).toLowerCase(); } catch { return ""; } };
+  const mine = norm(b.website);
+  const host = mine.split("/")[0];
+  const same = db()
+    .prepare(`SELECT name, website FROM brands WHERE id != ? AND status = 'live' AND (ulower(name) = ulower(?) OR (? != '' AND website LIKE ?)) LIMIT 50`)
+    .all(b.id, b.name, host, `%${host}%`) as { name: string; website: string }[];
+  const dup = same.find((o) => o.name.toLowerCase() === b.name.toLowerCase() || (mine && norm(o.website) === mine));
+  if (dup) flags.push({ kind: "duplicate", detail: dup.name });
+
+  if (b.logo_file && !b.logo_file.endsWith(".svg")) {
+    try {
+      const st = await sharp(fs.readFileSync(path.join(UPLOAD_DIR, path.basename(b.logo_file)))).stats();
+      const alpha = st.channels[3];
+      const blank = st.entropy < 0.6 || (alpha && alpha.mean < 8);
+      if (blank) flags.push({ kind: "blankLogo", detail: "" });
+    } catch {
+      flags.push({ kind: "blankLogo", detail: "" });
+    }
+  }
+
+  if (!b.website && !b.email && !b.phone) flags.push({ kind: "noContact", detail: "" });
+  return flags;
+}

@@ -4,7 +4,7 @@ import { db } from "./db";
 import { tError } from "@/i18n/dict";
 import { isLocale, LANG_COOKIE, DEFAULT_LOCALE } from "@/i18n/config";
 
-export type User = { id: number; email: string; name: string; role: "advertiser" | "admin" };
+export type User = { id: number; email: string; name: string; role: "advertiser" | "admin"; totp_enabled: number };
 
 const COOKIE = "mb_session";
 const SESSION_DAYS = 30;
@@ -51,7 +51,7 @@ export async function currentUser(): Promise<User | null> {
   if (!token) return null;
   const row = db()
     .prepare(
-      `SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+      `SELECT u.id, u.email, u.name, u.role, u.totp_enabled FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'`
     )
     .get(sha(token), new Date().toISOString()) as User | undefined;
@@ -70,11 +70,59 @@ export async function requireUser(): Promise<User> {
   return u;
 }
 
+/**
+ * Admins must turn on two-step sign-in when ADMIN_2FA=required, which is the default
+ * once DEMO_MODE=false (a real launch). ADMIN_2FA=optional turns the rule off.
+ */
+export const twoFactorRequired = () =>
+  process.env.ADMIN_2FA === "required" || (process.env.ADMIN_2FA !== "optional" && process.env.DEMO_MODE === "false");
+
+export const needsTwoFactorSetup = (u: User) => u.role === "admin" && !u.totp_enabled && twoFactorRequired();
+
 export async function requireAdmin(): Promise<User> {
   const u = await requireUser();
   if (u.role !== "admin") throw new HttpError(403, "Admins only.");
+  if (needsTwoFactorSetup(u)) throw new HttpError(403, "Turn on two-step sign-in to use admin tools.");
   return u;
 }
+
+/** Ends every session of a user, e.g. after a password change or suspension. */
+export function endAllSessions(userId: number) {
+  db().prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+}
+
+const MFA_COOKIE = "mb_mfa";
+
+/** After a correct password for an account with two-step sign-in: remember who is half signed in for 5 minutes. */
+export async function startMfa(userId: number) {
+  const token = crypto.randomBytes(32).toString("base64url");
+  const expires = new Date(Date.now() + 5 * 60_000);
+  db().prepare("DELETE FROM mfa_challenges WHERE user_id = ? OR expires_at < ?").run(userId, new Date().toISOString());
+  db().prepare("INSERT INTO mfa_challenges (token_hash, user_id, expires_at) VALUES (?,?,?)").run(sha(token), userId, expires.toISOString());
+  (await cookies()).set(MFA_COOKIE, token, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/api/auth", expires });
+}
+
+/** The user waiting for a code, counting this attempt. Null if there is none, it expired, or 5 codes were wrong. */
+export async function mfaUser(): Promise<number | null> {
+  const token = (await cookies()).get(MFA_COOKIE)?.value;
+  if (!token) return null;
+  const d = db();
+  const row = d.prepare("SELECT user_id, expires_at, attempts FROM mfa_challenges WHERE token_hash = ?").get(sha(token)) as
+    | { user_id: number; expires_at: string; attempts: number }
+    | undefined;
+  if (!row || row.expires_at < new Date().toISOString() || row.attempts >= 5) return null;
+  d.prepare("UPDATE mfa_challenges SET attempts = attempts + 1 WHERE token_hash = ?").run(sha(token));
+  return row.user_id;
+}
+
+export async function endMfa() {
+  const jar = await cookies();
+  const token = jar.get(MFA_COOKIE)?.value;
+  if (token) db().prepare("DELETE FROM mfa_challenges WHERE token_hash = ?").run(sha(token));
+  jar.delete(MFA_COOKIE);
+}
+
+export { sha as sha256 };
 
 /** The visitor's language for API responses, from the cookie the language proxy sets. */
 export function langFrom(req: unknown) {

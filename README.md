@@ -45,7 +45,9 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Advertiser dashboard | Brands, placement status, 30-day impressions, wall clicks, profile views, website visits, click rate, orders and receipts, profile editing and logo replacement. |
 | Business tools | Message inbox with unread count, reply by email or call. Statistics for 7, 30 or 90 days with a funnel from wall to message, change against the previous period, CSV download. QR code (per language) and a "Find us on Million Brands" website badge. Team access: invite people by email as editors. Telegram alerts for new messages and review results (set the `TELEGRAM_*` variables in `.env.example`). |
 | Uploads | PNG, JPG, WebP, GIF up to 3 MB, at least 64 × 64. Re-encoded to a 512 px WebP (strips hidden payloads); SVG refused. Brand colour taken from the logo. |
-| Accounts | Email and password (scrypt), http-only session cookies, advertiser and admin roles. |
+| Accounts | Email and password (scrypt), http-only session cookies, advertiser and admin roles. Password reset by email (one-hour, single-use link that signs the account out everywhere). Two-step sign-in with an authenticator app, required for admins at launch. |
+| Trust and safety | Business verification: the owner sends legal name, tax number (STIR) and a registration document (kept private, admins only); an approved request gives the verified badge. Automatic checks flag prohibited words (Uzbek, Russian, English), famous trademarks, copycat names or websites, blank logos and missing contacts in the review queue. Rate limits on sign-in, sign-up, password reset, messages, reports and holds; a hidden bot trap on public forms; lock after 5 wrong passwords. |
+| Admin tools | Users (search, suspend, reactivate), verification queue, review waiting times, report age and average response time, full audit history with filters, payments, security. |
 
 ## Checks
 
@@ -54,6 +56,7 @@ npm run typecheck
 npm run build && npm start   # in one terminal
 npm run e2e                  # in another: browser tests in all three languages
 npm run test:payments        # Payme and Click protocol tests (start the server with the test keys from ci.yml)
+npm run test:trust           # verification, password reset, rate limits, suspension, two-step sign-in
 ```
 
 GitHub Actions runs all three on every pull request (`.github/workflows/ci.yml`).
@@ -75,6 +78,11 @@ src/lib/payments.ts    provider list, checkout links, Stripe
 src/lib/payme.ts       Payme Merchant API (JSON-RPC)
 src/lib/click.ts       Click Prepare / Complete
 src/lib/reconcile.ts   orders against payments
+src/lib/ratelimit.ts   rate limits and the bot trap
+src/lib/totp.ts        authenticator codes for two-step sign-in
+src/lib/mail.ts        email (SMTP, or the server log in development)
+src/lib/screening.ts   automatic checks before review
+src/lib/verification.ts business verification documents
 src/lib/logo.ts        upload validation and processing
 src/lib/seed.ts        fictional sample data
 src/i18n/              languages: dictionaries, routing helpers, Uzbek script conversion
@@ -90,6 +98,6 @@ tests/payments.mjs     payment protocol tests
 
 `Dockerfile` included. Mount a volume at `/data` and set the variables in `.env.example`. Any host that runs a Node container with a persistent disk works (Railway, Render, Fly.io, a VPS).
 
-## Still to come (roadmap phases 5 to 7)
+## Still to come (roadmap phases 6 and 7)
 
-Email notifications, password reset, admin two-step sign-in, rate limiting, verification documents, upgrades and featured spots, referrals, reviews, and an installable mobile app (PWA).
+Upgrades and featured spots, referrals, reviews, and an installable mobile app (PWA).

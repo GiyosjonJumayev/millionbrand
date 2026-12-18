@@ -1,3 +1,4 @@
+import { limit } from "@/lib/ratelimit";
 import type { NextRequest } from "next/server";
 import { db, audit } from "@/lib/db";
 import { handle, requireUser, HttpError } from "@/lib/auth";
@@ -26,6 +27,7 @@ export const GET = handle(async (req: NextRequest) => {
 // Creates a brand profile (draft until a paid placement is approved). Multipart: "data" JSON + optional "logo" file.
 export const POST = handle(async (req: Request) => {
   const user = await requireUser();
+  limit(req, "brand-create", 20, 60 * 60, String(user.id));
   const form = await req.formData();
   const input = JSON.parse(String(form.get("data") ?? "{}"));
   if (!input.rights_confirmed) throw new HttpError(400, "Please confirm you have the right to use this logo and content.");

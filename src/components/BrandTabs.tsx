@@ -3,12 +3,13 @@ import { href, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict/en";
 
 /** Tabs across the brand management pages. */
-export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "stats" | "promote" | "team" }) {
+export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "stats" | "promote" | "team" | "verify" }) {
   const tabs = [
     ["edit", t.dashboard.edit, ""],
     ["stats", t.owner.stats, "/stats"],
     ["promote", t.owner.promote, "/promote"],
     ["team", t.owner.team, "/team"],
+    ["verify", t.trust.verifyTab, "/verify"],
   ] as const;
   return (
     <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pt-6" aria-label={t.dashboard.title}>
