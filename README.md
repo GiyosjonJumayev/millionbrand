@@ -47,6 +47,7 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Uploads | PNG, JPG, WebP, GIF up to 3 MB, at least 64 × 64. Re-encoded to a 512 px WebP (strips hidden payloads); SVG refused. Brand colour taken from the logo. |
 | Accounts | Email and password (scrypt), http-only session cookies, advertiser and admin roles. Password reset by email (one-hour, single-use link that signs the account out everywhere). Two-step sign-in with an authenticator app, required for admins at launch. |
 | Trust and safety | Business verification: the owner sends legal name, tax number (STIR) and a registration document (kept private, admins only); an approved request gives the verified badge. Automatic checks flag prohibited words (Uzbek, Russian, English), famous trademarks, copycat names or websites, blank logos and missing contacts in the review queue. Rate limits on sign-in, sign-up, password reset, messages, reports and holds; a hidden bot trap on public forms; lock after 5 wrong passwords. |
+| Growth | Rising price: $1 a unit for the first 100,000 sold, then $1.50, $2 and $3 (`PRICE_STEPS` in `config.ts`); the page shows how many units are left at today's price. A 200 × 200 centre zone at double price, with "find a centre spot". Upgrades from the dashboard: featured on the home page or category sponsor by the week, grow a block, buy a centre block. Renewal reminders by email and Telegram before they end. Invite links: the friend's first paid order gives the inviter $10 credit, spent automatically at checkout. Partner and promo codes (percent or fixed, limits, expiry) made by admins. Owner offers with coupon codes, shown as badges on the wall and directory. Customer reviews (one per account, moderated, owner replies) with star ratings in search results. Treasure hunt: admins hide prizes on brand pages and visitors find them. |
 | Admin tools | Users (search, suspend, reactivate), verification queue, review waiting times, report age and average response time, full audit history with filters, payments, security. |
 
 ## Checks
@@ -57,9 +58,10 @@ npm run build && npm start   # in one terminal
 npm run e2e                  # in another: browser tests in all three languages
 npm run test:payments        # Payme and Click protocol tests (start the server with the test keys from ci.yml)
 npm run test:trust           # verification, password reset, rate limits, suspension, two-step sign-in
+npm run test:growth          # price steps, centre zone, credit, referrals, promo codes, upgrades, offers, reviews, hunts
 ```
 
-GitHub Actions runs all three on every pull request (`.github/workflows/ci.yml`).
+GitHub Actions runs all of them on every pull request (`.github/workflows/ci.yml`).
 
 ## Stack
 
@@ -83,6 +85,8 @@ src/lib/totp.ts        authenticator codes for two-step sign-in
 src/lib/mail.ts        email (SMTP, or the server log in development)
 src/lib/screening.ts   automatic checks before review
 src/lib/verification.ts business verification documents
+src/lib/growth.ts      credit, referrals, promo codes, sponsorships, upgrades
+src/lib/community.ts   offers, reviews, treasure hunts
 src/lib/logo.ts        upload validation and processing
 src/lib/seed.ts        fictional sample data
 src/i18n/              languages: dictionaries, routing helpers, Uzbek script conversion
@@ -98,6 +102,8 @@ tests/payments.mjs     payment protocol tests
 
 `Dockerfile` included. Mount a volume at `/data` and set the variables in `.env.example`. Any host that runs a Node container with a persistent disk works (Railway, Render, Fly.io, a VPS).
 
-## Still to come (roadmap phases 6 and 7)
+Schedule `POST /api/cron/daily` once a day with `Authorization: Bearer $CRON_SECRET`. It sends renewal reminders and clears expired holds.
 
-Upgrades and featured spots, referrals, reviews, and an installable mobile app (PWA).
+## Still to come (roadmap phase 7)
+
+An installable mobile app (PWA), load testing at a full million units, and new countries.

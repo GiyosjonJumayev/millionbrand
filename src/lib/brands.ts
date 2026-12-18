@@ -8,7 +8,7 @@ export type Brand = {
   id: number; user_id: number; slug: string; name: string; tagline: string; description: string;
   category: string; country: string; city: string; website: string; email: string; phone: string;
   address: string; socials: string; color: string; logo_file: string | null; logo_version: number;
-  verified: number; featured: number; status: string; is_sample: number; created_at: string;
+  verified: number; featured: number; featured_until?: string | null; status: string; is_sample: number; created_at: string;
   main_lang: string; i18n: string;
 };
 export type Item = { id: number; kind: "product" | "service"; name: string; description: string; price_text: string; i18n: string };
@@ -80,7 +80,10 @@ export function searchBrands(o: SearchOpts) {
 
 export function featuredBrands(limit = 8) {
   return db()
-    .prepare("SELECT * FROM brands WHERE status = 'live' AND featured = 1 ORDER BY verified DESC, id LIMIT ?")
+    .prepare(
+      `SELECT * FROM brands WHERE status = 'live' AND (featured = 1 OR featured_until > datetime('now'))
+       ORDER BY (featured_until > datetime('now')) DESC, verified DESC, id LIMIT ?`
+    )
     .all(limit) as Brand[];
 }
 

@@ -1,3 +1,5 @@
+import { activeHunt, brandsWithOffers } from "@/lib/community";
+import { HuntBanner } from "@/components/Community";
 import Link from "next/link";
 import { Suspense } from "react";
 import { WallExplorer } from "@/components/WallExplorer";
@@ -5,7 +7,7 @@ import { BrandCard } from "@/components/BrandCard";
 import { inventoryStats } from "@/lib/inventory";
 import { brandOfDay, categoryCounts, featuredBrands, localize, logoUrl, newestBrands, topCities } from "@/lib/brands";
 import { Verified } from "@/components/Verified";
-import { PACKAGES, centsToUzs, money, priceCents, units } from "@/lib/config";
+import { PACKAGES, centsToUzs, money, priceCents, priceStep, units } from "@/lib/config";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
 
@@ -31,6 +33,9 @@ export default async function Home(props: PageProps<"/[lang]">) {
   const cities = topCities(6);
   const cats = categoryCounts();
   const soldPct = (s.sold / s.total) * 100;
+  const step = priceStep(s.sold);
+  const offers = brandsWithOffers();
+  const hunt = activeHunt();
 
   return (
     <>
@@ -54,6 +59,8 @@ export default async function Home(props: PageProps<"/[lang]">) {
       <section id="wall" aria-label={h.wallLabel} className="border-b border-line">
         <Suspense><WallExplorer categories={cats} cities={cities} /></Suspense>
       </section>
+
+      {hunt && <HuntBanner huntId={hunt.id} name={hunt.name} hints={hunt.hints} ends={hunt.ends_at} />}
 
       {today && todayText && (
         <section className="wrap pt-14">
@@ -79,7 +86,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
             <Link href={href(lang, "/brands")} className="font-semibold text-brand-600 hover:underline">{h.browse}</Link>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {featured.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} />)}
+            {featured.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} offer={offers.has(b.id)} />)}
           </div>
         </section>
       )}
@@ -91,7 +98,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
             <Link href={href(lang, "/brands?sort=new")} className="font-semibold text-brand-600 hover:underline">{h.seeAll}</Link>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {newest.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} />)}
+            {newest.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} offer={offers.has(b.id)} />)}
           </div>
         </section>
       )}
@@ -133,6 +140,9 @@ export default async function Home(props: PageProps<"/[lang]">) {
           <div className="max-w-2xl">
             <h2 className="font-display text-[clamp(30px,4vw,44px)] font-extrabold leading-[1.05]">{h.pricingTitle}</h2>
             <p className="mt-3 text-lg text-white/75">{h.pricingLead}</p>
+            <p className="mt-3 inline-block rounded-full bg-white/10 px-4 py-1.5 text-sm text-sun" data-testid="price-step">
+              {fill(step.next ? t.growth.stepNote : t.growth.stepLast, { price: m(step.unitCents), until: fmt(step.until), left: fmt(step.left), next: step.next ? m(step.next) : "" })}
+            </p>
           </div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {PACKAGES.map((p) => {
@@ -144,9 +154,9 @@ export default async function Home(props: PageProps<"/[lang]">) {
                   </div>
                   <div className="mt-3 flex items-baseline justify-between">
                     <h3 className="font-display text-xl font-bold">{pk[p.id]?.[0] ?? p.name}</h3>
-                    <span className="font-display text-2xl font-extrabold">{m(priceCents(p.w, p.h))}</span>
+                    <span className="font-display text-2xl font-extrabold">{m(priceCents(p.w, p.h, step.unitCents))}</span>
                   </div>
-                  <p className="text-sm text-white/60">{fill(t.pay.approx, { amount: fmt(centsToUzs(priceCents(p.w, p.h))) })}</p>
+                  <p className="text-sm text-white/60">{fill(t.pay.approx, { amount: fmt(centsToUzs(priceCents(p.w, p.h, step.unitCents))) })}</p>
                   <p className="text-sm text-white/70">{fill(h.unitsSize, { n: fmt(units(p.w, p.h)), w: p.w, h: p.h })}</p>
                   <p className="mt-2 flex-1 text-[15px] text-white/85">{pk[p.id]?.[1] ?? p.blurb}</p>
                   <Link href={href(lang, `/advertise?pkg=${p.id}`)} className={`btn mt-4 ${p.id === "business" ? "btn-sun" : "bg-white text-ink hover:bg-white/90"}`}>{fill(h.choose, { name: pk[p.id]?.[0] ?? p.name })}</Link>
