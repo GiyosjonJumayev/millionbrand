@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { WallExplorer } from "@/components/WallExplorer";
 import { BrandCard } from "@/components/BrandCard";
 import { inventoryStats } from "@/lib/inventory";
-import { categoryCounts, featuredBrands } from "@/lib/brands";
+import { brandOfDay, categoryCounts, featuredBrands, localize, logoUrl, newestBrands, topCities } from "@/lib/brands";
+import { Verified } from "@/components/Verified";
 import { PACKAGES, money, priceCents, units } from "@/lib/config";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
@@ -23,6 +25,10 @@ export default async function Home(props: PageProps<"/[lang]">) {
   const pk = t.packages as Record<string, string[]>;
   const s = inventoryStats();
   const featured = featuredBrands(6);
+  const newest = newestBrands(6);
+  const today = brandOfDay();
+  const todayText = today ? localize(today, lang) : null;
+  const cities = topCities(6);
   const cats = categoryCounts();
   const soldPct = (s.sold / s.total) * 100;
 
@@ -45,9 +51,26 @@ export default async function Home(props: PageProps<"/[lang]">) {
         </div>
       </section>
 
-      <section aria-label={h.wallLabel} className="border-b border-line">
-        <WallExplorer />
+      <section id="wall" aria-label={h.wallLabel} className="border-b border-line">
+        <Suspense><WallExplorer categories={cats} cities={cities} /></Suspense>
       </section>
+
+      {today && todayText && (
+        <section className="wrap pt-14">
+          <Link href={href(lang, `/b/${today.slug}`)} className="group grid overflow-hidden rounded-3xl border border-line sm:grid-cols-[220px_minmax(0,1fr)] hover:shadow-lg">
+            <div className="grid place-items-center p-8" style={{ background: today.color }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={logoUrl(today)} alt="" width={140} height={140} className="h-32 w-32 rounded-2xl bg-white object-contain shadow-lg" />
+            </div>
+            <div className="p-6 sm:p-8">
+              <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">{h.brandOfDay}</p>
+              <h2 className="mt-1 flex items-center gap-2 font-display text-3xl font-bold group-hover:text-brand-700">{today.name}{today.verified ? <Verified size={22} label={t.brand.verified} /> : null}</h2>
+              <p className="mt-1 text-muted">{cat[today.category]}{today.city ? ` · ${today.city}` : ""}</p>
+              <p className="mt-3 line-clamp-3 text-[17px] text-ink/85">{todayText.tagline || todayText.description}</p>
+            </div>
+          </Link>
+        </section>
+      )}
 
       {featured.length > 0 && (
         <section className="wrap py-14">
@@ -57,6 +80,18 @@ export default async function Home(props: PageProps<"/[lang]">) {
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} />)}
+          </div>
+        </section>
+      )}
+
+      {newest.length > 0 && (
+        <section className="wrap pb-14">
+          <div className="flex items-end justify-between gap-4">
+            <h2 className="font-display text-3xl font-bold">{h.newest}</h2>
+            <Link href={href(lang, "/brands?sort=new")} className="font-semibold text-brand-600 hover:underline">{h.seeAll}</Link>
+          </div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {newest.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} />)}
           </div>
         </section>
       )}

@@ -31,8 +31,9 @@ export default async function RootLayout(props: LayoutProps<"/[lang]">) {
     <html lang={lang} className={`${inter.variable} ${outfit.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
         <I18nProvider lang={lang} t={t}>
+          <a href="#main" className="sr-only z-50 rounded-lg bg-ink px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">{t.a11y.skip}</a>
           <Header lang={lang} t={t} />
-          <main className="flex-1">{props.children}</main>
+          <main id="main" tabIndex={-1} className="flex-1 outline-none">{props.children}</main>
           <Footer lang={lang} t={t} />
         </I18nProvider>
       </body>

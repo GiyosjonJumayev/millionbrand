@@ -1,15 +1,26 @@
 import type { NextRequest } from "next/server";
 import { db, audit } from "@/lib/db";
 import { handle, requireUser, HttpError } from "@/lib/auth";
-import { saveItems, sanitizeBrand, searchBrands, uniqueSlug, logoUrl } from "@/lib/brands";
+import { brandsBySlugs, localize, saveItems, sanitizeBrand, searchBrands, uniqueSlug, logoUrl } from "@/lib/brands";
+import { isLocale } from "@/i18n/config";
 import { processLogoUpload } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 
 export const GET = handle(async (req: NextRequest) => {
   const p = req.nextUrl.searchParams;
-  const { rows, total } = searchBrands({ q: p.get("q") ?? "", category: p.get("category") ?? "", limit: Math.min(Number(p.get("limit") ?? 8), 50) });
-  return Response.json({ total, rows: rows.map((b) => ({ slug: b.slug, name: b.name, category: b.category, city: b.city, country: b.country, logo: logoUrl(b) })) });
+  const lang = p.get("lang");
+  // ?slugs=a,b,c returns exactly those brands (used by the saved-brands page).
+  const { rows, total } = p.has("slugs")
+    ? { rows: brandsBySlugs((p.get("slugs") ?? "").split(",")), total: 0 }
+    : searchBrands({ q: p.get("q") ?? "", category: p.get("category") ?? "", limit: Math.min(Number(p.get("limit") ?? 8), 50) });
+  return Response.json({
+    total: total || rows.length,
+    rows: rows.map((b) => ({
+      slug: b.slug, name: b.name, category: b.category, city: b.city, country: b.country, logo: logoUrl(b), verified: !!b.verified,
+      tagline: isLocale(lang) ? localize(b, lang).tagline : b.tagline,
+    })),
+  });
 });
 
 // Creates a brand profile (draft until a paid placement is approved). Multipart: "data" JSON + optional "logo" file.

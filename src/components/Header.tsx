@@ -27,6 +27,9 @@ export async function Header({ lang, t }: { lang: Locale; t: Dict }) {
           <Link href={h("/#how")} className="hover:text-ink">{t.nav.how}</Link>
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0">
+          <Link href={h("/saved")} aria-label={t.nav.saved} title={t.nav.saved} className="hidden h-10 w-10 place-items-center rounded-full text-muted hover:bg-paper hover:text-ink sm:grid">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.4 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.6 0 6 3.8 4.5 7.3C19.5 16.4 12 21 12 21z" /></svg>
+          </Link>
           <Suspense><LangSwitch /></Suspense>
           {user ? (
             <>
