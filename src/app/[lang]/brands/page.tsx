@@ -1,0 +1,89 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BrandCard } from "@/components/BrandCard";
+import { categoryCounts, countries, searchBrands } from "@/lib/brands";
+import { langOf, alternates } from "@/i18n/server";
+import { fill, href, num } from "@/i18n/config";
+
+export const dynamic = "force-dynamic";
+export async function generateMetadata(props: PageProps<"/[lang]/brands">): Promise<Metadata> {
+  const { lang, t } = await langOf(props.params);
+  return { title: t.directory.title, alternates: alternates(lang, "/brands") };
+}
+
+const PER = 24;
+
+export default async function Directory(props: PageProps<"/[lang]/brands">) {
+  const { lang, t } = await langOf(props.params);
+  const d = t.directory;
+  const cat = t.categories as Record<string, string>;
+  const sp = await props.searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+  const q = one(sp.q), category = one(sp.category), country = one(sp.country);
+  const sort = (one(sp.sort) || "size") as "size" | "new" | "name";
+  const page = Math.max(1, Number(one(sp.page)) || 1);
+  const { rows, total } = searchBrands({ q, category, country, sort, limit: PER, offset: (page - 1) * PER });
+  const cats = categoryCounts();
+  const pages = Math.ceil(total / PER);
+  const link = (o: Record<string, string | number>) => {
+    const p = new URLSearchParams(Object.entries({ q, category, country, sort, page: 1, ...o }).filter(([, v]) => v !== "" && v !== 1 && v !== "size").map(([k, v]) => [k, String(v)]));
+    return href(lang, `/brands${p.size ? `?${p}` : ""}`);
+  };
+
+  return (
+    <div className="wrap py-10">
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">
+        {category ? cat[category] ?? d.title : q ? fill(d.results, { q }) : d.title}
+      </h1>
+      <p className="mt-2 text-muted">{total === 1 ? d.countOne : fill(d.count, { n: num(total, lang) })}</p>
+
+      <form action={href(lang, "/brands")} className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_180px_auto]">
+        <div><label htmlFor="dq" className="sr-only">{d.searchLabel}</label><input id="dq" name="q" defaultValue={q} placeholder={d.search} className="input" /></div>
+        <div>
+          <label htmlFor="dc" className="sr-only">{d.country}</label>
+          <select id="dc" name="country" defaultValue={country} className="input">
+            <option value="">{d.allCountries}</option>
+            {countries().map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="ds" className="sr-only">{d.sort}</label>
+          <select id="ds" name="sort" defaultValue={sort} className="input">
+            <option value="size">{d.sortSize}</option>
+            <option value="new">{d.sortNew}</option>
+            <option value="name">{d.sortName}</option>
+          </select>
+        </div>
+        {category && <input type="hidden" name="category" value={category} />}
+        <button className="btn btn-primary">{d.go}</button>
+      </form>
+
+      <div className="mt-5 flex gap-2 overflow-x-auto pb-2">
+        <Link href={link({ category: "" })} className={`shrink-0 rounded-full border px-3.5 py-2 text-sm font-medium ${!category ? "border-brand-600 bg-brand-600 text-white" : "border-line hover:bg-paper"}`}>{d.all}</Link>
+        {cats.filter((c) => c.n > 0).map((c) => (
+          <Link key={c.slug} href={link({ category: c.slug })} className={`shrink-0 rounded-full border px-3.5 py-2 text-sm font-medium ${category === c.slug ? "border-brand-600 bg-brand-600 text-white" : "border-line hover:bg-paper"}`}>
+            {cat[c.slug]} <span className="opacity-70">{c.n}</span>
+          </Link>
+        ))}
+      </div>
+
+      {rows.length ? (
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{rows.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} />)}</div>
+      ) : (
+        <div className="mt-10 rounded-2xl bg-paper p-10 text-center">
+          <h2 className="font-display text-2xl font-bold">{d.emptyTitle}</h2>
+          <p className="mt-2 text-muted">{d.emptyText}</p>
+          <Link href={href(lang, "/advertise")} className="btn btn-primary mt-5">{t.nav.getSpot}</Link>
+        </div>
+      )}
+
+      {pages > 1 && (
+        <nav className="mt-8 flex items-center justify-center gap-3" aria-label={d.pages}>
+          {page > 1 && <Link className="btn btn-ghost" href={link({ page: page - 1 })}>{d.prev}</Link>}
+          <span className="text-muted">{fill(d.page, { p: page, n: pages })}</span>
+          {page < pages && <Link className="btn btn-ghost" href={link({ page: page + 1 })}>{d.next}</Link>}
+        </nav>
+      )}
+    </div>
+  );
+}

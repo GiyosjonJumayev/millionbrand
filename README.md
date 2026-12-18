@@ -20,6 +20,15 @@ The first start creates `data/millionbrands.db` with fictional sample brands so 
 
 Start clean for launch: delete `data/` and run with `SEED=empty ADMIN_PASSWORD=... npm start`.
 
+## Languages
+
+The whole site is in **Uzbek (default), Russian and English**. Every page lives under `/uz`, `/ru` or `/en`; a link without one goes to the visitor's last choice, else their browser language, else Uzbek. Each page tells search engines about its other language versions.
+
+- Interface text is in `src/i18n/dict/{uz,ru,en}.ts`. They are typed against English, so a missing key fails the build.
+- Advertisers write their page in one main language and can add translations of the tagline, description and products. Visitors see their own language when it exists, otherwise the original with a short note.
+- Search matches every language and both Uzbek scripts: "Toshkent" also finds "Тошкент".
+- Server error messages reach the user in their language.
+
 ## What works
 
 | Area | Details |
@@ -34,6 +43,16 @@ Start clean for launch: delete `data/` and run with `SEED=empty ADMIN_PASSWORD=.
 | Advertiser dashboard | Brands, placement status, 30-day impressions, wall clicks, profile views, website visits, click rate, orders and receipts, profile editing and logo replacement. |
 | Uploads | PNG, JPG, WebP, GIF up to 3 MB, at least 64 × 64. Re-encoded to a 512 px WebP (strips hidden payloads); SVG refused. Brand colour taken from the logo. |
 | Accounts | Email and password (scrypt), http-only session cookies, advertiser and admin roles. |
+
+## Checks
+
+```bash
+npm run typecheck
+npm run build && npm start   # in one terminal
+npm run e2e                  # in another: browser tests in all three languages
+```
+
+GitHub Actions runs all three on every pull request (`.github/workflows/ci.yml`).
 
 ## Stack
 
@@ -51,8 +70,12 @@ src/lib/brands.ts      search, wall data, analytics, profile validation
 src/lib/payments.ts    demo and Stripe providers
 src/lib/logo.ts        upload validation and processing
 src/lib/seed.ts        fictional sample data
+src/i18n/              languages: dictionaries, routing helpers, Uzbek script conversion
+src/proxy.ts           sends each visitor to their language
 src/components/LogoWall.tsx   the canvas wall
-src/app/...            pages and API routes
+src/app/[lang]/...     pages, one copy per language
+src/app/api/...        API routes
+tests/e2e.mjs          browser tests
 ```
 
 ## Deploy

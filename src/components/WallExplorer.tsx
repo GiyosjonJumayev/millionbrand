@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/i18n/client";
 import { LogoWall, type WallHandle } from "./LogoWall";
 
 type Hit = { slug: string; name: string; category: string; city: string; country: string; logo: string };
@@ -9,6 +10,7 @@ type Hit = { slug: string; name: string; category: string; city: string; country
 /** The home page wall with a "find on the wall" search that flies to a brand. */
 export function WallExplorer() {
   const router = useRouter();
+  const { t, href } = useI18n();
   const wall = useRef<WallHandle>(null);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -17,11 +19,11 @@ export function WallExplorer() {
 
   useEffect(() => {
     if (!q.trim()) { setHits([]); return; }
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       const res = await fetch(`/api/brands?limit=6&q=${encodeURIComponent(q)}`);
       if (res.ok) { setHits((await res.json()).rows); setActive(0); }
     }, 180);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [q]);
 
   async function go(h: Hit) {
@@ -31,14 +33,14 @@ export function WallExplorer() {
     const { live } = await res.json();
     const p = live.find((x: { slug: string }) => x.slug === h.slug);
     if (p) wall.current?.flyTo(p);
-    else router.push(`/b/${h.slug}`);
+    else router.push(href(`/b/${h.slug}`));
   }
 
   return (
     <div className="relative">
-      <LogoWall ref={wall} className="h-[62vh] min-h-[420px] max-h-[760px] bg-paper" onOpen={(it) => router.push(`/b/${it.slug}`)} initialSpan={190} />
+      <LogoWall ref={wall} className="h-[62vh] min-h-[420px] max-h-[760px] bg-paper" onOpen={(it) => router.push(href(`/b/${it.slug}`))} initialSpan={190} />
       <div className="absolute left-1/2 top-3 z-20 w-[min(440px,calc(100%-140px))] -translate-x-1/2">
-        <label htmlFor="wallq" className="sr-only">Find a brand on the wall</label>
+        <label htmlFor="wallq" className="sr-only">{t.wall.find}</label>
         <input
           id="wallq"
           value={q}
@@ -50,7 +52,7 @@ export function WallExplorer() {
             if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
             if (e.key === "Enter" && hits[active]) go(hits[active]);
           }}
-          placeholder="Find a brand on the wall"
+          placeholder={t.wall.find}
           className="input !rounded-full !pl-4 shadow-md"
           autoComplete="off"
           role="combobox"
@@ -68,7 +70,7 @@ export function WallExplorer() {
                     <span className="block truncate font-semibold">{h.name}</span>
                     <span className="block truncate text-sm text-muted">{h.city}{h.city && h.country ? ", " : ""}{h.country}</span>
                   </span>
-                  <span className="ml-auto text-sm text-brand-600">Show</span>
+                  <span className="ml-auto text-sm text-brand-600">{t.wall.show}</span>
                 </button>
               </li>
             ))}

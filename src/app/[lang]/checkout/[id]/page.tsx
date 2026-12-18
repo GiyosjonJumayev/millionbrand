@@ -1,0 +1,63 @@
+import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
+import { currentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { releaseExpired } from "@/lib/inventory";
+import { money } from "@/lib/config";
+import { provider } from "@/lib/payments";
+import { DemoPay } from "@/components/DemoPay";
+import { langOf } from "@/i18n/server";
+import { fill, href, INTL, num, type Locale } from "@/i18n/config";
+import type { Dict } from "@/i18n/dict/en";
+
+export const dynamic = "force-dynamic";
+export async function generateMetadata(props: PageProps<"/[lang]/checkout/[id]">) {
+  const { t } = await langOf(props.params);
+  return { title: t.checkout.title, robots: { index: false } };
+}
+
+export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">) {
+  const { lang, t } = await langOf(props.params);
+  const c = t.checkout;
+  const m = (cents: number) => money(cents, INTL[lang]);
+  const user = await currentUser();
+  const id = Number((await props.params).id);
+  if (!user) redirect(href(lang, `/login?next=${href(lang, `/checkout/${id}`)}`));
+  releaseExpired();
+  const o = db().prepare(
+    `SELECT o.*, p.x, p.y, p.w, p.h, p.expires_at, b.name brand FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
+     WHERE o.id = ? AND o.user_id = ?`
+  ).get(id, user.id) as { id: number; status: string; amount_cents: number; units: number; x: number; y: number; w: number; h: number; expires_at: string; brand: string } | undefined;
+  if (!o) notFound();
+
+  return (
+    <div className="mx-auto max-w-lg px-4 py-12">
+      <h1 className="font-display text-4xl font-extrabold leading-[1.05]">{c.title}</h1>
+      <div className="card mt-6 p-5">
+        <dl className="space-y-2 text-[15px]">
+          <div className="flex justify-between"><dt className="text-muted">{c.brand}</dt><dd className="font-semibold">{o.brand}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">{c.placement}</dt><dd>{fill(c.placementVal, { w: o.w, h: o.h, x: o.x, y: o.y })}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted">{c.units}</dt><dd>{num(o.units, lang)}</dd></div>
+          <div className="flex justify-between border-t border-line pt-3 text-lg font-bold"><dt>{c.total}</dt><dd>{m(o.amount_cents)} USD</dd></div>
+        </dl>
+      </div>
+      {o.status === "pending" && provider === "demo" && <DemoPay orderId={o.id} amount={m(o.amount_cents)} expiresAt={o.expires_at} />}
+      {o.status === "paid" && <Done lang={lang} t={t} text={c.paid} />}
+      {o.status === "expired" && <Done lang={lang} t={t} text={c.expired} cta />}
+      {o.status === "cancelled" && <Done lang={lang} t={t} text={c.cancelled} cta />}
+      {o.status === "refunded" && <Done lang={lang} t={t} text={c.refunded} />}
+    </div>
+  );
+}
+
+function Done({ text, cta, lang, t }: { text: string; cta?: boolean; lang: Locale; t: Dict }) {
+  return (
+    <div className="mt-6 rounded-2xl bg-paper p-5">
+      <p className="text-[17px]">{text}</p>
+      <div className="mt-4 flex gap-2">
+        <Link href={href(lang, "/dashboard")} className="btn btn-primary">{t.checkout.toDashboard}</Link>
+        {cta && <Link href={href(lang, "/advertise")} className="btn btn-ghost">{t.checkout.again}</Link>}
+      </div>
+    </div>
+  );
+}

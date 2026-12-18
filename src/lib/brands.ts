@@ -1,14 +1,39 @@
 import { db, today } from "./db";
 import { HttpError } from "./auth";
 import { CATEGORIES } from "./config";
+import { LOCALES, isLocale, type Locale } from "@/i18n/config";
+import { cyrToLat, latToCyr } from "@/i18n/translit";
 
 export type Brand = {
   id: number; user_id: number; slug: string; name: string; tagline: string; description: string;
   category: string; country: string; city: string; website: string; email: string; phone: string;
   address: string; socials: string; color: string; logo_file: string | null; logo_version: number;
   verified: number; featured: number; status: string; is_sample: number; created_at: string;
+  main_lang: string; i18n: string;
 };
-export type Item = { id: number; kind: "product" | "service"; name: string; description: string; price_text: string };
+export type Item = { id: number; kind: "product" | "service"; name: string; description: string; price_text: string; i18n: string };
+
+type Tr = Partial<Record<Locale, Record<string, string>>>;
+const parse = (s: string | undefined): Tr => { try { return JSON.parse(s || "{}"); } catch { return {}; } };
+
+/**
+ * A brand's text in the visitor's language. Falls back to the brand's main language,
+ * and says so through `fallback` so the page can show a small note.
+ */
+export function localize(b: Pick<Brand, "tagline" | "description" | "main_lang" | "i18n">, lang: Locale) {
+  const tr = parse(b.i18n)[lang] ?? {};
+  const own = b.main_lang === lang;
+  const tagline = own ? b.tagline : tr.tagline || b.tagline;
+  const description = own ? b.description : tr.description || b.description;
+  const fallback = !own && !tr.description && !!b.description ? (isLocale(b.main_lang) ? b.main_lang : null) : null;
+  return { tagline, description, fallback };
+}
+
+export function localizeItem(i: Item, lang: Locale, mainLang: string) {
+  if (mainLang === lang) return i;
+  const tr = parse(i.i18n)[lang] ?? {};
+  return { ...i, name: tr.name || i.name, description: tr.description || i.description };
+}
 
 export const logoUrl = (b: Pick<Brand, "id" | "logo_version">) => `/api/logo/${b.id}?v=${b.logo_version}`;
 
@@ -34,10 +59,13 @@ export function searchBrands(o: SearchOpts) {
   const where = ["b.status = 'live'"];
   const args: (string | number)[] = [];
   if (o.q?.trim()) {
-    const like = `%${o.q.trim().toLowerCase()}%`;
-    where.push(`(lower(b.name) LIKE ? OR lower(b.tagline) LIKE ? OR lower(b.description) LIKE ? OR lower(b.city) LIKE ? OR lower(b.country) LIKE ?
-      OR EXISTS (SELECT 1 FROM products_services p WHERE p.brand_id = b.id AND (lower(p.name) LIKE ? OR lower(p.description) LIKE ?)))`);
-    args.push(like, like, like, like, like, like, like);
+    // Match the query as typed and in the other script, so "Toshkent" also finds "Тошкент".
+    const q = o.q.trim().toLowerCase();
+    const forms = [...new Set([q, cyrToLat(q), latToCyr(q)])];
+    const one = `(ulower(b.name) LIKE ? OR ulower(b.tagline) LIKE ? OR ulower(b.description) LIKE ? OR ulower(b.city) LIKE ? OR ulower(b.country) LIKE ? OR ulower(b.i18n) LIKE ?
+      OR EXISTS (SELECT 1 FROM products_services p WHERE p.brand_id = b.id AND (ulower(p.name) LIKE ? OR ulower(p.description) LIKE ? OR ulower(p.i18n) LIKE ?)))`;
+    where.push(`(${forms.map(() => one).join(" OR ")})`);
+    for (const f of forms) args.push(...Array(9).fill(`%${f}%`));
   }
   if (o.category) { where.push("b.category = ?"); args.push(o.category); }
   if (o.country) { where.push("b.country = ?"); args.push(o.country); }
@@ -119,11 +147,27 @@ const httpsOrEmpty = (v: unknown) => {
   }
 };
 
-export type BrandInput = Partial<Record<"name" | "tagline" | "description" | "category" | "country" | "city" | "website" | "email" | "phone" | "address", string>> & {
+export type BrandInput = Partial<Record<"name" | "tagline" | "description" | "category" | "country" | "city" | "website" | "email" | "phone" | "address" | "main_lang", string>> & {
   socials?: Record<string, string>;
-  items?: { kind?: string; name?: string; description?: string; price_text?: string }[];
+  items?: { kind?: string; name?: string; description?: string; price_text?: string; i18n?: Tr }[];
+  i18n?: Tr;
   rights_confirmed?: boolean;
 };
+
+/** Keeps only known languages and fields, trimmed to size. */
+function cleanTr(input: unknown, fields: Record<string, number>): string {
+  const out: Tr = {};
+  const src = (input && typeof input === "object" ? input : {}) as Record<string, Record<string, unknown>>;
+  for (const l of LOCALES) {
+    const row: Record<string, string> = {};
+    for (const [f, max] of Object.entries(fields)) {
+      const v = clean(src[l]?.[f], max);
+      if (v) row[f] = v;
+    }
+    if (Object.keys(row).length) out[l] = row;
+  }
+  return JSON.stringify(out);
+}
 
 export function sanitizeBrand(input: BrandInput) {
   const name = clean(input.name, 80);
@@ -138,11 +182,13 @@ export function sanitizeBrand(input: BrandInput) {
     if (v) socials[k] = v;
   }
   const items = (input.items ?? [])
-    .map((i) => ({ kind: i.kind === "service" ? "service" : "product", name: clean(i.name, 80), description: clean(i.description, 300), price_text: clean(i.price_text, 40) }))
+    .map((i) => ({ kind: i.kind === "service" ? "service" : "product", name: clean(i.name, 80), description: clean(i.description, 300), price_text: clean(i.price_text, 40), i18n: cleanTr(i.i18n, { name: 80, description: 300 }) }))
     .filter((i) => i.name)
     .slice(0, 12);
   return {
     name, category, email, items, socials: JSON.stringify(socials),
+    main_lang: isLocale(input.main_lang) ? input.main_lang : "uz",
+    i18n: cleanTr(input.i18n, { tagline: 120, description: 3000 }),
     tagline: clean(input.tagline, 120), description: clean(input.description, 3000),
     country: clean(input.country, 60), city: clean(input.city, 60), website: httpsOrEmpty(input.website),
     phone: clean(input.phone, 40), address: clean(input.address, 200),
@@ -150,7 +196,8 @@ export function sanitizeBrand(input: BrandInput) {
 }
 
 export function uniqueSlug(name: string) {
-  const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "brand";
+  // Cyrillic names (Uzbek or Russian) get a readable Latin slug.
+  const base = cyrToLat(name).normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "brand";
   let slug = base, n = 1;
   while (db().prepare("SELECT 1 FROM brands WHERE slug = ?").get(slug)) slug = `${base}-${++n}`;
   return slug;
@@ -159,6 +206,6 @@ export function uniqueSlug(name: string) {
 export function saveItems(brandId: number, items: ReturnType<typeof sanitizeBrand>["items"]) {
   const d = db();
   d.prepare("DELETE FROM products_services WHERE brand_id = ?").run(brandId);
-  const ins = d.prepare("INSERT INTO products_services (brand_id, kind, name, description, price_text, position) VALUES (?,?,?,?,?,?)");
-  items.forEach((i, k) => ins.run(brandId, i.kind, i.name, i.description, i.price_text, k));
+  const ins = d.prepare("INSERT INTO products_services (brand_id, kind, name, description, price_text, position, i18n) VALUES (?,?,?,?,?,?,?)");
+  items.forEach((i, k) => ins.run(brandId, i.kind, i.name, i.description, i.price_text, k, i.i18n));
 }
