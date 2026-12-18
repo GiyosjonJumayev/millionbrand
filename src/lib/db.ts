@@ -223,7 +223,51 @@ function migrate(db: Database.Database) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_click_order ON click_transactions(order_id);
+    -- Phase 5: trust and safety.
+    CREATE TABLE IF NOT EXISTS password_resets (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS mfa_challenges (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS mail_outbox (
+      id INTEGER PRIMARY KEY,
+      to_email TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL CHECK (status IN ('queued','sent','failed','logged')),
+      error TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS brand_verifications (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      legal_name TEXT NOT NULL,
+      tax_id TEXT NOT NULL,
+      file TEXT NOT NULL,
+      file_type TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+      notes TEXT NOT NULL DEFAULT '',
+      reviewer_id INTEGER REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      decided_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_verif_brand ON brand_verifications(brand_id, id);
+    CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_log(action, id);
   `);
+  if (!has("users", "totp_secret")) db.exec("ALTER TABLE users ADD COLUMN totp_secret TEXT");
+  if (!has("users", "totp_enabled")) db.exec("ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0");
+  if (!has("users", "totp_last_step")) db.exec("ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0");
+  if (!has("reports", "closed_at")) db.exec("ALTER TABLE reports ADD COLUMN closed_at TEXT");
+  if (!has("reports", "closed_by")) db.exec("ALTER TABLE reports ADD COLUMN closed_by INTEGER");
 }
 
 type G = typeof globalThis & { __mbdb?: Database.Database };

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/config";
+import { Honeypot } from "./Honeypot";
 
 const send = (ids: number[], type: string) =>
   fetch("/api/track", { method: "POST", body: JSON.stringify({ ids, type }), keepalive: true }).catch(() => {});
@@ -47,7 +48,8 @@ export function BrandActions({ brandId, name, website, email, phone }: { brandId
       </div>
 
       {panel === "contact" && (
-        <form className="mt-4 space-y-3" onSubmit={(e) => submit(e, "/api/enquiries")}>
+        <form className="relative mt-4 space-y-3" onSubmit={(e) => submit(e, "/api/enquiries")}>
+          <Honeypot />
           <div><label className="label" htmlFor="enq-name">{b.yourName}</label><input id="enq-name" name="name" required className="input" /></div>
           <div><label className="label" htmlFor="enq-email">{b.yourEmail}</label><input id="enq-email" name="email" type="email" required className="input" /></div>
           <div><label className="label" htmlFor="enq-phone">{b.yourPhone}</label><input id="enq-phone" name="phone" type="tel" autoComplete="tel" className="input" /></div>
@@ -62,7 +64,8 @@ export function BrandActions({ brandId, name, website, email, phone }: { brandId
         {b.report}
       </button>
       {panel === "report" && (
-        <form className="mt-3 space-y-3" onSubmit={(e) => submit(e, "/api/reports")}>
+        <form className="relative mt-3 space-y-3" onSubmit={(e) => submit(e, "/api/reports")}>
+          <Honeypot />
           <div>
             <label className="label" htmlFor="rep-reason">{b.reportWhat}</label>
             <select id="rep-reason" name="reason" className="input" defaultValue="fake">

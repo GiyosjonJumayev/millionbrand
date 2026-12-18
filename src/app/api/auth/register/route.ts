@@ -1,10 +1,14 @@
 import { db, audit } from "@/lib/db";
 import { claimInvites } from "@/lib/team";
 import { createSession, langFrom, handle, hashPassword, HttpError } from "@/lib/auth";
+import { limit, botCheck } from "@/lib/ratelimit";
 
 export const POST = handle(async (req: Request) => {
   const lang = langFrom(req);
-  const { name, email, password } = await req.json();
+  limit(req, "register", 20, 60 * 60);
+  const body = await req.json();
+  botCheck(body);
+  const { name, email, password } = body;
   const e = String(email ?? "").trim().toLowerCase();
   const n = String(name ?? "").trim().slice(0, 80);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new HttpError(400, "Please enter a valid email address.");

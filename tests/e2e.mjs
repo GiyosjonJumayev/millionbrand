@@ -4,6 +4,8 @@
 import { chromium } from "playwright";
 import { fileURLToPath } from "node:url";
 
+// Each test visitor gets its own network address, so rate limits apply per visitor and runs can repeat.
+const fakeIp = () => ({ "x-forwarded-for": `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}` });
 const B = process.env.BASE_URL ?? "http://localhost:3000";
 const LOGO = fileURLToPath(new URL("./fixtures/logo.png", import.meta.url));
 let failed = 0;
@@ -12,7 +14,7 @@ const ok = (c, m) => { console.log(c ? "ok  " : "FAIL", m); if (!c) failed++; };
 const browser = await chromium.launch();
 const errors = [];
 const page = async (locale, opts = {}) => {
-  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale, ...opts });
+  const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale, extraHTTPHeaders: fakeIp(), ...opts });
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errors.push(e.message));
   return p;

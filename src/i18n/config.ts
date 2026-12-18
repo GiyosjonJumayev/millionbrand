@@ -33,3 +33,26 @@ export function negotiate(header: string | null): Locale {
 }
 
 export const num = (n: number, lang: Locale) => n.toLocaleString(INTL[lang]);
+
+/** Parses SQLite "YYYY-MM-DD HH:MM:SS" (UTC) and ISO timestamps. */
+export const parseTime = (s: string) => new Date(s.includes("T") ? s : s.replace(" ", "T") + "Z").getTime();
+
+/** "3 hours ago" in the page language. */
+export function ago(s: string, lang: Locale, now = Date.now()) {
+  const sec = Math.round((parseTime(s) - now) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(INTL[lang], { numeric: "auto" });
+  const a = Math.abs(sec);
+  if (a < 60) return rtf.format(sec, "second");
+  if (a < 3600) return rtf.format(Math.round(sec / 60), "minute");
+  if (a < 86400) return rtf.format(Math.round(sec / 3600), "hour");
+  return rtf.format(Math.round(sec / 86400), "day");
+}
+
+/** A length of time such as "2 h 5 min", in the page language. */
+export function duration(ms: number, lang: Locale) {
+  const min = Math.max(0, Math.round(ms / 60000));
+  const nf = (n: number, unit: "hour" | "minute" | "day") => new Intl.NumberFormat(INTL[lang], { style: "unit", unit, unitDisplay: "narrow" }).format(n);
+  if (min < 60) return nf(min, "minute");
+  if (min < 48 * 60) return `${nf(Math.floor(min / 60), "hour")} ${nf(min % 60, "minute")}`;
+  return nf(Math.round(min / 1440), "day");
+}

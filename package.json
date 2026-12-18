@@ -9,11 +9,14 @@
     "db:reset": "rm -rf data && echo \"Deleted. Sample data is created again on next start (SEED=empty for none).\"",
     "typecheck": "next typegen && tsc --noEmit",
     "e2e": "node tests/e2e.mjs",
-    "test:payments": "node tests/payments.mjs"
+    "test:payments": "node tests/payments.mjs",
+    "test:trust": "node tests/trust.mjs",
+    "admin:reset-2fa": "node scripts/reset-2fa.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
     "next": "16.5.3",
+    "nodemailer": "^10.6.7",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -23,6 +26,7 @@
     "@tailwindcss/turbopack": "4.3.3",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
