@@ -173,6 +173,29 @@ function migrate(db: Database.Database) {
   if (!has("brands", "i18n")) db.exec("ALTER TABLE brands ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
   if (!has("products_services", "i18n")) db.exec("ALTER TABLE products_services ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
   if (!has("users", "lang")) db.exec("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'uz'");
+  // Phase 3: inbox, team access, Telegram alerts.
+  if (!has("enquiries", "read_at")) db.exec("ALTER TABLE enquiries ADD COLUMN read_at TEXT");
+  if (!has("enquiries", "phone")) db.exec("ALTER TABLE enquiries ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
+  if (!has("users", "telegram_chat_id")) db.exec("ALTER TABLE users ADD COLUMN telegram_chat_id TEXT");
+  if (!has("users", "telegram_link_token")) db.exec("ALTER TABLE users ADD COLUMN telegram_link_token TEXT");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS brand_members (
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT NOT NULL DEFAULT 'editor' CHECK (role IN ('editor')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (brand_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS brand_invites (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      email TEXT NOT NULL,
+      invited_by INTEGER NOT NULL REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (brand_id, email)
+    );
+    CREATE INDEX IF NOT EXISTS idx_enquiries_brand ON enquiries(brand_id, id);
+  `);
 }
 
 type G = typeof globalThis & { __mbdb?: Database.Database };

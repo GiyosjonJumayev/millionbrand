@@ -77,7 +77,7 @@ export async function requireAdmin(): Promise<User> {
 }
 
 /** The visitor's language for API responses, from the cookie the language proxy sets. */
-function langFrom(req: unknown) {
+export function langFrom(req: unknown) {
   const cookie = req instanceof Request ? req.headers.get("cookie") ?? "" : "";
   const m = cookie.match(new RegExp(`(?:^|; )${LANG_COOKIE}=([a-z]{2})`));
   return m && isLocale(m[1]) ? m[1] : DEFAULT_LOCALE;

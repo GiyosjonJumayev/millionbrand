@@ -50,6 +50,7 @@ export function BrandActions({ brandId, name, website, email, phone }: { brandId
         <form className="mt-4 space-y-3" onSubmit={(e) => submit(e, "/api/enquiries")}>
           <div><label className="label" htmlFor="enq-name">{b.yourName}</label><input id="enq-name" name="name" required className="input" /></div>
           <div><label className="label" htmlFor="enq-email">{b.yourEmail}</label><input id="enq-email" name="email" type="email" required className="input" /></div>
+          <div><label className="label" htmlFor="enq-phone">{b.yourPhone}</label><input id="enq-phone" name="phone" type="tel" autoComplete="tel" className="input" /></div>
           <div><label className="label" htmlFor="enq-msg">{b.message}</label><textarea id="enq-msg" name="message" required rows={4} className="input" /></div>
           <button disabled={busy} className="btn btn-primary w-full">{busy ? b.sending : b.send}</button>
         </form>
