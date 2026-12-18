@@ -40,7 +40,7 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Directory | Search across name, tagline, description, city and products; category chips, country and city filters, sorting, paging. |
 | Buying space | 7 packages from the doc plus any custom size up to 200 × 200. Click the wall to place it (blue free, red taken) or "find a free spot". Live price, preview with your own logo on the wall. |
 | Inventory safety | Each sold or held unit is a row in `ad_units` with the unit number as primary key, so two buyers can never get the same unit. Reservation, unit claims and order are one transaction. Holds expire after 15 minutes. |
-| Payments | Provider interface. `demo` (default) is a test checkout. `stripe` creates a Stripe Checkout session; only a signed webhook marks an order paid. Payme, Click or Uzum plug in the same way. |
+| Payments | Payme and Click (Uzbekistan), Stripe cards, and a `demo` test checkout; turn them on with `PAYMENT_PROVIDERS`. Prices are set in dollars and charged in so'm at `UZS_PER_USD` (shown as ≈ so'm on every price). Payme's Merchant API (`/api/payments/payme`, JSON-RPC, Basic auth with the cashbox key) and Click's Prepare/Complete (`/api/payments/click`, MD5 signature) are the only ways an order becomes paid; each checks the amount and that the units are still held. Printable receipts with seller details, admin refunds (Stripe refunded automatically; Payme and Click flagged to refund in their cabinet), and a reconciliation page with CSV that flags orders paid but not marked, marked without a payment, or refunded at the provider. |
 | Moderation | Paid placements wait in the admin review queue. Approve publishes; reject refunds and frees the space. Verified and featured badges, report handling, audit log. |
 | Advertiser dashboard | Brands, placement status, 30-day impressions, wall clicks, profile views, website visits, click rate, orders and receipts, profile editing and logo replacement. |
 | Business tools | Message inbox with unread count, reply by email or call. Statistics for 7, 30 or 90 days with a funnel from wall to message, change against the previous period, CSV download. QR code (per language) and a "Find us on Million Brands" website badge. Team access: invite people by email as editors. Telegram alerts for new messages and review results (set the `TELEGRAM_*` variables in `.env.example`). |
@@ -53,6 +53,7 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 npm run typecheck
 npm run build && npm start   # in one terminal
 npm run e2e                  # in another: browser tests in all three languages
+npm run test:payments        # Payme and Click protocol tests (start the server with the test keys from ci.yml)
 ```
 
 GitHub Actions runs all three on every pull request (`.github/workflows/ci.yml`).
@@ -70,7 +71,10 @@ src/lib/config.ts      grid size, packages, prices
 src/lib/db.ts          schema and connection
 src/lib/inventory.ts   reserve, expire, pay, moderate, free-spot finder
 src/lib/brands.ts      search, wall data, analytics, profile validation
-src/lib/payments.ts    demo and Stripe providers
+src/lib/payments.ts    provider list, checkout links, Stripe
+src/lib/payme.ts       Payme Merchant API (JSON-RPC)
+src/lib/click.ts       Click Prepare / Complete
+src/lib/reconcile.ts   orders against payments
 src/lib/logo.ts        upload validation and processing
 src/lib/seed.ts        fictional sample data
 src/i18n/              languages: dictionaries, routing helpers, Uzbek script conversion
@@ -79,12 +83,13 @@ src/components/LogoWall.tsx   the canvas wall
 src/app/[lang]/...     pages, one copy per language
 src/app/api/...        API routes
 tests/e2e.mjs          browser tests
+tests/payments.mjs     payment protocol tests
 ```
 
 ## Deploy
 
 `Dockerfile` included. Mount a volume at `/data` and set the variables in `.env.example`. Any host that runs a Node container with a persistent disk works (Railway, Render, Fly.io, a VPS).
 
-## Not in this MVP (roadmap phases 5 and 6)
+## Still to come (roadmap phases 5 to 7)
 
-Uzbek and Russian translations, email notifications, password reset, subscriptions for recurring premium placements, refunds through the provider API (the admin action records the refund; money is returned in the provider's dashboard), rate limiting, and image virus scanning.
+Email notifications, password reset, admin two-step sign-in, rate limiting, verification documents, upgrades and featured spots, referrals, reviews, and an installable mobile app (PWA).

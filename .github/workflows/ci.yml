@@ -22,11 +22,20 @@ jobs:
         run: npm run build
       - name: Install browser for end-to-end tests
         run: npx playwright install --with-deps chromium
-      - name: End-to-end tests in Uzbek, Russian and English
+      - name: End-to-end and payment tests
+        env:
+          PAYMENT_PROVIDERS: demo,payme,click
+          PAYME_MERCHANT_ID: test
+          PAYME_KEY: testkey
+          CLICK_SERVICE_ID: "1"
+          CLICK_MERCHANT_ID: "1"
+          CLICK_SECRET_KEY: clicksecret
+          UZS_PER_USD: "12700"
         run: |
           PORT=3000 npm start > server.log 2>&1 &
           npx --yes wait-on@8 -t 60000 http://localhost:3000/api/stats
           npm run e2e
+          npm run test:payments
       - name: Server log
         if: failure()
         run: cat server.log

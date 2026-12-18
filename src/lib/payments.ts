@@ -2,31 +2,63 @@ import crypto from "node:crypto";
 
 /**
  * Payment providers. The rule from the concept doc: never publish until the provider
- * confirms payment on the server. Both providers below only mark an order paid from
- * server-side confirmation (the demo confirm endpoint, or a signed Stripe webhook).
+ * confirms payment on the server. No provider marks an order paid from the browser.
  *
- * PAYMENT_PROVIDER=demo   (default) a built-in test checkout, no real money.
- * PAYMENT_PROVIDER=stripe Stripe Checkout; needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.
- * Local providers for Uzbekistan (Payme, Click, Uzum) plug in the same way: create a
- * checkout URL, then confirm from their server callback.
+ * PAYMENT_PROVIDERS is a comma-separated list of the methods offered at checkout:
+ *   demo    built-in test checkout, no real money (default when nothing is set)
+ *   payme   Payme (Paycom) Merchant API; needs PAYME_MERCHANT_ID and PAYME_KEY
+ *   click   Click SHOP API; needs CLICK_SERVICE_ID, CLICK_MERCHANT_ID and CLICK_SECRET_KEY
+ *   stripe  Stripe Checkout in US dollars; needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET
+ * Payme and Click charge in so'm (see UZS_PER_USD); Stripe charges in US dollars.
+ * The older single PAYMENT_PROVIDER variable still works.
  */
+export type ProviderId = "demo" | "payme" | "click" | "stripe";
+const ALL: ProviderId[] = ["payme", "click", "stripe", "demo"];
 
-export const provider = (process.env.PAYMENT_PROVIDER ?? "demo") as "demo" | "stripe";
+export function enabledProviders(): ProviderId[] {
+  const raw = process.env.PAYMENT_PROVIDERS ?? process.env.PAYMENT_PROVIDER ?? "demo";
+  const set = new Set(raw.split(",").map((s) => s.trim().toLowerCase()));
+  const list = ALL.filter((p) => set.has(p));
+  return list.length ? list : ["demo"];
+}
+export const isEnabled = (p: string): p is ProviderId => (enabledProviders() as string[]).includes(p);
 
-export async function createCheckout(o: { orderId: number; amountCents: number; units: number; brandName: string; baseUrl: string }) {
-  if (provider === "stripe") {
+type Order = { id: number; amount_cents: number; amount_uzs: number; units: number; brand: string };
+
+/** Returns the address to send the buyer to. `base` is the site origin plus language, e.g. https://x.uz/ru */
+export async function startCheckout(p: ProviderId, o: Order, base: string, lang: string): Promise<{ url: string; ref: string }> {
+  const back = `${base}/dashboard?paid=${o.id}`;
+  if (p === "payme") {
+    const merchant = process.env.PAYME_MERCHANT_ID;
+    if (!merchant) throw new Error("PAYME_MERCHANT_ID is not set");
+    // Payme's GET checkout: parameters joined with ";" and base64-encoded. Amount in tiyin.
+    const params = [`m=${merchant}`, `ac.order_id=${o.id}`, `a=${o.amount_uzs * 100}`, `l=${lang}`, `c=${back}`].join(";");
+    const host = process.env.PAYME_CHECKOUT_URL ?? "https://checkout.paycom.uz";
+    return { url: `${host}/${Buffer.from(params).toString("base64")}`, ref: `payme_${o.id}` };
+  }
+  if (p === "click") {
+    const q = new URLSearchParams({
+      service_id: process.env.CLICK_SERVICE_ID ?? "",
+      merchant_id: process.env.CLICK_MERCHANT_ID ?? "",
+      amount: o.amount_uzs.toFixed(2),
+      transaction_param: String(o.id),
+      return_url: back,
+    });
+    return { url: `https://my.click.uz/services/pay?${q}`, ref: `click_${o.id}` };
+  }
+  if (p === "stripe") {
     const key = process.env.STRIPE_SECRET_KEY;
     if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
     const body = new URLSearchParams({
       mode: "payment",
-      success_url: `${o.baseUrl}/dashboard?paid=${o.orderId}`,
-      cancel_url: `${o.baseUrl}/checkout/${o.orderId}`,
-      client_reference_id: String(o.orderId),
-      "metadata[order_id]": String(o.orderId),
+      success_url: back,
+      cancel_url: `${base}/checkout/${o.id}`,
+      client_reference_id: String(o.id),
+      "metadata[order_id]": String(o.id),
       "line_items[0][quantity]": "1",
       "line_items[0][price_data][currency]": "usd",
-      "line_items[0][price_data][unit_amount]": String(o.amountCents),
-      "line_items[0][price_data][product_data][name]": `Million Brands placement: ${o.units.toLocaleString()} units for ${o.brandName}`,
+      "line_items[0][price_data][unit_amount]": String(o.amount_cents),
+      "line_items[0][price_data][product_data][name]": `Million Brands: ${o.units.toLocaleString("en-US")} units for ${o.brand}`,
     });
     const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",
@@ -37,7 +69,22 @@ export async function createCheckout(o: { orderId: number; amountCents: number; 
     if (!res.ok) throw new Error(json.error?.message ?? "Stripe error");
     return { url: json.url as string, ref: json.id as string };
   }
-  return { url: `${o.baseUrl}/checkout/${o.orderId}`, ref: `demo_${o.orderId}_${crypto.randomBytes(6).toString("hex")}` };
+  return { url: `${base}/checkout/${o.id}`, ref: `demo_${o.id}_${crypto.randomBytes(6).toString("hex")}` };
+}
+
+/** Refunds a Stripe Checkout payment in full. */
+export async function stripeRefund(sessionId: string) {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
+  const auth = { Authorization: `Bearer ${key}` };
+  const s = await (await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, { headers: auth })).json();
+  if (!s.payment_intent) throw new Error("Stripe session has no payment");
+  const res = await fetch("https://api.stripe.com/v1/refunds", {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ payment_intent: s.payment_intent }),
+  });
+  if (!res.ok) throw new Error((await res.json()).error?.message ?? "Stripe refund failed");
 }
 
 /** Verifies a Stripe-Signature header (v1 HMAC-SHA256 over "timestamp.payload"). */
@@ -49,4 +96,10 @@ export function verifyStripeSignature(payload: string, header: string | null, se
   const expected = crypto.createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex");
   const sigs = header.split(",").filter((p) => p.startsWith("v1=")).map((p) => p.slice(3));
   return sigs.some((s) => s.length === expected.length && crypto.timingSafeEqual(Buffer.from(s), Buffer.from(expected)));
+}
+
+/** Constant-time string comparison for shared secrets. */
+export function safeEqual(a: string, b: string) {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }

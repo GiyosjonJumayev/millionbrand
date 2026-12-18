@@ -118,8 +118,10 @@ try {
   ok(edit.status() === 200, "the teammate can edit the brand page");
   await tm.goto(B + `/en/dashboard/brand/${brandId}/team`);
   ok(await tm.isVisible("text=Only the owner can change the team."), "only the owner can change the team");
-  const stranger = await tm.request.patch(B + `/api/enquiries/1`, { data: { read: true } });
-  ok(stranger.status() === 404, "people outside a brand can't touch its messages");
+  const outsider = await page("en-US");
+  await outsider.request.post(B + "/api/auth/register", { data: { name: "Outsider", email: `o${Date.now()}@example.com`, password: "password123" } });
+  const codes = await Promise.all([1, 2, 3].map(async (n) => (await outsider.request.patch(B + `/api/enquiries/${n}`, { data: { read: true } })).status()));
+  ok(codes.every((c) => c === 404), "people outside a brand can't touch its messages");
   const hook = await v.request.post(B + "/api/telegram/webhook", { data: { message: { text: "/start x", chat: { id: 1 } } } });
   ok(hook.status() === 403, "Telegram webhook refuses calls without the secret");
 

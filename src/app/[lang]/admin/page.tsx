@@ -39,6 +39,7 @@ export default async function Admin(props: PageProps<"/[lang]/admin">) {
   return (
     <div className="wrap py-10">
       <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{ta.title}</h1>
+      <Link href={href(lang, "/admin/payments")} className="btn btn-ghost mt-3">{t.pay.payments}</Link>
       <dl className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-5">
         {[[ta.revenue, m(revenue)], [ta.sold, fmt(s.sold)], [ta.held, fmt(s.held)], [ta.brands, fmt(s.brands)], [ta.waiting, fmt(queue.length)]].map(([l, v]) => (
           <div key={l} className="card p-4"><dt className="text-sm text-muted">{l}</dt><dd className="font-display text-2xl font-bold">{v}</dd></div>
