@@ -55,6 +55,7 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Scale | The wall comes in three parts: a small summary with the big blocks, one 1000 × 1000 overview image for far zoom, and 100 × 100 tiles loaded only when zoomed in. Overview and tiles are addressed by the wall's version (bumped by database triggers), so browsers, the service worker and a CDN can keep them forever. Unit totals are kept by triggers; home page queries are cached per wall version; the home page itself is cached for 10 seconds and refreshed after any change through the APIs. `npm run loadtest` fills a throwaway copy to a full million units and sends 10,000 visitors. |
 | App | Installable web app: manifest, icons, a service worker that keeps visited public pages and versioned wall data for weak connections, an offline page, and an "Install the app" button (with Add to Home Screen steps on iPhone). |
 | Countries | Uzbekistan, Kazakhstan, Kyrgyzstan and Turkey. A brand's country sets its payment methods (Payme and Click for Uzbekistan, cards elsewhere until Kaspi, Freedom Pay, iyzico and others are connected) and shows prices in tenge, som or lira next to dollars. Admin overview lists each country's methods and rate. Kazakh and Turkish translations of the visitor pages are ready as drafts (`NEXT_PUBLIC_LOCALES`). |
+| Launch readiness | Admin → Launch: a checklist of what this server still needs before it takes real money (https address, real payment keys, test checkout off, so'm rate, email, receipt details, default admin password, two-step sign-in, demo mode, sample brands, daily job, backups, Telegram), each with how to fix it, in three languages. Database backups: daily from the cron job and on demand, kept 14 days (`BACKUP_KEEP`, `BACKUP_DIR`), downloadable by admins. `GET /api/health` for uptime monitors and the Docker `HEALTHCHECK`. Unexpected errors are logged as one JSON line each. |
 | Admin tools | Users (search, suspend, reactivate), verification queue, review waiting times, report age and average response time, full audit history with filters, payments, security. |
 
 ## Checks
@@ -68,6 +69,7 @@ npm run test:trust           # verification, password reset, rate limits, suspen
 npm run test:growth          # price steps, centre zone, credit, referrals, promo codes, upgrades, offers, reviews, hunts
 npm run test:scale           # wall tiles and caching, installable app, cached home page, countries
 npm run test:security        # security headers, cross-site lock, password rules, sessions, sign-in alerts
+npm run test:launch          # health check, launch checklist, backups and their downloads
 npm run test:revenue         # launch week, Brand of the day, win-back emails, revenue page and CSV, business page, phone menu
 npm run loadtest             # full million-unit wall, 10,000 visitors (after npm run build; takes a few minutes)
 ```
@@ -117,7 +119,7 @@ tests/payments.mjs     payment protocol tests
 
 Serve it over HTTPS only: the app sends HSTS in production (set `HSTS=off` while testing on plain HTTP). Set `SITE_URL` to the public address; it is also accepted as the origin of form posts when a proxy rewrites the Host header.
 
-Schedule `POST /api/cron/daily` once a day with `Authorization: Bearer $CRON_SECRET`. It sends renewal reminders and win-back emails, and clears expired holds.
+Schedule `POST /api/cron/daily` once a day with `Authorization: Bearer $CRON_SECRET`. It sends renewal reminders and win-back emails, clears expired holds and backs up the database. Before launch, open Admin → Launch and clear every red row. Point an uptime monitor at `/api/health`.
 
 ## Scale notes
 

@@ -370,6 +370,7 @@ function migrate(db: Database.Database) {
   // changes, so the server can cache wall data and browsers can cache it forever per version.
   db.exec(`
     CREATE TABLE IF NOT EXISTS counters (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS ops_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
     INSERT OR IGNORE INTO counters (key, value) VALUES ('wall', 1);
     CREATE INDEX IF NOT EXISTS placements_live_y ON placements(status, y, x);
     CREATE TRIGGER IF NOT EXISTS wall_place_ins AFTER INSERT ON placements WHEN NEW.status = 'live'
