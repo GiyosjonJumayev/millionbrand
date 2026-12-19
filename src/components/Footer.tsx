@@ -11,7 +11,7 @@ export function Footer({ lang, t }: { lang: Locale; t: Dict }) {
   const f = t.footer;
   const cols: [string, [string, string][]][] = [
     [f.explore, [[f.wall, "/"], [f.directory, "/brands"], [f.newest, "/brands?sort=new"], [t.nav.saved, "/saved"]]],
-    [f.advertise, [[f.getSpot, "/advertise"], [f.pricing, "/#pricing"], [f.dashboard, "/dashboard"]]],
+    [f.advertise, [[f.getSpot, "/advertise"], [t.nav.business, "/business"], [f.pricing, "/#pricing"], [f.dashboard, "/dashboard"]]],
     [f.trust, [[f.rules, "/legal#rules"], [f.terms, "/legal#terms"], [f.privacy, "/legal#privacy"], [f.refunds, "/legal#refunds"]]],
   ];
   return (

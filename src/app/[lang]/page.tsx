@@ -119,8 +119,8 @@ export default async function Home(props: PageProps<"/[lang]">) {
 
       <section id="how" className="wrap grid gap-10 py-16 lg:grid-cols-2">
         {[
-          { t: h.visitors, steps: h.visitorSteps },
-          { t: h.businesses, steps: h.businessSteps },
+          { t: h.visitors, steps: h.visitorSteps, more: null },
+          { t: h.businesses, steps: h.businessSteps, more: "/business" },
         ].map((col) => (
           <div key={col.t}>
             <h2 className="font-display text-3xl font-bold">{col.t}</h2>
@@ -132,6 +132,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
                 </li>
               ))}
             </ol>
+            {col.more && <Link href={href(lang, col.more)} className="mt-6 inline-flex font-semibold text-brand-600 hover:underline">{t.biz.seeAll} →</Link>}
           </div>
         ))}
       </section>
@@ -145,26 +146,26 @@ export default async function Home(props: PageProps<"/[lang]">) {
               {fill(step.next ? t.growth.stepNote : t.growth.stepLast, { price: m(step.unitCents), until: fmt(step.until), left: fmt(step.left), next: step.next ? m(step.next) : "" })}
             </p>
           </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {PACKAGES.map((p) => {
               const side = Math.min(72, 10 + Math.sqrt(units(p.w, p.h)) * 0.62 * (p.w > p.h ? 1 : 1));
               return (
-                <div key={p.id} className={`flex flex-col rounded-2xl p-5 ${p.id === "business" ? "bg-brand-600" : "bg-white/5 ring-1 ring-white/10"}`}>
-                  <div className="flex h-20 items-end">
+                <div key={p.id} className={`flex flex-col rounded-2xl p-4 sm:p-5 ${p.id === "business" ? "bg-brand-600" : "bg-white/5 ring-1 ring-white/10"}`}>
+                  <div className="flex h-12 items-end sm:h-20">
                     <div className="rounded-[3px] bg-sun" style={{ width: side * (p.w / Math.max(p.w, p.h)), height: side * (p.h / Math.max(p.w, p.h)) }} />
                   </div>
-                  <div className="mt-3 flex items-baseline justify-between">
-                    <h3 className="font-display text-xl font-bold">{pk[p.id]?.[0] ?? p.name}</h3>
-                    <span className="font-display text-2xl font-extrabold">{m(priceCents(p.w, p.h, step.unitCents))}</span>
+                  <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-2">
+                    <h3 className="font-display text-lg font-bold sm:text-xl">{pk[p.id]?.[0] ?? p.name}</h3>
+                    <span className="font-display text-xl font-extrabold sm:text-2xl">{m(priceCents(p.w, p.h, step.unitCents))}</span>
                   </div>
                   <p className="text-sm text-white/60">{fill(t.pay.approx, { amount: fmt(centsToUzs(priceCents(p.w, p.h, step.unitCents))) })}</p>
                   <p className="text-sm text-white/70">{fill(h.unitsSize, { n: fmt(units(p.w, p.h)), w: p.w, h: p.h })}</p>
-                  <p className="mt-2 flex-1 text-[15px] text-white/85">{pk[p.id]?.[1] ?? p.blurb}</p>
-                  <Link href={href(lang, `/advertise?pkg=${p.id}`)} className={`btn mt-4 ${p.id === "business" ? "btn-sun" : "bg-white text-ink hover:bg-white/90"}`}>{fill(h.choose, { name: pk[p.id]?.[0] ?? p.name })}</Link>
+                  <p className="mt-2 flex-1 text-sm text-white/85 sm:text-[15px]">{pk[p.id]?.[1] ?? p.blurb}</p>
+                  <Link href={href(lang, `/advertise?pkg=${p.id}`)} className={`btn mt-4 !px-3 text-sm sm:text-base ${p.id === "business" ? "btn-sun" : "bg-white text-ink hover:bg-white/90"}`}>{fill(h.choose, { name: pk[p.id]?.[0] ?? p.name })}</Link>
                 </div>
               );
             })}
-            <div className="flex flex-col justify-center rounded-2xl p-5 border border-dashed border-white/30">
+            <div className="col-span-2 flex flex-col justify-center rounded-2xl border border-dashed border-white/30 p-5 sm:col-span-1">
               <h3 className="font-display text-xl font-bold">{h.anySize}</h3>
               <p className="mt-2 text-[15px] text-white/80">{h.anySizeText}</p>
               <Link href={href(lang, "/advertise?pkg=free")} className="btn btn-ghost mt-4 !bg-transparent !text-white">{h.customSize}</Link>
