@@ -156,9 +156,12 @@ try {
   await w.goto(B + "/en/b/silk-road-coffee");
   const ld = await w.locator("script[type='application/ld+json']").textContent();
   ok(JSON.parse(ld)["@type"] === "LocalBusiness", "brand pages carry structured data for search engines");
+  const found = w.waitForResponse((r) => r.url().includes("/api/wall/find?slug=silk-road-coffee"), { timeout: 10000 }).catch(() => null);
   await w.click("a:has-text('Show on the wall')");
   await w.waitForURL("**/en?at=silk-road-coffee**");
-  ok(true, "'Show on the wall' opens the wall at the brand");
+  const wallSpot = await (await found)?.json().catch(() => null);
+  ok(wallSpot && Number.isInteger(wallSpot.x) && wallSpot.w > 0, "'Show on the wall' opens the wall at the brand");
+  ok((await w.request.get(B + "/api/wall/find?slug=no-such-brand")).status() === 404, "finding an unknown brand on the wall answers 404");
   const sm = await w.request.get(B + "/sitemap.xml");
   const smText = await sm.text();
   ok(sm.status() === 200 && smText.includes("/ru/b/silk-road-coffee"), "sitemap lists brand pages in every language");
