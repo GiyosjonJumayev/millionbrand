@@ -149,7 +149,11 @@ export async function wallOverview(lens: Lens): Promise<{ version: number; png: 
       for (let x = 0; x < r.w; x++, i += 4) { px[i] = R; px[i + 1] = G; px[i + 2] = B; px[i + 3] = A; }
     }
   }
-  const png = await sharp(px, { raw: { width: GRID, height: GRID, channels: 4 } }).png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer();
+  // A 256-colour palette keeps a crowded wall's overview near 1 MB instead of 3.4 MB; at one
+  // pixel per unit the small shift in colour doesn't show. No dithering, so empty units stay
+  // fully transparent (the client reads alpha as "taken").
+  const png = await sharp(px, { raw: { width: GRID, height: GRID, channels: 4 } })
+    .png({ palette: true, colors: 256, dither: 0, compressionLevel: 9, effort: 7 }).toBuffer();
   if (c.overview.size >= 40) c.overview.delete(c.overview.keys().next().value!);
   c.overview.set(key, png);
   return { version, png };
