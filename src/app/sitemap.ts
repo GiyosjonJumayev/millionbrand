@@ -17,6 +17,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     entry(""),
     entry("/brands"),
+    entry("/business"),
     entry("/legal"),
     ...CATEGORIES.map((c) => entry(`/brands?category=${c.slug}`)),
     ...brands.map((b) => entry(`/b/${b.slug}`, b.created_at)),

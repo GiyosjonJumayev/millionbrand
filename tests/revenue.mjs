@@ -1,5 +1,5 @@
 // Revenue checks: launch week at checkout, Brand of the day booking, win-back emails with a
-// discount code, and the admin revenue page and CSV.
+// discount code, the admin revenue page and CSV, the page for business owners and the phone menu.
 // Start the app first (npm run build && npm start, with CRON_SECRET=cronsecret), then: npm run test:revenue
 // Reads and back-dates rows in the app's database (DATA_DIR, default ./data), so run it on the same machine.
 import crypto from "node:crypto";
@@ -140,6 +140,27 @@ try {
   const dp = await (await browser.newContext({ storageState: await demo.storageState() })).newPage();
   await dp.goto(`${B}/en/admin/revenue`);
   ok(!(await dp.isVisible("[data-testid=revenue-tiles]")), "owners can't open the revenue page");
+
+  // Page for business owners and the phone menu
+  for (const [lang, title] of [["en", "Be found by people"], ["ru", "Пусть вас находят"], ["uz", "Sizni allaqachon qidirayotganlar"]]) {
+    const html = await (await ctx()).get(`/${lang}/business`).then((r) => r.text());
+    ok(html.includes(title) && html.includes("$19") && html.includes("$29"), `/${lang}/business explains the offer with prices`);
+  }
+  const biz = await (await browser.newContext()).newPage();
+  await biz.goto(`${B}/en/business`);
+  await biz.click("summary:has-text('How long does my logo stay')");
+  ok(await biz.isVisible("text=there is no subscription"), "FAQ answers open on click");
+  ok((await (await ctx()).get("/sitemap.xml").then((r) => r.text())).includes("/uz/business"), "the business page is in the sitemap");
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await phone.goto(`${B}/uz`);
+  await phone.waitForLoadState("networkidle");
+  ok(!(await phone.isVisible("header a[href='/uz/brands']")), "phone header starts without the link list");
+  await phone.click("[data-testid=mobile-menu] summary");
+  ok(await phone.isVisible("[data-testid=mobile-menu] a[href='/uz/business']") && await phone.isVisible("[data-testid=mobile-menu] a[href='/uz/login']"), "phone menu opens with directory, business and sign-in links");
+  await phone.click("[data-testid=mobile-menu] a[href='/uz/business']");
+  await phone.waitForURL("**/uz/business");
+  await phone.waitForTimeout(300);
+  ok(!(await phone.isVisible("[data-testid=mobile-menu] a[href='/uz/brands']")), "the menu closes after choosing a page");
 } catch (e) {
   console.error(e);
   failed++;
