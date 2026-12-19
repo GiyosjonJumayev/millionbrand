@@ -1,11 +1,42 @@
 import type { NextConfig } from "next";
 
+// Locks for every page and API response. Scripts and styles come from this site only (Next
+// inlines small bootstraps, hence 'unsafe-inline'); nothing may frame the site; the browser
+// must not guess file types. HSTS is sent only in production, where the site runs on HTTPS.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: CSP },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  ...(process.env.NODE_ENV === "production" && process.env.HSTS !== "off"
+    ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]
+    : []),
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   // Native modules run on the server only.
   serverExternalPackages: ["better-sqlite3", "sharp"],
   // The service worker must never be cached, so a new version reaches people at once.
   async headers() {
     return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
       {
         source: "/sw.js",
         headers: [

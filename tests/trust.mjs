@@ -21,7 +21,7 @@ const ctx = () => request.newContext({ baseURL: B, extraHTTPHeaders: fakeIp() })
 const signedIn = async (c) => (await c.get("/en/dashboard", { maxRedirects: 0 })).status() === 200;
 async function register(c, name = "Tester") {
   const email = `trust-${uniq()}@example.com`;
-  await c.post("/api/auth/register", { data: { name, email, password: "password123" } });
+  await c.post("/api/auth/register", { data: { name, email, password: "blue tea at noon 7" } });
   return email;
 }
 
@@ -42,7 +42,7 @@ const browser = await chromium.launch();
 try {
   // Bot trap
   const bot = await ctx();
-  const r1 = await bot.post("/api/auth/register", { data: { name: "Bot", email: `bot-${uniq()}@example.com`, password: "password123", company_site: "http://spam.example" } });
+  const r1 = await bot.post("/api/auth/register", { data: { name: "Bot", email: `bot-${uniq()}@example.com`, password: "blue tea at noon 7", company_site: "http://spam.example" } });
   ok(r1.status() === 400, "a sign-up that fills the hidden field is turned away");
 
   // Rate limit on the contact form
@@ -55,7 +55,7 @@ try {
   const lk = await ctx();
   const lockEmail = await register(lk);
   for (let i = 0; i < 5; i++) await bot.post("/api/auth/login", { data: { email: lockEmail, password: "wrong-password" } });
-  const locked = await bot.post("/api/auth/login", { data: { email: lockEmail, password: "password123" } });
+  const locked = await bot.post("/api/auth/login", { data: { email: lockEmail, password: "blue tea at noon 7" } });
   ok(locked.status() === 429, "5 wrong passwords lock the address for 15 minutes, even for the right password");
 
   // Password reset

@@ -44,7 +44,7 @@ try {
   const p = await page("uz-UZ");
   await p.goto(B + "/uz/advertise?pkg=business");
   ok(p.url().includes("/uz/register"), "buying while signed out asks to register, in Uzbek");
-  await p.fill("#name", "Sinov"); await p.fill("#email", `t${Date.now()}@example.com`); await p.fill("#password", "password123");
+  await p.fill("#name", "Sinov"); await p.fill("#email", `t${Date.now()}@example.com`); await p.fill("#password", "blue tea at noon 7");
   await p.click("form button.btn-primary");
   await p.waitForURL("**/uz/advertise**"); await p.waitForTimeout(1200);
   await p.click("button:has-text('Davom etish')");
@@ -116,7 +116,7 @@ try {
   ok(true, "owner invites a teammate by email");
   const tm = await page("en-US");
   await tm.goto(B + "/en/register");
-  await tm.fill("#name", "Teammate"); await tm.fill("#email", teammate); await tm.fill("#password", "password123");
+  await tm.fill("#name", "Teammate"); await tm.fill("#email", teammate); await tm.fill("#password", "blue tea at noon 7");
   await tm.click("form button.btn-primary"); await tm.waitForURL("**/en/dashboard**");
   ok(await tm.isVisible(`text=${name}`) && await tm.isVisible("text=Shared with you"), "the teammate sees the brand after signing up");
   const edit = await tm.goto(B + `/en/dashboard/brand/${brandId}`);
@@ -124,7 +124,7 @@ try {
   await tm.goto(B + `/en/dashboard/brand/${brandId}/team`);
   ok(await tm.isVisible("text=Only the owner can change the team."), "only the owner can change the team");
   const outsider = await page("en-US");
-  await outsider.request.post(B + "/api/auth/register", { data: { name: "Outsider", email: `o${Date.now()}@example.com`, password: "password123" } });
+  await outsider.request.post(B + "/api/auth/register", { data: { name: "Outsider", email: `o${Date.now()}@example.com`, password: "blue tea at noon 7" } });
   const codes = await Promise.all([1, 2, 3].map(async (n) => (await outsider.request.patch(B + `/api/enquiries/${n}`, { data: { read: true } })).status()));
   ok(codes.every((c) => c === 404), "people outside a brand can't touch its messages");
   const hook = await v.request.post(B + "/api/telegram/webhook", { data: { message: { text: "/start x", chat: { id: 1 } } } });

@@ -395,6 +395,21 @@ function migrate(db: Database.Database) {
         WHERE key = CASE WHEN OLD.status IN ('live','in_review') THEN 'sold' WHEN OLD.status = 'reserved' THEN 'held' END;
     END;
   `);
+
+  // Security round: where each session signed in from, and addresses a user has signed in from before.
+  if (!has("sessions", "ip")) db.exec("ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT ''");
+  if (!has("sessions", "ua")) db.exec("ALTER TABLE sessions ADD COLUMN ua TEXT NOT NULL DEFAULT ''");
+  if (!has("sessions", "created_at")) db.exec("ALTER TABLE sessions ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
+  if (!has("sessions", "last_seen")) db.exec("ALTER TABLE sessions ADD COLUMN last_seen TEXT NOT NULL DEFAULT ''");
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+    CREATE TABLE IF NOT EXISTS login_ips (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      ip TEXT NOT NULL,
+      first_seen TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, ip)
+    );
+  `);
 }
 
 type G = typeof globalThis & { __mbdb?: Database.Database };

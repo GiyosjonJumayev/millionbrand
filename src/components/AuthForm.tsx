@@ -17,7 +17,7 @@ export function AuthForm({ mode, demoHint }: { mode: "login" | "register"; demoH
   const [mfa, setMfa] = useState(false);
 
   const done = () => {
-    router.push(next.startsWith("/") && !next.startsWith("//") ? next : href("/dashboard"));
+    router.push(/^\/(?![/\\])/.test(next) ? next : href("/dashboard"));
     router.refresh();
   };
 
