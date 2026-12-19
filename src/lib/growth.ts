@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { db, audit } from "./db";
 import { HttpError } from "./auth";
-import { REFERRAL_CREDIT_CENTS, centsToUzs } from "./config";
+import { LAUNCH_BOOST_CENTS, REFERRAL_CREDIT_CENTS, SPOTLIGHT_MAX_DAYS, centsToUzs } from "./config";
 
 /*
  * Growth: account credit (from referrals), partner promo codes, and upgrades
@@ -10,7 +10,7 @@ import { REFERRAL_CREDIT_CENTS, centsToUzs } from "./config";
 
 export type OrderRow = {
   id: number; user_id: number; placement_id: number; units: number; amount_cents: number; amount_uzs: number;
-  status: string; kind: "placement" | "featured" | "sponsor"; meta: string; list_cents: number | null;
+  status: string; kind: "placement" | "featured" | "sponsor" | "spotlight"; meta: string; list_cents: number | null;
   promo_code: string | null; discount_cents: number; credit_cents: number; expires_at: string | null;
 };
 
@@ -149,8 +149,95 @@ export function holdSponsorship(orderId: number, brandId: number, category: stri
     .run(category, brandId, orderId, start, start, `+${weeks * 7} days`);
 }
 
-export const releaseSponsorship = (orderId: number) =>
+/** Frees whatever slot an unpaid upgrade order was holding: a sponsorship week or a Brand of the day date. */
+export function releaseSponsorship(orderId: number) {
   db().prepare("UPDATE sponsorships SET status = 'cancelled' WHERE order_id = ? AND status = 'held'").run(orderId);
+  db().prepare("UPDATE spotlights SET status = 'cancelled' WHERE order_id = ? AND status = 'held'").run(orderId);
+}
+
+// ---------- Brand of the day (spotlight) ----------
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Dates (YYYY-MM-DD) already booked or held, from today on. */
+export const bookedSpotlightDays = () =>
+  new Set((db().prepare("SELECT day FROM spotlights WHERE status IN ('held','active') AND day >= ?").all(today()) as { day: string }[]).map((r) => r.day));
+
+/** Checks a requested date: from tomorrow up to SPOTLIGHT_MAX_DAYS ahead. */
+export function validSpotlightDay(raw: unknown): string {
+  const day = String(raw ?? "");
+  const t = Date.parse(day + "T00:00:00Z");
+  const start = Date.parse(today() + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(t) || t <= start || t > start + SPOTLIGHT_MAX_DAYS * 864e5)
+    throw new HttpError(400, "Choose a date from tomorrow up to two months ahead.");
+  return day;
+}
+
+/** Holds a date for an order. Throws 409 if someone else has it. */
+export function holdSpotlight(orderId: number, brandId: number, day: string) {
+  try {
+    db().prepare("INSERT INTO spotlights (day, brand_id, order_id, status) VALUES (?,?,?, 'held')").run(day, brandId, orderId);
+  } catch (e) {
+    if ((e as { code?: string }).code?.startsWith("SQLITE_CONSTRAINT")) throw new HttpError(409, "That date was just booked. Please pick another.");
+    throw e;
+  }
+}
+
+/** The brand booked as Brand of the day for a date, if any. */
+export const spotlightFor = (day = today()) =>
+  (db().prepare("SELECT s.brand_id FROM spotlights s JOIN brands b ON b.id = s.brand_id WHERE s.day = ? AND s.status = 'active' AND b.status = 'live'").get(day) as { brand_id: number } | undefined)?.brand_id ?? null;
+
+export const spotlightsOf = (brandId: number) =>
+  db().prepare("SELECT day FROM spotlights WHERE brand_id = ? AND status = 'active' AND day >= ? ORDER BY day").all(brandId, today()) as { day: string }[];
+
+// ---------- Launch boost (featured week added at checkout) ----------
+
+type PlacementMeta = { launchBoost?: boolean; boostApplied?: boolean };
+
+/**
+ * Adds or removes the launch boost on a pending wall-space order, before any payment has
+ * started. Promo discount and credit are worked out again on the new total.
+ */
+export function setLaunchBoost(orderId: number, userId: number, on: boolean) {
+  const d = db();
+  return d.transaction(() => {
+    const o = d.prepare("SELECT * FROM orders WHERE id = ? AND user_id = ?").get(orderId, userId) as OrderRow | undefined;
+    if (!o || o.status !== "pending" || o.kind !== "placement") throw new HttpError(404, "No open order to cancel.");
+    const started =
+      d.prepare("SELECT 1 FROM payme_transactions WHERE order_id = ?").get(orderId) || d.prepare("SELECT 1 FROM click_transactions WHERE order_id = ?").get(orderId);
+    if (started) throw new HttpError(409, "A payment has already started for this order.");
+    const meta = JSON.parse(o.meta || "{}") as PlacementMeta;
+    if (!!meta.launchBoost === on) return { amount: o.amount_cents };
+    const list = (o.list_cents ?? o.amount_cents) + (on ? LAUNCH_BOOST_CENTS : -LAUNCH_BOOST_CENTS);
+    const percent = o.promo_code ? ((d.prepare("SELECT percent FROM promo_codes WHERE code = ?").get(o.promo_code) as { percent: number } | undefined)?.percent ?? 0) : 0;
+    const discount = Math.round((list * percent) / 100);
+    returnCredit(orderId);
+    const credit = useCredit(orderId, userId, list - discount);
+    const amount = list - discount - credit;
+    d.prepare("UPDATE orders SET meta = ?, list_cents = ?, discount_cents = ?, credit_cents = ?, amount_cents = ?, amount_uzs = ? WHERE id = ?")
+      .run(JSON.stringify({ ...meta, launchBoost: on }), list, discount, credit, amount, centsToUzs(amount), orderId);
+    audit(userId, on ? "launch_boost_on" : "launch_boost_off", "order", orderId, { list });
+    return { amount };
+  })();
+}
+
+/** When wall space goes live: starts the featured week its order paid for. Safe to call twice. */
+export function startLaunchBoost(placementId: number) {
+  const d = db();
+  const o = d.prepare("SELECT o.id, o.meta, p.brand_id FROM orders o JOIN placements p ON p.id = o.placement_id WHERE o.placement_id = ? AND o.kind = 'placement' AND o.status = 'paid'")
+    .get(placementId) as { id: number; meta: string; brand_id: number } | undefined;
+  const meta = JSON.parse(o?.meta || "{}") as PlacementMeta;
+  if (!o || !meta.launchBoost || meta.boostApplied) return;
+  d.prepare(`UPDATE brands SET featured_until = datetime(MAX(COALESCE(featured_until, datetime('now')), datetime('now')), '+7 days'), featured_reminded = NULL WHERE id = ?`).run(o.brand_id);
+  d.prepare("UPDATE orders SET meta = ? WHERE id = ?").run(JSON.stringify({ ...meta, boostApplied: true }), o.id);
+}
+
+/** After a refund of wall space: takes back a launch week that already started. */
+export function undoLaunchBoost(o: OrderRow, brandId: number) {
+  const meta = JSON.parse(o.meta || "{}") as PlacementMeta;
+  if (meta.boostApplied)
+    db().prepare("UPDATE brands SET featured_until = datetime(featured_until, '-7 days') WHERE id = ? AND featured_until IS NOT NULL").run(brandId);
+}
 
 /** Gives the buyer what the upgrade order paid for. */
 export function activateUpgrade(o: OrderRow) {
@@ -164,6 +251,14 @@ export function activateUpgrade(o: OrderRow) {
     const held = d.prepare("SELECT id FROM sponsorships WHERE order_id = ? AND status = 'held'").get(o.id);
     if (!held) holdSponsorship(o.id, meta.brandId, meta.category!, meta.weeks); // paid after the hold lapsed
     d.prepare("UPDATE sponsorships SET status = 'active' WHERE order_id = ? AND status = 'held'").run(o.id);
+  } else if (o.kind === "spotlight") {
+    const day = (meta as unknown as { day: string }).day;
+    const held = d.prepare("SELECT id FROM spotlights WHERE order_id = ? AND status = 'held'").get(o.id);
+    if (!held) {
+      // Paid after the hold lapsed: take the date if it is still free, otherwise flag for refund.
+      try { holdSpotlight(o.id, meta.brandId, day); } catch { audit(o.user_id, "spotlight_taken_needs_refund", "order", o.id, { day }); return; }
+    }
+    d.prepare("UPDATE spotlights SET status = 'active' WHERE order_id = ? AND status = 'held'").run(o.id);
   }
 }
 
@@ -174,6 +269,7 @@ export function undoUpgrade(o: OrderRow) {
   if (o.kind === "featured")
     d.prepare("UPDATE brands SET featured_until = datetime(featured_until, ?) WHERE id = ? AND featured_until IS NOT NULL").run(`-${meta.weeks * 7} days`, meta.brandId);
   else if (o.kind === "sponsor") d.prepare("UPDATE sponsorships SET status = 'cancelled' WHERE order_id = ?").run(o.id);
+  else if (o.kind === "spotlight") d.prepare("UPDATE spotlights SET status = 'cancelled' WHERE order_id = ?").run(o.id);
 }
 
 /** The current sponsor of each category. */

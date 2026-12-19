@@ -3,7 +3,8 @@ import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { releaseExpired } from "@/lib/inventory";
-import { money } from "@/lib/config";
+import { FEATURED_WEEK_CENTS, LAUNCH_BOOST_CENTS, money } from "@/lib/config";
+import { LaunchBoost } from "@/components/Upgrades";
 import { localAmount, marketOf, providersFor } from "@/lib/markets";
 import { PayMethods } from "@/components/PayMethods";
 import { PromoForm } from "@/components/PromoForm";
@@ -35,6 +36,7 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
   const market = marketOf(o.country);
   const methods = providersFor(market);
   const local = methods.includes("payme") || methods.includes("click");
+  const boost = o.kind === "placement" && !!(JSON.parse(o.meta || "{}") as { launchBoost?: boolean }).launchBoost;
 
   return (
     <div className="mx-auto max-w-lg px-4 py-12">
@@ -46,6 +48,7 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
             <>
               <div className="flex justify-between"><dt className="text-muted">{c.placement}</dt><dd>{fill(c.placementVal, { w: o.w, h: o.h, x: o.x, y: o.y })}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">{c.units}</dt><dd>{num(o.units, lang)}</dd></div>
+              {boost && <div className="flex justify-between"><dt className="text-muted">{t.revenue.boostItem}</dt><dd>{m(LAUNCH_BOOST_CENTS)}</dd></div>}
             </>
           ) : (
             <div className="flex justify-between gap-4"><dt className="text-muted">{t.growth.item}</dt><dd className="text-right">{orderItem(o, t)}</dd></div>
@@ -65,6 +68,7 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
       {o.status === "pending" && (
         <>
           {local && <p className="mt-4 text-sm text-muted">{fill(t.pay.rateNote, { amount: num(o.amount_uzs, lang), rate: num(Math.round((o.amount_uzs * 100) / o.amount_cents), lang) })}</p>}
+          {o.kind === "placement" && <LaunchBoost orderId={o.id} on={boost} price={m(LAUNCH_BOOST_CENTS)} full={m(FEATURED_WEEK_CENTS)} brand={o.brand} />}
           {!o.promo_code && <PromoForm orderId={o.id} />}
           {!methods.length && <p className="mt-6 rounded-2xl bg-paper p-5">{fill(t.pay.noMethods, { country: o.country })}</p>}
           <PayMethods orderId={o.id} amount={m(o.amount_cents)} amountUzs={num(o.amount_uzs, lang)} methods={methods} expiresAt={o.hold_until} />
