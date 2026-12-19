@@ -22,7 +22,7 @@ jobs:
         run: npm run build
       - name: Install browser for end-to-end tests
         run: npx playwright install --with-deps chromium
-      - name: End-to-end, payment, trust and growth tests
+      - name: All test suites
         env:
           PAYMENT_PROVIDERS: demo,payme,click
           PAYME_MERCHANT_ID: test
@@ -39,6 +39,7 @@ jobs:
           npm run test:payments
           npm run test:trust
           npm run test:growth
+          npm run test:scale
       - name: Server log
         if: failure()
         run: cat server.log

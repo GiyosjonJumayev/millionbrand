@@ -1,9 +1,8 @@
-import { wallData } from "@/lib/brands";
-import { releaseExpired } from "@/lib/inventory";
+import { jsonResponse, wallSummary } from "@/lib/wall";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  releaseExpired();
-  return Response.json(wallData(), { headers: { "Cache-Control": "public, max-age=10" } });
+/** Wall summary: version, held areas and the big blocks. See src/lib/wall.ts. */
+export async function GET(req: Request) {
+  return jsonResponse(wallSummary().body, { "Cache-Control": "public, max-age=2" });
 }

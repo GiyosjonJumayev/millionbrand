@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { handlePayme } from "@/lib/payme";
 import { isEnabled } from "@/lib/payments";
 
@@ -6,5 +7,7 @@ export async function POST(req: Request) {
   if (!isEnabled("payme")) return new Response("Not found", { status: 404 });
   const body = await req.json().catch(() => null);
   if (!body) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: { ru: "Ошибка разбора", uz: "Tahlil xatosi", en: "Parse error" } } });
-  return Response.json(handlePayme(req.headers.get("authorization"), body));
+  const res = handlePayme(req.headers.get("authorization"), body);
+  revalidatePath("/[lang]", "page"); // a paid upgrade can change the home page
+  return Response.json(res);
 }

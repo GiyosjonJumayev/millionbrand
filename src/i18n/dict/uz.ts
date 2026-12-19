@@ -352,6 +352,12 @@ const uz: Dict = {
     saved: "Saqlandi.",
   },
   admin: {
+    markets: "Mamlakatlar",
+    marketsLead: "Har bir mamlakat uchun to‘lov usullari va narxlar. Brend o‘z sahifasidagi mamlakat bo‘yicha to‘laydi.",
+    marketCols: ["Mamlakat", "Valyuta va kurs", "To‘lov usullari", "Keyingi ulanadi"],
+    marketClosed: "Yopiq",
+    marketNone: "yoqilmagan",
+    marketNames: { UZ: "O‘zbekiston", KZ: "Qozog‘iston", KG: "Qirg‘iziston", TR: "Turkiya" },
     title: "Admin",
     revenue: "To‘langan tushum",
     sold: "Sotilgan birliklar",
@@ -417,6 +423,11 @@ const uz: Dict = {
     emptyText: "Istalgan brend sahifasida “Saqlash”ni bosing, u shu yerda paydo bo‘ladi.",
     browse: "Katalogni ochish",
     remove: "Olib tashlash",
+  },
+  pwa: {
+    install: "Ilovani o‘rnatish",
+    iosHint: "Million Brands’ni bosh ekranga qo‘shing: «Ulashish» tugmasini bosing, so‘ng «Bosh ekranga qo‘shish»ni tanlang.",
+    close: "Yopish",
   },
   a11y: {
     skip: "Asosiy mazmunga o‘tish",
@@ -494,6 +505,8 @@ const uz: Dict = {
     demo: "Sinov to‘lovi",
     som: "so‘m",
     approx: "≈ {amount} so‘m",
+    approxLocal: "≈ {amount} bugungi kurs bo‘yicha. To‘lov karta orqali AQSh dollarida.",
+    noMethods: "{country} uchun onlayn to‘lov tez orada ochiladi. Bizga yozing, to‘lashda yordam beramiz.",
     rateNote: "Payme va Click {amount} so‘m yechadi ($1 uchun {rate} so‘m, kurs joy band qilinganda belgilangan).",
     opening: "To‘lov ochilmoqda…",
     receipt: "Chek",

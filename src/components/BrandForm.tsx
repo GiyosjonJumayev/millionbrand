@@ -109,7 +109,8 @@ export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequire
         {field("email", f.email, { type: "email" })}
         {field("phone", f.phone, { type: "tel" })}
         {field("address", f.address)}
-        {field("country", f.country)}
+        {field("country", f.country, { list: "bf-countries", autoComplete: "country-name" })}
+        <datalist id="bf-countries">{["Uzbekistan", "Kazakhstan", "Kyrgyzstan", "Turkey"].map((c) => <option key={c} value={c} />)}</datalist>
         {field("city", f.city)}
         {(["instagram", "telegram", "facebook", "linkedin"] as const).map((k) => (
           <div key={k}>

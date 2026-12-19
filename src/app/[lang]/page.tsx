@@ -11,7 +11,8 @@ import { PACKAGES, centsToUzs, money, priceCents, priceStep, units } from "@/lib
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
 
-export const dynamic = "force-dynamic";
+// Same for every visitor: rendered at most every 10 seconds and served from cache.
+export const revalidate = 10;
 
 export async function generateMetadata(props: PageProps<"/[lang]">) {
   const { lang } = await langOf(props.params);

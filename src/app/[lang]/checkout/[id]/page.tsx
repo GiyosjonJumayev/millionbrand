@@ -4,7 +4,7 @@ import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
-import { enabledProviders } from "@/lib/payments";
+import { localAmount, marketOf, providersFor } from "@/lib/markets";
 import { PayMethods } from "@/components/PayMethods";
 import { PromoForm } from "@/components/PromoForm";
 import { orderItem } from "@/components/orderItem";
@@ -28,11 +28,12 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
   if (!user) redirect(href(lang, `/login?next=${href(lang, `/checkout/${id}`)}`));
   releaseExpired();
   const o = db().prepare(
-    `SELECT o.*, p.x, p.y, p.w, p.h, COALESCE(o.expires_at, p.expires_at) hold_until, b.name brand FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
+    `SELECT o.*, p.x, p.y, p.w, p.h, COALESCE(o.expires_at, p.expires_at) hold_until, b.name brand, b.country FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
      WHERE o.id = ? AND o.user_id = ?`
-  ).get(id, user.id) as (OrderRow & { x: number; y: number; w: number; h: number; hold_until: string; brand: string }) | undefined;
+  ).get(id, user.id) as (OrderRow & { x: number; y: number; w: number; h: number; hold_until: string; brand: string; country: string }) | undefined;
   if (!o) notFound();
-  const methods = enabledProviders();
+  const market = marketOf(o.country);
+  const methods = providersFor(market);
   const local = methods.includes("payme") || methods.includes("click");
 
   return (
@@ -55,11 +56,17 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
           <div className="flex justify-between border-t border-line pt-3 text-lg font-bold"><dt>{c.total}</dt><dd>{m(o.amount_cents)} USD</dd></div>
           {local && <div className="flex justify-between text-muted"><dt /><dd>{fill(t.pay.approx, { amount: num(o.amount_uzs, lang) })}</dd></div>}
         </dl>
+        {market.id !== "UZ" && o.amount_cents > 0 && (
+          <p className="mt-3 text-sm text-muted">
+            {fill(t.pay.approxLocal, { amount: new Intl.NumberFormat(INTL[lang], { style: "currency", currency: market.currency, maximumFractionDigits: 0 }).format(localAmount(o.amount_cents, market)) })}
+          </p>
+        )}
       </div>
       {o.status === "pending" && (
         <>
           {local && <p className="mt-4 text-sm text-muted">{fill(t.pay.rateNote, { amount: num(o.amount_uzs, lang), rate: num(Math.round((o.amount_uzs * 100) / o.amount_cents), lang) })}</p>}
           {!o.promo_code && <PromoForm orderId={o.id} />}
+          {!methods.length && <p className="mt-6 rounded-2xl bg-paper p-5">{fill(t.pay.noMethods, { country: o.country })}</p>}
           <PayMethods orderId={o.id} amount={m(o.amount_cents)} amountUzs={num(o.amount_uzs, lang)} methods={methods} expiresAt={o.hold_until} />
         </>
       )}

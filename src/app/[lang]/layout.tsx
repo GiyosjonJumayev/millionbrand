@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Outfit } from "next/font/google";
 import "../globals.css";
 import { Header } from "@/components/Header";
@@ -15,6 +15,8 @@ export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
 }
 
+export const viewport: Viewport = { themeColor: "#0d1d5c" };
+
 export async function generateMetadata(props: LayoutProps<"/[lang]">): Promise<Metadata> {
   const { lang, t } = await langOf(props.params);
   return {
@@ -23,6 +25,9 @@ export async function generateMetadata(props: LayoutProps<"/[lang]">): Promise<M
     description: t.meta.description,
     openGraph: { title: "Million Brands", description: t.meta.tagline, type: "website", locale: lang },
     alternates: alternates(lang, "/"),
+    applicationName: "Million Brands",
+    appleWebApp: { capable: true, title: "Million Brands", statusBarStyle: "default" },
+    icons: { apple: "/icons/apple-touch-icon.png" },
   };
 }
 

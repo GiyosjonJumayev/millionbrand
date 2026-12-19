@@ -1,4 +1,5 @@
 import { db, audit } from "./db";
+import { perWallVersion, throttled } from "./memo";
 import { CENTRE, GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceStep, quoteCents, units } from "./config";
 import { HttpError } from "./auth";
 import { activateUpgrade, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
@@ -308,13 +309,12 @@ export function moderate(adminId: number, placementId: number, decision: "approv
 }
 
 export function inventoryStats() {
-  releaseExpired();
+  throttled(releaseExpired);
   const d = db();
-  const sold = (d.prepare(
-    "SELECT COALESCE(SUM(w*h),0) n FROM placements WHERE status IN ('live','in_review')"
-  ).get() as { n: number }).n;
-  const held = (d.prepare("SELECT COALESCE(SUM(w*h),0) n FROM placements WHERE status = 'reserved'").get() as { n: number }).n;
-  const brands = (d.prepare("SELECT COUNT(*) n FROM brands WHERE status = 'live'").get() as { n: number }).n;
+  // Running totals kept by triggers (db.ts), so this stays instant on a full wall.
+  const c = Object.fromEntries((d.prepare("SELECT key, value FROM counters WHERE key IN ('sold','held')").all() as { key: string; value: number }[]).map((r) => [r.key, r.value]));
+  const sold = c.sold ?? 0, held = c.held ?? 0;
+  const brands = perWallVersion("liveBrands", () => (d.prepare("SELECT COUNT(*) n FROM brands WHERE status = 'live'").get() as { n: number }).n);
   return { sold, held, available: TOTAL_UNITS - sold - held, brands, total: TOTAL_UNITS };
 }
 

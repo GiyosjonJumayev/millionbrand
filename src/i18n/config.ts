@@ -1,15 +1,24 @@
 // Languages of Million Brands. Uzbek (Latin script) is the default.
-export const LOCALES = ["uz", "ru", "en"] as const;
-export type Locale = (typeof LOCALES)[number];
+// Kazakh and Turkish are ready for the new markets (roadmap phase 7) but stay off until a
+// native speaker has reviewed them: turn them on with NEXT_PUBLIC_LOCALES=uz,ru,en,kk,tr
+// at build time. Strings not translated yet fall back to Russian (kk) or English (tr).
+export const ALL_LOCALES = ["uz", "ru", "en", "kk", "tr"] as const;
+export type Locale = (typeof ALL_LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "uz";
 export const LANG_COOKIE = "mb_lang";
 
-export const LOCALE_NAMES: Record<Locale, string> = { uz: "O‘zbekcha", ru: "Русский", en: "English" };
-export const LOCALE_SHORT: Record<Locale, string> = { uz: "UZ", ru: "RU", en: "EN" };
-/** Locale tags for Intl number and date formatting. */
-export const INTL: Record<Locale, string> = { uz: "uz-UZ", ru: "ru-RU", en: "en-US" };
+const isAny = (s: unknown): s is Locale => typeof s === "string" && (ALL_LOCALES as readonly string[]).includes(s);
+const wanted = (process.env.NEXT_PUBLIC_LOCALES ?? "uz,ru,en").split(",").map((x) => x.trim()).filter(isAny);
+/** The languages switched on for this site, in menu order. Uzbek is always on. */
+export const LOCALES: readonly Locale[] = [...new Set<Locale>(["uz", ...wanted])];
 
-export const isLocale = (s: unknown): s is Locale => typeof s === "string" && (LOCALES as readonly string[]).includes(s);
+export const LOCALE_NAMES: Record<Locale, string> = { uz: "O‘zbekcha", ru: "Русский", en: "English", kk: "Қазақша", tr: "Türkçe" };
+export const LOCALE_SHORT: Record<Locale, string> = { uz: "UZ", ru: "RU", en: "EN", kk: "KZ", tr: "TR" };
+/** Locale tags for Intl number and date formatting. */
+export const INTL: Record<Locale, string> = { uz: "uz-UZ", ru: "ru-RU", en: "en-US", kk: "kk-KZ", tr: "tr-TR" };
+
+/** True for a language that is switched on. */
+export const isLocale = (s: unknown): s is Locale => isAny(s) && LOCALES.includes(s);
 
 /** Prefixes an app path with the language: href("en", "/brands") -> "/en/brands". */
 export const href = (lang: Locale, path = "/") => `/${lang}${path === "/" ? "" : path}`;

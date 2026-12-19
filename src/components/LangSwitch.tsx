@@ -10,7 +10,7 @@ export function LangSwitch({ dark }: { dark?: boolean }) {
   const { lang, t } = useI18n();
   const path = usePathname() ?? `/${lang}`;
   const qs = useSearchParams()?.toString();
-  const rest = path.replace(/^\/(uz|ru|en)(?=\/|$)/, "");
+  const rest = path.replace(new RegExp(`^/(${LOCALES.join("|")})(?=/|$)`), "");
   return (
     <nav aria-label={t.nav.language} className={`flex items-center rounded-full p-0.5 text-sm font-semibold ${dark ? "bg-white/10" : "bg-paper"}`}>
       {LOCALES.map((l) => (

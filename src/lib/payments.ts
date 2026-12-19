@@ -32,7 +32,7 @@ export async function startCheckout(p: ProviderId, o: Order, base: string, lang:
     const merchant = process.env.PAYME_MERCHANT_ID;
     if (!merchant) throw new Error("PAYME_MERCHANT_ID is not set");
     // Payme's GET checkout: parameters joined with ";" and base64-encoded. Amount in tiyin.
-    const params = [`m=${merchant}`, `ac.order_id=${o.id}`, `a=${o.amount_uzs * 100}`, `l=${lang}`, `c=${back}`].join(";");
+    const params = [`m=${merchant}`, `ac.order_id=${o.id}`, `a=${o.amount_uzs * 100}`, `l=${["uz", "ru", "en"].includes(lang) ? lang : lang === "kk" ? "ru" : "en"}`, `c=${back}`].join(";");
     const host = process.env.PAYME_CHECKOUT_URL ?? "https://checkout.paycom.uz";
     return { url: `${host}/${Buffer.from(params).toString("base64")}`, ref: `payme_${o.id}` };
   }

@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { currentUser } from "@/lib/auth";
 import { href, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict";
 import { Mark } from "./Mark";
-import { SignOut } from "./SignOut";
+import { AccountNav } from "./AccountNav";
 import { LangSwitch } from "./LangSwitch";
 
-export async function Header({ lang, t }: { lang: Locale; t: Dict }) {
-  const user = await currentUser();
+export function Header({ lang, t }: { lang: Locale; t: Dict }) {
   const h = (p: string) => href(lang, p);
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
@@ -31,15 +29,7 @@ export async function Header({ lang, t }: { lang: Locale; t: Dict }) {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.4 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.6 0 6 3.8 4.5 7.3C19.5 16.4 12 21 12 21z" /></svg>
           </Link>
           <Suspense><LangSwitch /></Suspense>
-          {user ? (
-            <>
-              {user.role === "admin" && <Link href={h("/admin")} className="btn btn-ghost hidden lg:inline-flex">{t.nav.admin}</Link>}
-              <Link href={h("/dashboard")} className="btn btn-ghost hidden sm:inline-flex">{t.nav.dashboard}</Link>
-              <SignOut />
-            </>
-          ) : (
-            <Link href={h("/login")} className="btn btn-ghost hidden sm:inline-flex">{t.nav.signIn}</Link>
-          )}
+          <AccountNav />
           <Link href={h("/advertise")} className="btn btn-primary">{t.nav.getSpot}</Link>
         </div>
       </div>

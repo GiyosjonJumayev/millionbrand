@@ -4,6 +4,7 @@ import { href, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict";
 import { Mark } from "./Mark";
 import { LangSwitch } from "./LangSwitch";
+import { InstallApp } from "./InstallApp";
 
 export function Footer({ lang, t }: { lang: Locale; t: Dict }) {
   const h = (p: string) => href(lang, p);
@@ -20,6 +21,7 @@ export function Footer({ lang, t }: { lang: Locale; t: Dict }) {
           <div className="flex items-center gap-2 font-display text-xl font-extrabold text-white"><Mark /> Million Brands</div>
           <p className="mt-3 max-w-xs text-[15px]">{f.about}</p>
           <div className="mt-5 w-fit"><Suspense><LangSwitch dark /></Suspense></div>
+          <InstallApp />
         </div>
         {cols.map(([title, links]) => (
           <div key={title}>
