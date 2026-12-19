@@ -92,7 +92,7 @@ try {
   const receipt = await user.get(`/en/receipt/${o.id}`);
   ok(receipt.status() === 200 && (await receipt.text()).includes("Payme"), "Receipt page shows the payment");
   const stranger = await request.newContext({ baseURL: B, extraHTTPHeaders: fakeIp() });
-  await stranger.post("/api/auth/register", { data: { name: "Stranger", email: `s${Date.now()}@example.com`, password: "password123" } });
+  await stranger.post("/api/auth/register", { data: { name: "Stranger", email: `s${Date.now()}@example.com`, password: "blue tea at noon 7" } });
   ok((await stranger.get(`/en/receipt/${o.id}`)).status() === 404, "Receipts are private");
 } catch (e) {
   console.error(e); failed++;

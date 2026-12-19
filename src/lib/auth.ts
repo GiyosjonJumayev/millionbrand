@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
 import { tError } from "@/i18n/dict";
@@ -21,6 +21,10 @@ export function hashPassword(password: string): string {
   return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
 }
 
+/** A real hash of nothing, checked when an email is unknown so both cases take as long. */
+const DUMMY = hashPassword(crypto.randomBytes(12).toString("hex"));
+export const burnPasswordCheck = (password: string) => void verifyPassword(password, DUMMY);
+
 export function verifyPassword(password: string, stored: string): boolean {
   const [, saltHex, hashHex] = stored.split("$");
   if (!saltHex || !hashHex) return false;
@@ -30,13 +34,29 @@ export function verifyPassword(password: string, stored: string): boolean {
 
 const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 
-export async function createSession(userId: number) {
+/** Where a request comes from: the client address (as rate limits read it) and browser. */
+async function origin() {
+  const h = await headers();
+  const req = new Request("http://x", { headers: h });
+  const { clientIp } = await import("./ratelimit");
+  return { ip: clientIp(req).slice(0, 64), ua: (h.get("user-agent") ?? "").slice(0, 200) };
+}
+
+/**
+ * Signs a user in. Returns true when this is a new address for an account that has signed in
+ * before, so the caller can warn the owner by email.
+ */
+export async function createSession(userId: number): Promise<boolean> {
   const role = (db().prepare("SELECT role FROM users WHERE id = ?").get(userId) as { role: string } | undefined)?.role;
   const token = crypto.randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5);
+  const { ip, ua } = await origin();
+  const now = new Date().toISOString();
   db()
-    .prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?,?,?)")
-    .run(sha(token), userId, expires.toISOString());
+    .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, ip, ua, created_at, last_seen) VALUES (?,?,?,?,?,?,?)")
+    .run(sha(token), userId, expires.toISOString(), ip, ua, now, now);
+  const seenBefore = (db().prepare("SELECT COUNT(*) n FROM login_ips WHERE user_id = ?").get(userId) as { n: number }).n > 0;
+  const newIp = db().prepare("INSERT OR IGNORE INTO login_ips (user_id, ip) VALUES (?,?)").run(userId, ip).changes > 0;
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -45,7 +65,19 @@ export async function createSession(userId: number) {
     expires,
   });
   (await cookies()).set(WHO_COOKIE, role === "admin" ? "a" : "u", { sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires });
+  return seenBefore && newIp;
 }
+
+/** The hash of the current session's token, to tell "this device" apart in the sessions list. */
+export async function currentSessionHash(): Promise<string | null> {
+  const token = (await cookies()).get(COOKIE)?.value;
+  return token ? sha(token) : null;
+}
+
+export type SessionRow = { token_hash: string; ip: string; ua: string; created_at: string; last_seen: string };
+export const sessionsOf = (userId: number) =>
+  db().prepare("SELECT token_hash, ip, ua, created_at, last_seen FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY last_seen DESC")
+    .all(userId, new Date().toISOString()) as SessionRow[];
 
 export async function destroySession() {
   const jar = await cookies();
@@ -64,6 +96,11 @@ export async function currentUser(): Promise<User | null> {
        WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'`
     )
     .get(sha(token), new Date().toISOString()) as User | undefined;
+  if (row) {
+    // Keep "last active" in the sessions list fresh, writing at most every 10 minutes.
+    const cutoff = new Date(Date.now() - 10 * 60_000).toISOString();
+    db().prepare("UPDATE sessions SET last_seen = ? WHERE token_hash = ? AND last_seen < ?").run(new Date().toISOString(), sha(token), cutoff);
+  }
   return row ?? null;
 }
 
@@ -145,9 +182,29 @@ export function langFrom(req: unknown) {
 // (src/app/[lang]/page.tsx): refresh it on the next visit after one succeeds.
 const HOME_INPUTS = /^\/api\/(admin|brands|orders|payments|cron)\//;
 
+/**
+ * Refuses a state-changing request sent from another website. Cookies are SameSite=Lax, which
+ * already stops most of these; this is a second lock. Requests without an Origin header (curl,
+ * server-to-server callbacks) are not browsers acting for a signed-in visitor, so they pass.
+ */
+function crossSite(req: Request): boolean {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return false;
+  const o = req.headers.get("origin");
+  if (!o || o === "null") return o === "null";
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
+  try {
+    const from = new URL(o).host;
+    const site = process.env.SITE_URL ? new URL(process.env.SITE_URL).host : null;
+    return from !== host && from !== site;
+  } catch {
+    return true;
+  }
+}
+
 export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
     try {
+      if (args[0] instanceof Request && crossSite(args[0])) throw new HttpError(403, "This request came from another website.");
       const res = await fn(...args);
       const req = args[0];
       if (req instanceof Request && req.method !== "GET" && res.ok && HOME_INPUTS.test(new URL(req.url).pathname)) revalidatePath("/[lang]", "page");

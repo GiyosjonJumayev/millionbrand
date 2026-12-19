@@ -30,7 +30,7 @@ async function newOrder(c, brandId, w = 2, h = 2, zone = "standard") {
 }
 async function signup(c, ref) {
   const email = `growth-${uniq()}@example.com`;
-  await c.post("/api/auth/register", { data: { name: "Grower Test", email, password: "password123", ref } });
+  await c.post("/api/auth/register", { data: { name: "Grower Test", email, password: "blue tea at noon 7", ref } });
   return email;
 }
 async function makeBrand(c, name) {
