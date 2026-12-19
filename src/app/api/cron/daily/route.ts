@@ -4,6 +4,7 @@ import { releaseExpired } from "@/lib/inventory";
 import { safeEqual } from "@/lib/payments";
 import { notifyBrandTeam } from "@/lib/telegram";
 import { sendMail, siteUrl } from "@/lib/mail";
+import { sendRecoveryEmails } from "@/lib/revenue";
 import { getDict } from "@/i18n/dict";
 import { fill, isLocale } from "@/i18n/config";
 
@@ -11,7 +12,8 @@ import { fill, isLocale } from "@/i18n/config";
  * Daily housekeeping, called by your host's scheduler with
  *   Authorization: Bearer $CRON_SECRET
  * Frees lapsed holds and reminds owners two days before a featured week or a category
- * sponsorship ends, with a link to renew.
+ * sponsorship ends, with a link to renew. Sends one "your spot is waiting" email with a
+ * discount code to people whose checkout lapsed unpaid.
  */
 export const POST = handle(async (req: Request) => {
   const secret = process.env.CRON_SECRET;
@@ -46,5 +48,6 @@ export const POST = handle(async (req: Request) => {
     await remind(s.brand_id, "sponsorEnding", s.ends_at);
     d.prepare("UPDATE sponsorships SET reminded = 1 WHERE id = ?").run(s.id);
   }
-  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length });
+  const recoveryEmails = await sendRecoveryEmails(site);
+  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length, recoveryEmails });
 });

@@ -270,6 +270,7 @@ function migrate(db: Database.Database) {
   if (!has("reports", "closed_by")) db.exec("ALTER TABLE reports ADD COLUMN closed_by INTEGER");
   // Phase 6: growth. Orders can be for wall space or for upgrades of a brand already on the wall.
   if (!has("orders", "kind")) db.exec("ALTER TABLE orders ADD COLUMN kind TEXT NOT NULL DEFAULT 'placement'");
+  if (!has("orders", "recovery_sent_at")) db.exec("ALTER TABLE orders ADD COLUMN recovery_sent_at TEXT");
   if (!has("orders", "meta")) db.exec("ALTER TABLE orders ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
   if (!has("orders", "list_cents")) db.exec("ALTER TABLE orders ADD COLUMN list_cents INTEGER");
   if (!has("orders", "promo_code")) db.exec("ALTER TABLE orders ADD COLUMN promo_code TEXT");
@@ -312,6 +313,15 @@ function migrate(db: Database.Database) {
       reminded INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_sponsor_cat ON sponsorships(category, status, ends_at);
+    CREATE TABLE IF NOT EXISTS spotlights (
+      id INTEGER PRIMARY KEY,
+      day TEXT NOT NULL,
+      brand_id INTEGER NOT NULL REFERENCES brands(id),
+      order_id INTEGER NOT NULL REFERENCES orders(id),
+      status TEXT NOT NULL CHECK (status IN ('held','active','cancelled')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS spotlight_day ON spotlights(day) WHERE status IN ('held','active');
     CREATE TABLE IF NOT EXISTS brand_offers (
       id INTEGER PRIMARY KEY,
       brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,

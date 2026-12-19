@@ -2,7 +2,7 @@ import { db, audit } from "./db";
 import { perWallVersion, throttled } from "./memo";
 import { CENTRE, GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceStep, quoteCents, units } from "./config";
 import { HttpError } from "./auth";
-import { activateUpgrade, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
+import { activateUpgrade, holdSpotlight, startLaunchBoost, undoLaunchBoost, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -104,7 +104,7 @@ export function reserve(userId: number, brandId: number, r: Rect) {
  * Opens an order for an upgrade of a brand already on the wall. The order points at the
  * brand's live placement only to keep one orders table; it never touches wall units.
  */
-export function reserveUpgrade(userId: number, brandId: number, kind: "featured" | "sponsor", weeks: number, category: string, weekCents: number) {
+export function reserveUpgrade(userId: number, brandId: number, kind: "featured" | "sponsor" | "spotlight", weeks: number, category: string, weekCents: number, day?: string) {
   releaseExpired();
   const d = db();
   const p = d.prepare("SELECT id FROM placements WHERE brand_id = ? AND status = 'live' ORDER BY id DESC LIMIT 1").get(brandId) as { id: number } | undefined;
@@ -114,9 +114,10 @@ export function reserveUpgrade(userId: number, brandId: number, kind: "featured"
   const result = d.transaction(() => {
     const o = d.prepare(
       "INSERT INTO orders (user_id, placement_id, units, amount_cents, list_cents, amount_uzs, status, kind, meta, expires_at) VALUES (?,?,0,?,?,?, 'pending', ?, ?, ?)"
-    ).run(userId, p.id, list, list, centsToUzs(list), kind, JSON.stringify({ brandId, weeks, category }), expires);
+    ).run(userId, p.id, list, list, centsToUzs(list), kind, JSON.stringify(kind === "spotlight" ? { brandId, weeks: 1, day } : { brandId, weeks, category }), expires);
     const orderId = Number(o.lastInsertRowid);
     if (kind === "sponsor") holdSponsorship(orderId, brandId, category, weeks);
+    if (kind === "spotlight") holdSpotlight(orderId, brandId, day!);
     const credit = useCredit(orderId, userId, list);
     if (credit) d.prepare("UPDATE orders SET credit_cents = ?, amount_cents = ?, amount_uzs = ? WHERE id = ?").run(credit, list - credit, centsToUzs(list - credit), orderId);
     audit(userId, `reserve_${kind}`, "brand", brandId, { orderId, weeks, category, list, credit });
@@ -196,8 +197,12 @@ export function ensureHeld(orderId: number, minutes = 30): boolean {
         d.prepare("UPDATE orders SET expires_at = MAX(expires_at, ?) WHERE id = ?").run(until, orderId);
         return true;
       }
-      if (o.status !== "expired" || !reapplyCredit(orderId)) return false;
-      const meta = JSON.parse(o.meta) as { brandId: number; weeks: number; category: string };
+      if (o.status !== "expired") return false;
+      const meta = JSON.parse(o.meta) as { brandId: number; weeks: number; category: string; day: string };
+      if (o.kind === "spotlight") {
+        try { holdSpotlight(orderId, meta.brandId, meta.day); } catch { return false; }
+      }
+      if (!reapplyCredit(orderId)) { releaseSponsorship(orderId); return false; }
       if (o.kind === "sponsor") holdSponsorship(orderId, meta.brandId, meta.category, meta.weeks);
       d.prepare("UPDATE orders SET status = 'pending', expires_at = ? WHERE id = ?").run(until, orderId);
       return true;
@@ -249,6 +254,7 @@ export function refundOrder(orderId: number, actorId: number | null, note = "") 
     if (o.kind === "placement") {
       d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
       d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ?").run(o.placement_id);
+      undoLaunchBoost(o, (d.prepare("SELECT brand_id FROM placements WHERE id = ?").get(o.placement_id) as { brand_id: number }).brand_id);
     } else undoUpgrade(o);
     d.prepare("UPDATE orders SET status = 'refunded', refunded_at = datetime('now') WHERE id = ?").run(orderId);
     returnCredit(orderId);
@@ -294,6 +300,7 @@ export function moderate(adminId: number, placementId: number, decision: "approv
     if (decision === "approved") {
       d.prepare("UPDATE placements SET status = 'live', published_at = datetime('now') WHERE id = ?").run(placementId);
       d.prepare("UPDATE brands SET status = 'live' WHERE id = ? AND status = 'draft'").run(p.brand_id);
+      startLaunchBoost(placementId);
     } else {
       d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(placementId);
       d.prepare("UPDATE placements SET status = 'rejected' WHERE id = ?").run(placementId);

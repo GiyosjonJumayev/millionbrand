@@ -2,8 +2,9 @@ import Link from "next/link";
 import { BrandTabs } from "@/components/BrandTabs";
 import { CopyField } from "@/components/CopyField";
 import { UpgradeBuy } from "@/components/Upgrades";
-import { activeSponsors, nextSponsorStart } from "@/lib/growth";
-import { CENTRE, FEATURED_WEEK_CENTS, SPONSOR_WEEK_CENTS, money } from "@/lib/config";
+import { activeSponsors, bookedSpotlightDays, nextSponsorStart, spotlightsOf } from "@/lib/growth";
+import { SpotlightBuy } from "@/components/Upgrades";
+import { CENTRE, FEATURED_WEEK_CENTS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, SPOTLIGHT_MAX_DAYS, money } from "@/lib/config";
 import { db } from "@/lib/db";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, LOCALES, LOCALE_NAMES, isLocale } from "@/i18n/config";
@@ -29,6 +30,9 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
   const featuredUntil = (db().prepare("SELECT CASE WHEN featured_until > datetime('now') THEN featured_until END f FROM brands WHERE id = ?").get(brand.id) as { f: string | null }).f;
   const sponsor = activeSponsors()[brand.category];
   const nextStart = nextSponsorStart(brand.category);
+  const dayStr = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const taken = [...bookedSpotlightDays()];
+  const mySpotlights = spotlightsOf(brand.id).map((r) => r.day);
   const catName = (t.categories as Record<string, string>)[brand.category];
   const badge = `<a href="${site}/${lang}/b/${brand.slug}" target="_blank" rel="noopener"><img src="${site}/api/badge/${brand.slug}?lang=${lang}" width="240" height="56" alt="${esc(`${o.badgeLine}: ${brand.name}`)}"></a>`;
 
@@ -55,6 +59,11 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
               <p className="mt-1 text-[15px] text-muted">{g.sponsorText}</p>
               <p className="mt-3 text-sm">{sponsor ? fill(sponsor.brandId === brand.id ? g.sponsorYou : g.sponsorNow, { name: sponsor.name, date: nextStart.slice(0, 10) }) : g.sponsorFree}</p>
               <UpgradeBuy brandId={brand.id} kind="sponsor" weekPrice={m(SPONSOR_WEEK_CENTS)} />
+            </section>
+            <section className="card p-5">
+              <h3 className="font-display text-xl font-bold">{t.revenue.spotlightTitle}</h3>
+              <p className="mt-1 text-[15px] text-muted">{fill(t.revenue.spotlightText, { price: m(SPOTLIGHT_DAY_CENTS) })}</p>
+              <SpotlightBuy brandId={brand.id} price={m(SPOTLIGHT_DAY_CENTS)} taken={taken} mine={mySpotlights} min={dayStr(1)} max={dayStr(SPOTLIGHT_MAX_DAYS)} />
             </section>
             <section className="card p-5">
               <h3 className="font-display text-xl font-bold">{g.growTitle}</h3>

@@ -65,6 +65,14 @@ export const priceCents = (w: number, h: number, unitCents = UNIT_PRICE_CENTS) =
 /** Upgrades for brands already on the wall, per week. */
 export const FEATURED_WEEK_CENTS = 4900;
 export const SPONSOR_WEEK_CENTS = 9900;
+/** A featured week added at checkout, starting when the logo goes live: cheaper than buying it later. */
+export const LAUNCH_BOOST_CENTS = 2900;
+/** One day as "Brand of the day" on the home page, booked by date. */
+export const SPOTLIGHT_DAY_CENTS = 1900;
+/** How far ahead a Brand of the day can be booked. */
+export const SPOTLIGHT_MAX_DAYS = 60;
+/** Discount in the one-time "your spot is waiting" email after an unpaid checkout. */
+export const RECOVERY_PERCENT = Number(process.env.RECOVERY_PERCENT) || 10;
 /** Credit each side gets when an invited business makes its first payment. */
 export const REFERRAL_CREDIT_CENTS = 1000;
 

@@ -2,10 +2,11 @@ import Link from "next/link";
 import { href, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict/en";
 
-export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "home" | "users" | "payments" | "growth" | "audit" | "security" }) {
+export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "home" | "users" | "payments" | "revenue" | "growth" | "audit" | "security" }) {
   const tabs = [
     ["home", t.admin.title, ""],
     ["users", t.trust.users, "/users"],
+    ["revenue", t.revenue.adminTab, "/revenue"],
     ["payments", t.pay.payments, "/payments"],
     ["growth", t.growth.adminTab, "/growth"],
     ["audit", t.trust.audit, "/audit"],

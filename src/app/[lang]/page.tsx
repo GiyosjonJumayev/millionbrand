@@ -71,7 +71,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
               <img src={logoUrl(today)} alt="" width={140} height={140} className="h-32 w-32 rounded-2xl bg-white object-contain shadow-lg" />
             </div>
             <div className="p-6 sm:p-8">
-              <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">{h.brandOfDay}</p>
+              <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">{h.brandOfDay}{today.promoted && <span className="ml-2 rounded-full bg-paper px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-muted">{t.revenue.promoted}</span>}</p>
               <h2 className="mt-1 flex items-center gap-2 font-display text-3xl font-bold group-hover:text-brand-700">{today.name}{today.verified ? <Verified size={22} label={t.brand.verified} /> : null}</h2>
               <p className="mt-1 text-muted">{cat[today.category]}{today.city ? ` · ${today.city}` : ""}</p>
               <p className="mt-3 line-clamp-3 text-[17px] text-ink/85">{todayText.tagline || todayText.description}</p>

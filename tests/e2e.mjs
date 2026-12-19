@@ -64,7 +64,7 @@ try {
   await p.click("aside button.btn-primary");
   await p.waitForURL("**/uz/checkout/**");
   ok(true, "checkout opens in Uzbek");
-  await p.click("button.btn-primary"); await p.waitForURL("**/uz/dashboard**");
+  await p.click("button.btn-primary.w-full"); await p.waitForURL("**/uz/dashboard**");
   ok(await p.isVisible("[role=status]"), "payment confirmed on the dashboard");
 
   // Admin approves
