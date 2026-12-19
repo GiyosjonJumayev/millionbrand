@@ -35,6 +35,11 @@ try {
   const again = await v.get(`/api/wall/tile/44?v=${sum.version}`, { headers: { "if-none-match": t.headers().etag } });
   ok(again.status() === 304, "an unchanged tile answers 304 Not Modified");
   ok((await v.get("/api/wall/tile/100")).status() === 404, "tiles outside the wall are refused");
+  const coarse = await (await v.get(`/api/wall/tile/44?v=${sum.version}`)).json();
+  ok(coarse.items.every((r) => r[3] * r[4] >= 16) && Number.isInteger(coarse.small), "a tile carries blocks of 16+ units and counts the small ones");
+  const fine = await (await v.get(`/api/wall/fine/0?v=${sum.version}`)).json();
+  ok(Array.isArray(fine.items) && fine.items.every((r) => r[3] * r[4] < 16), "a fine tile carries only small blocks");
+  ok((await v.get("/api/wall/fine/1600")).status() === 404, "fine tiles outside the wall are refused");
   const ov = await v.get(`/api/wall/overview?v=${sum.version}`);
   const png = await ov.body();
   ok(ov.headers()["content-type"] === "image/png" && png.readUInt32BE(16) === 1000 && png.readUInt32BE(20) === 1000, "the overview is a 1000 × 1000 image, a pixel per unit");
