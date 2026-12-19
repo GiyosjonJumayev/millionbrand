@@ -1,0 +1,23 @@
+import { db } from "@/lib/db";
+import { handle, requireUser, HttpError } from "@/lib/auth";
+import { releaseExpired } from "@/lib/inventory";
+import { isEnabled, startCheckout } from "@/lib/payments";
+import { isLocale } from "@/i18n/config";
+
+// The buyer picked a payment method on the checkout page: returns where to send them.
+export const POST = handle(async (req: Request) => {
+  const user = await requireUser();
+  const { orderId, provider, lang } = await req.json();
+  if (!isEnabled(String(provider)) || provider === "demo") throw new HttpError(404, "Not available.");
+  releaseExpired();
+  const o = db().prepare(
+    "SELECT o.id, o.amount_cents, o.amount_uzs, o.units, o.status, b.name brand FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id WHERE o.id = ? AND o.user_id = ?"
+  ).get(Number(orderId), user.id) as { id: number; amount_cents: number; amount_uzs: number; units: number; status: string; brand: string } | undefined;
+  if (!o) throw new HttpError(404, "Order not found.");
+  if (o.status !== "pending") throw new HttpError(409, "This order can no longer be paid.");
+  const l = isLocale(lang) ? lang : "uz";
+  const site = process.env.SITE_URL ?? new URL(req.url).origin;
+  const c = await startCheckout(provider, o, `${site}/${l}`, l);
+  db().prepare("INSERT OR IGNORE INTO payments (order_id, provider, provider_ref, amount_cents, status) VALUES (?,?,?,?, 'created')").run(o.id, provider, c.ref, o.amount_cents);
+  return Response.json({ url: c.url });
+});

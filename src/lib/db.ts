@@ -173,6 +173,8 @@ function migrate(db: Database.Database) {
   if (!has("brands", "i18n")) db.exec("ALTER TABLE brands ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
   if (!has("products_services", "i18n")) db.exec("ALTER TABLE products_services ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
   if (!has("users", "lang")) db.exec("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'uz'");
+  if (!has("orders", "amount_uzs")) db.exec("ALTER TABLE orders ADD COLUMN amount_uzs INTEGER NOT NULL DEFAULT 0");
+  if (!has("orders", "refunded_at")) db.exec("ALTER TABLE orders ADD COLUMN refunded_at TEXT");
   // Phase 3: inbox, team access, Telegram alerts.
   if (!has("enquiries", "read_at")) db.exec("ALTER TABLE enquiries ADD COLUMN read_at TEXT");
   if (!has("enquiries", "phone")) db.exec("ALTER TABLE enquiries ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
@@ -195,6 +197,32 @@ function migrate(db: Database.Database) {
       UNIQUE (brand_id, email)
     );
     CREATE INDEX IF NOT EXISTS idx_enquiries_brand ON enquiries(brand_id, id);
+    -- Phase 4: local payments. Each provider keeps its own transaction log so we can
+    -- answer its status checks and reconcile.
+    CREATE TABLE IF NOT EXISTS payme_transactions (
+      id INTEGER PRIMARY KEY,
+      paycom_id TEXT NOT NULL UNIQUE,
+      paycom_time INTEGER NOT NULL,
+      order_id INTEGER NOT NULL REFERENCES orders(id),
+      amount INTEGER NOT NULL,
+      state INTEGER NOT NULL,
+      reason INTEGER,
+      create_time INTEGER NOT NULL,
+      perform_time INTEGER NOT NULL DEFAULT 0,
+      cancel_time INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_payme_order ON payme_transactions(order_id);
+    CREATE TABLE IF NOT EXISTS click_transactions (
+      id INTEGER PRIMARY KEY,
+      click_trans_id TEXT NOT NULL UNIQUE,
+      click_paydoc_id TEXT,
+      order_id INTEGER NOT NULL REFERENCES orders(id),
+      amount REAL NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('prepared','completed','cancelled')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_click_order ON click_transactions(order_id);
   `);
 }
 

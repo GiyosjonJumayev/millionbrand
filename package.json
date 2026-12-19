@@ -8,7 +8,8 @@
     "start": "next start",
     "db:reset": "rm -rf data && echo \"Deleted. Sample data is created again on next start (SEED=empty for none).\"",
     "typecheck": "next typegen && tsc --noEmit",
-    "e2e": "node tests/e2e.mjs"
+    "e2e": "node tests/e2e.mjs",
+    "test:payments": "node tests/payments.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

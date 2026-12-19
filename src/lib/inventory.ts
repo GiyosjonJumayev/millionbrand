@@ -1,5 +1,5 @@
 import { db, audit } from "./db";
-import { GRID, RESERVATION_MINUTES, TOTAL_UNITS, priceCents, units } from "./config";
+import { GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceCents, units } from "./config";
 import { HttpError } from "./auth";
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -70,8 +70,8 @@ export function reserve(userId: number, brandId: number, r: Rect) {
     const placementId = Number(p.lastInsertRowid);
     claimUnits(placementId, r);
     const o = d
-      .prepare("INSERT INTO orders (user_id, placement_id, units, amount_cents, status) VALUES (?,?,?,?, 'pending')")
-      .run(userId, placementId, units(r.w, r.h), priceCents(r.w, r.h));
+      .prepare("INSERT INTO orders (user_id, placement_id, units, amount_cents, amount_uzs, status) VALUES (?,?,?,?,?, 'pending')")
+      .run(userId, placementId, units(r.w, r.h), priceCents(r.w, r.h), centsToUzs(priceCents(r.w, r.h)));
     const orderId = Number(o.lastInsertRowid);
     audit(userId, "reserve", "placement", placementId, { ...r, orderId });
     return { orderId, placementId, expiresAt: expires };
@@ -112,6 +112,73 @@ export function markOrderPaid(orderId: number, provider: string, providerRef: st
     d.prepare("UPDATE placements SET status = 'in_review', expires_at = NULL WHERE id = ?").run(p.id);
     audit(o.user_id, "paid", "order", orderId, { provider, providerRef });
     return { ok: true };
+  })();
+}
+
+/**
+ * Called when a payment provider is about to take money. Keeps the order's spot held
+ * for `minutes` more. If the hold already lapsed, takes the units back when they are
+ * still free. Returns false when the order can no longer be fulfilled, so the provider
+ * must not charge.
+ */
+export function ensureHeld(orderId: number, minutes = 30): boolean {
+  const d = db();
+  return d.transaction(() => {
+    const o = d.prepare("SELECT status, placement_id FROM orders WHERE id = ?").get(orderId) as { status: string; placement_id: number } | undefined;
+    if (!o) return false;
+    const until = new Date(Date.now() + minutes * 60_000).toISOString();
+    if (o.status === "pending") {
+      d.prepare("UPDATE placements SET expires_at = MAX(expires_at, ?) WHERE id = ? AND status = 'reserved'").run(until, o.placement_id);
+      return true;
+    }
+    if (o.status !== "expired") return false;
+    const p = d.prepare("SELECT * FROM placements WHERE id = ?").get(o.placement_id) as Rect & { id: number };
+    try {
+      claimUnits(p.id, p);
+    } catch {
+      return false;
+    }
+    d.prepare("UPDATE placements SET status = 'reserved', expires_at = ? WHERE id = ?").run(until, p.id);
+    d.prepare("UPDATE orders SET status = 'pending' WHERE id = ?").run(orderId);
+    return true;
+  })();
+}
+
+/** Cancels an unpaid order from a provider callback (no user check) and frees its units. */
+export function cancelUnpaid(orderId: number) {
+  const d = db();
+  d.transaction(() => {
+    const o = d.prepare("SELECT placement_id FROM orders WHERE id = ? AND status IN ('pending','expired')").get(orderId) as { placement_id: number } | undefined;
+    if (!o) return;
+    d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
+    d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ? AND status IN ('reserved','expired')").run(o.placement_id);
+    d.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(orderId);
+  })();
+}
+
+/**
+ * Refunds a paid order: frees its units, takes the placement off the wall and records it.
+ * Returns the order's payment records so the caller can return money through the provider.
+ */
+export function refundOrder(orderId: number, actorId: number | null, note = "") {
+  const d = db();
+  return d.transaction(() => {
+    const o = d.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as { id: number; status: string; placement_id: number; user_id: number } | undefined;
+    if (!o) throw new HttpError(404, "Order not found.");
+    if (o.status === "refunded") return { already: true, payments: [] as { provider: string; provider_ref: string }[] };
+    if (o.status !== "paid") throw new HttpError(400, "Only paid orders can be refunded.");
+    d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
+    d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ?").run(o.placement_id);
+    d.prepare("UPDATE orders SET status = 'refunded', refunded_at = datetime('now') WHERE id = ?").run(orderId);
+    const payments = d.prepare("SELECT provider, provider_ref FROM payments WHERE order_id = ? AND status = 'succeeded'").all(orderId) as { provider: string; provider_ref: string }[];
+    d.prepare("UPDATE payments SET status = 'refunded', refunded_at = datetime('now'), updated_at = datetime('now') WHERE order_id = ? AND status = 'succeeded'").run(orderId);
+    // A brand with nothing left on the wall goes back to private.
+    d.prepare(
+      `UPDATE brands SET status = 'draft' WHERE status = 'live' AND id = (SELECT brand_id FROM placements WHERE id = ?)
+       AND NOT EXISTS (SELECT 1 FROM placements WHERE brand_id = brands.id AND status = 'live')`
+    ).run(o.placement_id);
+    audit(actorId, "refund", "order", orderId, { note });
+    return { already: false, payments };
   })();
 }
 

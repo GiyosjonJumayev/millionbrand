@@ -5,7 +5,7 @@ import { BrandCard } from "@/components/BrandCard";
 import { inventoryStats } from "@/lib/inventory";
 import { brandOfDay, categoryCounts, featuredBrands, localize, logoUrl, newestBrands, topCities } from "@/lib/brands";
 import { Verified } from "@/components/Verified";
-import { PACKAGES, money, priceCents, units } from "@/lib/config";
+import { PACKAGES, centsToUzs, money, priceCents, units } from "@/lib/config";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
 
@@ -146,6 +146,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
                     <h3 className="font-display text-xl font-bold">{pk[p.id]?.[0] ?? p.name}</h3>
                     <span className="font-display text-2xl font-extrabold">{m(priceCents(p.w, p.h))}</span>
                   </div>
+                  <p className="text-sm text-white/60">{fill(t.pay.approx, { amount: fmt(centsToUzs(priceCents(p.w, p.h))) })}</p>
                   <p className="text-sm text-white/70">{fill(h.unitsSize, { n: fmt(units(p.w, p.h)), w: p.w, h: p.h })}</p>
                   <p className="mt-2 flex-1 text-[15px] text-white/85">{pk[p.id]?.[1] ?? p.blurb}</p>
                   <Link href={href(lang, `/advertise?pkg=${p.id}`)} className={`btn mt-4 ${p.id === "business" ? "btn-sun" : "bg-white text-ink hover:bg-white/90"}`}>{fill(h.choose, { name: pk[p.id]?.[0] ?? p.name })}</Link>

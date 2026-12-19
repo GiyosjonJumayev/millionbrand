@@ -141,7 +141,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
           <h2 className="font-display text-2xl font-bold">{d.orders}</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[560px] text-left text-[15px]">
-              <thead className="text-sm text-muted"><tr>{d.cols.map((c, i) => <th key={c} className={i === 0 ? "py-2" : undefined}>{c}</th>)}</tr></thead>
+              <thead className="text-sm text-muted"><tr>{d.cols.map((c, i) => <th key={c} className={i === 0 ? "py-2" : undefined}>{c}</th>)}<th /></tr></thead>
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id} className="border-t border-line">
@@ -151,6 +151,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                     <td>{o.w} × {o.h}</td>
                     <td>{money(o.amount_cents, INTL[lang])}</td>
                     <td>{o.status === "pending" ? <Link href={href(lang, `/checkout/${o.id}`)} className="font-semibold text-brand-600 hover:underline">{d.finish}</Link> : d.orderStatus[o.status] ?? o.status}</td>
+                    <td>{o.status !== "pending" && <Link href={href(lang, `/receipt/${o.id}`)} className="text-brand-600 hover:underline">{t.pay.receipt}</Link>}</td>
                   </tr>
                 ))}
               </tbody>
