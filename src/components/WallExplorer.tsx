@@ -40,18 +40,16 @@ export function WallExplorer({ categories, cities }: { categories: { slug: strin
   // Deep link from a brand page: /?at=slug
   useEffect(() => {
     if (!at) return;
-    fetch("/api/wall").then((r) => r.json()).then(({ live }) => {
-      const p = live.find((x: { slug: string }) => x.slug === at);
+    fetch(`/api/wall/find?slug=${encodeURIComponent(at)}`).then((r) => (r.ok ? r.json() : null)).then((p) => {
       if (p) setTimeout(() => wall.current?.flyTo(p), 300);
-    });
+    }).catch(() => {});
   }, [at]);
 
   async function go(h: Hit) {
     setOpen(false);
     setQ(h.name);
-    const res = await fetch("/api/wall");
-    const { live } = await res.json();
-    const p = live.find((x: { slug: string }) => x.slug === h.slug);
+    const res = await fetch(`/api/wall/find?slug=${encodeURIComponent(h.slug)}`);
+    const p = res.ok ? await res.json() : null;
     if (p) wall.current?.flyTo(p);
     else router.push(href(`/b/${h.slug}`));
   }
