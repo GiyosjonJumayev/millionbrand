@@ -141,17 +141,20 @@ try {
   ok(await p.isVisible("text=Yonimda"), "the map is translated (Uzbek)");
 
   // Small phones: nothing may push the page sideways.
-  const phone = await browser.newContext({ viewport: { width: 320, height: 700 } });
-  await tiles(phone);
-  const pp = await phone.newPage();
   const wide = [];
-  for (const l of ["uz", "ru", "en"]) for (const path of ["", "/map", "/brands"]) {
-    await pp.goto(`${B}/${l}${path}`);
-    await pp.waitForTimeout(300);
-    if (await pp.evaluate(() => { scrollTo(200, 0); return scrollX > 0; })) wide.push(`/${l}${path}`);
+  for (const width of [320, 360]) {
+    const phone = await browser.newContext({ viewport: { width, height: 700 } });
+    await tiles(phone);
+    const pp = await phone.newPage();
+    for (const l of ["uz", "ru", "en"]) for (const path of ["", "/map", "/brands"]) {
+      await pp.goto(`${B}/${l}${path}`);
+      await pp.waitForTimeout(300);
+      // The header must also keep its own margin, so a slightly wider font can't push it out.
+      if (await pp.evaluate(() => { scrollTo(200, 0); const m = document.querySelector("[data-testid=mobile-menu]").getBoundingClientRect(); return scrollX > 0 || innerWidth - m.right < 12; })) wide.push(`${width}px /${l}${path}`);
+    }
+    await phone.close();
   }
-  ok(wide.length === 0, `pages fit a 320px phone without sideways scrolling${wide.length ? ": " + wide.join(", ") : ""}`);
-  await phone.close();
+  ok(wide.length === 0, `pages fit small phones without sideways scrolling${wide.length ? ": " + wide.join(", ") : ""}`);
   ok(errors.length === 0, `no errors in the browser${errors.length ? ": " + errors.join("; ") : ""}`);
 } finally {
   await browser.close();

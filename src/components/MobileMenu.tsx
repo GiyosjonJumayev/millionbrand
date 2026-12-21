@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Suspense } from "react";
 import { useI18n } from "@/i18n/client";
+import { LangSwitch } from "./LangSwitch";
 
 const readWho = () => /(?:^|;\s*)mb_who=([ua])/.exec(document.cookie)?.[1] ?? "";
 
@@ -45,6 +47,8 @@ export function MobileMenu() {
             <input id="mq" name="q" placeholder={t.nav.search} className="input !rounded-full !pl-10 !bg-paper" />
             <svg className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           </form>
+          {/* The smallest phones have no room for the language switch in the header. */}
+          <div className="mt-3 flex min-[380px]:hidden"><Suspense><LangSwitch /></Suspense></div>
           <nav className="mt-2 grid gap-1 sm:grid-cols-2" aria-label={t.nav.menu}>
             {links.map(([label, p]) => (
               <Link key={p} href={href(p)} className="rounded-xl px-3 py-3 text-[17px] font-semibold text-ink hover:bg-paper">{label}</Link>
