@@ -7,7 +7,8 @@ import { useI18n } from "@/i18n/client";
 import { Honeypot } from "./Honeypot";
 import { storedRef } from "./RefCapture";
 
-export function AuthForm({ mode, demoHint }: { mode: "login" | "register"; demoHint?: boolean }) {
+import { TelegramSignIn } from "./TelegramSignIn";
+export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "register"; demoHint?: boolean; telegram?: boolean }) {
   const router = useRouter();
   const { t, href } = useI18n();
   const a = t.auth;
@@ -77,6 +78,7 @@ export function AuthForm({ mode, demoHint }: { mode: "login" | "register"; demoH
         {error && <p role="alert" className="text-[15px] text-red-700">{error}</p>}
         <button disabled={busy} className="btn btn-primary w-full">{busy ? a.wait : mode === "login" ? a.signIn : a.createBtn}</button>
       </form>
+      {telegram && <TelegramSignIn onDone={done} />}
       <p className="mt-6 text-center text-[15px] text-muted">
         {mode === "login" ? a.newHere : a.haveAccount}{" "}
         <Link href={`${other}?next=${encodeURIComponent(next)}`} className="font-semibold text-brand-600 hover:underline">{mode === "login" ? a.createLink : a.signInLink}</Link>

@@ -7,11 +7,12 @@ import { fill } from "@/i18n/config";
 
 export type SessionView = { id: string; device: string; ip: string; seen: string; current: boolean };
 
-export function ChangePassword() {
+export function ChangePassword({ telegramOnly = false }: { telegramOnly?: boolean }) {
   const { t } = useI18n();
   const s = t.security;
   const router = useRouter();
   const [current, setCurrent] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
@@ -21,7 +22,7 @@ export function ChangePassword() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setErr(""); setDone(false);
-    const res = await fetch("/api/account/password", { method: "POST", body: JSON.stringify({ current, password }) });
+    const res = await fetch("/api/account/password", { method: "POST", body: JSON.stringify(telegramOnly ? { email, password } : { current, password }) });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { setErr(json.error); return; }
@@ -31,11 +32,21 @@ export function ChangePassword() {
 
   return (
     <form onSubmit={submit} className="card space-y-4 p-6">
-      <h2 className="font-display text-xl font-bold">{s.passwordTitle}</h2>
-      <div>
-        <label className="label" htmlFor="pw-current">{s.current}</label>
-        <input id="pw-current" type={show ? "text" : "password"} autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} className="input" />
-      </div>
+      <h2 className="font-display text-xl font-bold">{telegramOnly ? t.tgAuth.addTitle : s.passwordTitle}</h2>
+      {telegramOnly ? (
+        <>
+          <p className="text-[15px] text-muted">{t.tgAuth.addLead}</p>
+          <div>
+            <label className="label" htmlFor="pw-email">{t.auth.email}</label>
+            <input id="pw-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input" />
+          </div>
+        </>
+      ) : (
+        <div>
+          <label className="label" htmlFor="pw-current">{s.current}</label>
+          <input id="pw-current" type={show ? "text" : "password"} autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} className="input" />
+        </div>
+      )}
       <div>
         <label className="label" htmlFor="pw-new">{s.newPassword}</label>
         <div className="flex gap-2">
@@ -45,8 +56,8 @@ export function ChangePassword() {
         <p id="pw-hint" className="mt-1 text-sm text-muted">{s.passwordHint}</p>
       </div>
       {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
-      {done && <p role="status" className="text-sm font-semibold text-emerald-800">{s.changed}</p>}
-      <button disabled={busy} className="btn btn-primary">{s.save}</button>
+      {done && <p role="status" className="text-sm font-semibold text-emerald-800">{telegramOnly ? t.tgAuth.added : s.changed}</p>}
+      <button disabled={busy} className="btn btn-primary">{telegramOnly ? t.tgAuth.addSave : s.save}</button>
     </form>
   );
 }

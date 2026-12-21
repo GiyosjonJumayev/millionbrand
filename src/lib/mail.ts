@@ -17,6 +17,8 @@ function transport(): Transporter | null {
 }
 
 export async function sendMail(to: string, subject: string, text: string) {
+  // Accounts made through Telegram have a placeholder address until the owner adds a real one.
+  if (to.endsWith("@telegram.invalid")) return;
   const d = db();
   const id = Number(d.prepare("INSERT INTO mail_outbox (to_email, subject, body, status) VALUES (?,?,?, 'queued')").run(to, subject, text).lastInsertRowid);
   const t = transport();

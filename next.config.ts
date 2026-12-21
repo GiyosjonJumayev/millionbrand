@@ -37,6 +37,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
+      // The Telegram Mini App page may be framed by Telegram Web (web.telegram.org); nothing else may.
+      // A CSP frame-ancestors list takes precedence over X-Frame-Options in current browsers.
+      {
+        source: "/:lang(uz|ru|en|kk|tr)/tg",
+        headers: [{ key: "Content-Security-Policy", value: CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org") }],
+      },
       {
         source: "/sw.js",
         headers: [

@@ -448,6 +448,22 @@ function migrate(db: Database.Database) {
     );
     CREATE INDEX IF NOT EXISTS brand_sections_brand ON brand_sections(brand_id, position);
   `);
+
+  // Telegram sign-in: accounts made or reached through Telegram, and one-time sign-in requests through the bot.
+  if (!has("users", "telegram_id")) db.exec("ALTER TABLE users ADD COLUMN telegram_id TEXT");
+  if (!has("users", "telegram_username")) db.exec("ALTER TABLE users ADD COLUMN telegram_username TEXT");
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS users_telegram ON users(telegram_id) WHERE telegram_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS telegram_logins (
+      token_hash TEXT PRIMARY KEY,
+      browser_hash TEXT NOT NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at TEXT NOT NULL,
+      approved_at TEXT,
+      used_at TEXT
+    );
+  `);
 }
 
 type G = typeof globalThis & { __mbdb?: Database.Database };
