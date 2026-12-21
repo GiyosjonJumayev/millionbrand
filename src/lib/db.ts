@@ -123,7 +123,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS payments_ref ON payments(provider, provider_re
 CREATE TABLE IF NOT EXISTS analytics_events (
   brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
   day TEXT NOT NULL,
-  type TEXT NOT NULL CHECK (type IN ('impression','wall_click','profile_view','website_click','contact_click')),
+  type TEXT NOT NULL CHECK (type IN ('impression','wall_click','profile_view','website_click','contact_click','whatsapp_click','call_click','map_click')),
   count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (brand_id, day, type)
 );
@@ -464,6 +464,49 @@ function migrate(db: Database.Database) {
       used_at TEXT
     );
   `);
+
+  // Statistics count taps on WhatsApp, phone and map too: widen the old CHECK by rebuilding the table once.
+  const ae = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'analytics_events'").get() as { sql: string } | undefined;
+  if (ae && !ae.sql.includes("whatsapp_click")) {
+    db.pragma("foreign_keys = OFF");
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE analytics_events_new (
+          brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+          day TEXT NOT NULL,
+          type TEXT NOT NULL CHECK (type IN ('impression','wall_click','profile_view','website_click','contact_click','whatsapp_click','call_click','map_click')),
+          count INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (brand_id, day, type)
+        );
+        INSERT INTO analytics_events_new SELECT brand_id, day, type, count FROM analytics_events;
+        DROP TABLE analytics_events;
+        ALTER TABLE analytics_events_new RENAME TO analytics_events;
+      `);
+    })();
+    db.pragma("foreign_keys = ON");
+  }
+
+  // Leads: every message and every tap on WhatsApp, phone, website or maps, with a status the owner keeps.
+  if (!has("users", "lead_alerts")) db.exec("ALTER TABLE users ADD COLUMN lead_alerts TEXT NOT NULL DEFAULT 'all'");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS leads (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map')),
+      enquiry_id INTEGER REFERENCES enquiries(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','won','lost')),
+      note TEXT NOT NULL DEFAULT '',
+      visitor TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS leads_brand ON leads(brand_id, created_at);
+    CREATE INDEX IF NOT EXISTS leads_visitor ON leads(brand_id, kind, visitor, created_at);
+  `);
+  // Messages sent before leads existed become leads too, once.
+  db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
+    SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e
+    WHERE NOT EXISTS (SELECT 1 FROM leads l WHERE l.enquiry_id = e.id)`);
 }
 
 type G = typeof globalThis & { __mbdb?: Database.Database };

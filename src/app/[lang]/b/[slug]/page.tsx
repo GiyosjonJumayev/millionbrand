@@ -13,6 +13,7 @@ import { activeOffers, approvedReviews, myReview, prizeOn, reviewSummary } from 
 import { canManage } from "@/lib/team";
 import { limitsFor, photosOf, photoUrl, sectionsOf } from "@/lib/pages";
 import { Gallery } from "@/components/Gallery";
+import { LeadLink } from "@/components/LeadLink";
 
 export const dynamic = "force-dynamic";
 
@@ -221,12 +222,12 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
             {(b.whatsapp || place) && (
               <div className="mt-4 flex flex-wrap gap-2">
                 {b.whatsapp && (
-                  <a href={`https://wa.me/${b.whatsapp}`} target="_blank" rel="noopener noreferrer nofollow" data-testid="whatsapp"
-                    className="btn !min-h-10 bg-[#1f9d55] text-white hover:bg-[#188046]">{pg.whatsappBtn}</a>
+                  <LeadLink brandId={b.id} kind="whatsapp" href={`https://wa.me/${b.whatsapp}`} target="_blank" rel="noopener noreferrer nofollow" data-testid="whatsapp"
+                    className="btn !min-h-10 bg-[#1f9d55] text-white hover:bg-[#188046]">{pg.whatsappBtn}</LeadLink>
                 )}
                 {(b.address || b.city) && (
-                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`} target="_blank" rel="noopener noreferrer nofollow"
-                    className="btn btn-ghost !min-h-10">{pg.map}</a>
+                  <LeadLink brandId={b.id} kind="map" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`} target="_blank" rel="noopener noreferrer nofollow"
+                    data-testid="map" className="btn btn-ghost !min-h-10">{pg.map}</LeadLink>
                 )}
               </div>
             )}

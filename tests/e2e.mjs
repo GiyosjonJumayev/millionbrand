@@ -98,8 +98,10 @@ try {
   await p.goto(B + "/en/dashboard/inbox");
   await p.click("button:has-text('Aziza')");
   ok(await p.isVisible("a[href^='tel:+998901234567']") && await p.isVisible("a[href^='mailto:aziza@example.com']"), "inbox shows the message with reply and call buttons");
+  await p.selectOption("[data-kind=message] [data-testid=lead-status]", "contacted");
+  await p.waitForTimeout(300);
   await p.goto(B + "/en/dashboard");
-  ok(!(await p.isVisible("text=1 new")), "opening a message marks it read");
+  ok(!(await p.isVisible("text=1 new")), "marking a message as contacted clears the new count");
   const brandId = spot.brandId;
   await p.goto(B + `/en/dashboard/brand/${brandId}/stats?days=7`);
   ok(await p.isVisible("text=From the wall to your door"), "statistics page shows the funnel");

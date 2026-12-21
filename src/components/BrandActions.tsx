@@ -4,9 +4,8 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/config";
 import { Honeypot } from "./Honeypot";
+import { tapLead } from "./LeadLink";
 
-const send = (ids: number[], type: string) =>
-  fetch("/api/track", { method: "POST", body: JSON.stringify({ ids, type }), keepalive: true }).catch(() => {});
 
 /** Visit website, contact form and report form for a brand page. */
 export function BrandActions({ brandId, name, website, email, phone }: { brandId: number; name: string; website: string; email: string; phone: string }) {
@@ -34,7 +33,7 @@ export function BrandActions({ brandId, name, website, email, phone }: { brandId
     <div>
       <div className="grid gap-2">
         {website && (
-          <a href={website} target="_blank" rel="noopener noreferrer" onClick={() => send([brandId], "website_click")} className="btn btn-primary w-full">
+          <a href={website} target="_blank" rel="noopener noreferrer" onClick={() => tapLead(brandId, "website")} className="btn btn-primary w-full">
             {b.visit}
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M7 17 17 7M8 7h9v9" /></svg>
           </a>
@@ -42,9 +41,12 @@ export function BrandActions({ brandId, name, website, email, phone }: { brandId
         <button className="btn btn-ghost w-full" onClick={() => { setPanel(panel === "contact" ? "none" : "contact"); setStatus(null); }} aria-expanded={panel === "contact"}>
           {b.contact}
         </button>
-        {(email || phone) && (
-          <p className="text-center text-sm text-muted">{[phone, email].filter(Boolean).join(" · ")}</p>
+        {phone && (
+          <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} onClick={() => tapLead(brandId, "call")} data-testid="call" className="btn btn-ghost w-full">
+            {fill(b.callBtn, { phone })}
+          </a>
         )}
+        {email && <p className="text-center text-sm text-muted">{email}</p>}
       </div>
 
       {panel === "contact" && (

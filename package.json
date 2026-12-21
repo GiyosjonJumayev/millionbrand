@@ -20,6 +20,7 @@
     "test:launch": "node tests/launch.mjs",
     "test:pages": "node tests/pages.mjs",
     "test:telegram": "node tests/telegram.mjs",
+    "test:leads": "node tests/leads.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {
