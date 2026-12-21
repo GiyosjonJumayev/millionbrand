@@ -558,7 +558,7 @@ function migrate(db: Database.Database) {
   db.exec(`CREATE TABLE IF NOT EXISTS translations (
     src TEXT NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (src, lang))`);
-  if (!has("brands", "auto_translate")) db.exec("ALTER TABLE brands ADD COLUMN auto_translate INTEGER NOT NULL DEFAULT 1");
+  if (!has("brands", "auto_translate")) addCol("ALTER TABLE brands ADD COLUMN auto_translate INTEGER NOT NULL DEFAULT 1");
 
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
