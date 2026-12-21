@@ -225,6 +225,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
                   <LeadLink brandId={b.id} kind="whatsapp" href={`https://wa.me/${b.whatsapp}`} target="_blank" rel="noopener noreferrer nofollow" data-testid="whatsapp"
                     className="btn !min-h-10 bg-[#1f9d55] text-white hover:bg-[#188046]">{pg.whatsappBtn}</LeadLink>
                 )}
+                <Link href={href(lang, `/map?brand=${b.slug}`)} className="btn btn-ghost !min-h-10" data-testid="on-map">{t.map.onMap}</Link>
                 {(b.address || b.city) && (
                   <LeadLink brandId={b.id} kind="map" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`} target="_blank" rel="noopener noreferrer nofollow"
                     data-testid="map" className="btn btn-ghost !min-h-10">{pg.map}</LeadLink>

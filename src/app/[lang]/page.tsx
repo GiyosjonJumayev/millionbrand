@@ -46,10 +46,10 @@ export default async function Home(props: PageProps<"/[lang]">) {
             <h1 className="font-display text-[clamp(32px,5vw,52px)] font-extrabold leading-[1.05]">{h.title}</h1>
             <p className="mt-3 text-lg text-white/80">{fill(h.lead, { price: m(100) })}</p>
           </div>
-          <dl className="grid grid-cols-3 gap-6 text-right">
+          <dl className="grid grid-cols-3 gap-3 text-right sm:gap-6">
             <div><dt className="text-sm text-white/70">{h.brandsLive}</dt><dd className="font-display text-3xl font-bold">{fmt(s.brands)}</dd></div>
             <div><dt className="text-sm text-white/70">{h.unitsTaken}</dt><dd className="font-display text-3xl font-bold">{fmt(s.sold + s.held)}</dd></div>
-            <div><dt className="text-sm text-white/70">{h.unitsFree}</dt><dd className="font-display text-3xl font-bold text-sun">{fmt(s.available)}</dd></div>
+            <div><dt className="text-sm text-white/70">{h.unitsFree}</dt><dd className="font-display text-2xl font-bold text-sun sm:text-3xl">{fmt(s.available)}</dd></div>
           </dl>
         </div>
         <div className="h-1.5 w-full bg-white/10" title={fill(h.takenTitle, { pct: soldPct.toFixed(2) })}>
@@ -86,7 +86,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
             <h2 className="font-display text-3xl font-bold">{h.featured}</h2>
             <Link href={href(lang, "/brands")} className="font-semibold text-brand-600 hover:underline">{h.browse}</Link>
           </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {featured.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} offer={offers.has(b.id)} />)}
           </div>
         </section>
@@ -98,7 +98,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
             <h2 className="font-display text-3xl font-bold">{h.newest}</h2>
             <Link href={href(lang, "/brands?sort=new")} className="font-semibold text-brand-600 hover:underline">{h.seeAll}</Link>
           </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {newest.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} offer={offers.has(b.id)} />)}
           </div>
         </section>
@@ -109,8 +109,8 @@ export default async function Home(props: PageProps<"/[lang]">) {
           <h2 className="font-display text-3xl font-bold">{h.categories}</h2>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {cats.map((c) => (
-              <Link key={c.slug} href={href(lang, `/brands?category=${c.slug}`)} className="card flex items-center justify-between px-4 py-4 font-semibold hover:border-brand-200 hover:text-brand-700">
-                <span>{cat[c.slug]}</span><span className="text-sm font-normal text-muted">{c.n}</span>
+              <Link key={c.slug} href={href(lang, `/brands?category=${c.slug}`)} className="card flex min-w-0 items-center justify-between gap-2 px-4 py-4 font-semibold hover:border-brand-200 hover:text-brand-700">
+                <span className="min-w-0 break-words">{cat[c.slug]}</span><span className="shrink-0 text-sm font-normal text-muted">{c.n}</span>
               </Link>
             ))}
           </div>
@@ -155,13 +155,13 @@ export default async function Home(props: PageProps<"/[lang]">) {
                     <div className="rounded-[3px] bg-sun" style={{ width: side * (p.w / Math.max(p.w, p.h)), height: side * (p.h / Math.max(p.w, p.h)) }} />
                   </div>
                   <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-2">
-                    <h3 className="font-display text-lg font-bold sm:text-xl">{pk[p.id]?.[0] ?? p.name}</h3>
+                    <h3 className="min-w-0 font-display text-lg font-bold [overflow-wrap:anywhere] hyphens-auto sm:text-xl">{pk[p.id]?.[0] ?? p.name}</h3>
                     <span className="font-display text-xl font-extrabold sm:text-2xl">{m(priceCents(p.w, p.h, step.unitCents))}</span>
                   </div>
                   <p className="text-sm text-white/60">{fill(t.pay.approx, { amount: fmt(centsToUzs(priceCents(p.w, p.h, step.unitCents))) })}</p>
                   <p className="text-sm text-white/70">{fill(h.unitsSize, { n: fmt(units(p.w, p.h)), w: p.w, h: p.h })}</p>
                   <p className="mt-2 flex-1 text-sm text-white/85 sm:text-[15px]">{pk[p.id]?.[1] ?? p.blurb}</p>
-                  <Link href={href(lang, `/advertise?pkg=${p.id}`)} className={`btn mt-4 !px-3 text-sm sm:text-base ${p.id === "business" ? "btn-sun" : "bg-white text-ink hover:bg-white/90"}`}>{fill(h.choose, { name: pk[p.id]?.[0] ?? p.name })}</Link>
+                  <Link href={href(lang, `/advertise?pkg=${p.id}`)} className={`btn mt-4 !px-3 whitespace-normal text-center text-sm leading-tight sm:text-base ${p.id === "business" ? "btn-sun" : "bg-white text-ink hover:bg-white/90"}`}>{fill(h.choose, { name: pk[p.id]?.[0] ?? p.name })}</Link>
                 </div>
               );
             })}

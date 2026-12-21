@@ -1,5 +1,7 @@
 import { BrandTabs } from "@/components/BrandTabs";
 import { PageBuilder } from "@/components/PageBuilder";
+import { LocationPicker } from "@/components/LocationPicker";
+import { cityPoint } from "@/lib/geo";
 import { PAGE_LIMITS, PAGE_PLUS_YEAR_CENTS, money } from "@/lib/config";
 import { isPlus, limitsFor, pageSteps, photosOf, photoUrl, sectionsOf } from "@/lib/pages";
 import { langOf } from "@/i18n/server";
@@ -30,6 +32,7 @@ export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand
         hours={b.hours ?? ""} whatsapp={b.whatsapp ?? ""}
         steps={pageSteps(b, photos.length, sections.length)}
       />
+      <div className="px-4 pb-10"><LocationPicker brandId={b.id} lat={b.lat ?? null} lng={b.lng ?? null} center={cityPoint(b.city || "")} /></div>
     </>
   );
 }

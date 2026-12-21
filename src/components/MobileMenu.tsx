@@ -24,6 +24,7 @@ export function MobileMenu() {
   }, []);
   const links: [string, string][] = [
     [t.nav.directory, "/brands"],
+    [t.nav.map, "/map"],
     [t.nav.business, "/business"],
     [t.nav.pricing, "/#pricing"],
     [t.nav.how, "/#how"],
@@ -37,7 +38,7 @@ export function MobileMenu() {
         <svg className="group-open:hidden" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         <svg className="hidden group-open:block" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </summary>
-      <div className="absolute inset-x-0 top-16 border-b border-line bg-white shadow-lg">
+      <div className="absolute inset-x-0 top-16 hidden group-open:block border-b border-line bg-white shadow-lg">
         <div className="wrap py-4">
           <form action={href("/brands")} className="relative md:hidden">
             <label htmlFor="mq" className="sr-only">{t.nav.searchLabel}</label>

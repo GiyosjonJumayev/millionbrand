@@ -486,6 +486,10 @@ function migrate(db: Database.Database) {
     db.pragma("foreign_keys = ON");
   }
 
+  // Map: an exact pin the owner drops; without one, the brand shows near its city's centre.
+  if (!has("brands", "lat")) db.exec("ALTER TABLE brands ADD COLUMN lat REAL");
+  if (!has("brands", "lng")) db.exec("ALTER TABLE brands ADD COLUMN lng REAL");
+
   // Leads: every message and every tap on WhatsApp, phone, website or maps, with a status the owner keeps.
   if (!has("users", "lead_alerts")) db.exec("ALTER TABLE users ADD COLUMN lead_alerts TEXT NOT NULL DEFAULT 'all'");
   db.exec(`
