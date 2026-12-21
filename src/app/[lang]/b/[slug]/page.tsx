@@ -17,6 +17,7 @@ import { limitsFor, photosOf, photoUrl, sectionsOf } from "@/lib/pages";
 import { Gallery } from "@/components/Gallery";
 import { LeadLink } from "@/components/LeadLink";
 import { tr as machine } from "@/lib/translate";
+import { citySlug } from "@/lib/places";
 
 export const dynamic = "force-dynamic";
 
@@ -119,8 +120,9 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
               </a>
             )}
             <p className="mt-1 text-[15px] text-white/75">
-              <Link href={href(lang, `/brands?category=${b.category}`)} className="underline-offset-2 hover:underline">{(t.categories as Record<string, string>)[b.category]}</Link>
-              {b.city || b.country ? ` · ${[b.city, b.country].filter(Boolean).join(", ")}` : ""}
+              <Link href={href(lang, b.city ? `/in/${citySlug(b.city)}/${b.category}` : `/type/${b.category}`)} className="underline-offset-2 hover:underline" data-testid="type-link">{(t.categories as Record<string, string>)[b.category]}</Link>
+              {b.city ? <> · <Link href={href(lang, `/in/${citySlug(b.city)}`)} className="underline-offset-2 hover:underline" data-testid="city-link">{b.city}</Link></> : null}
+              {b.country ? `${b.city ? ", " : " · "}${b.country}` : ""}
               {b.verified ? ` · ${tb.verified}` : ""}
             </p>
             {b.status === "live" && <div className="mt-4"><SaveShare slug={b.slug} name={b.name} onWall={spots.length > 0} /></div>}

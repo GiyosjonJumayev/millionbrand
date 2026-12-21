@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
 import { CATEGORIES } from "@/lib/config";
 import { LOCALES } from "@/i18n/config";
+import { cities, MIN_INDEXED, typeCount, typesIn } from "@/lib/places";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/business"),
     entry("/legal"),
     ...CATEGORIES.map((c) => entry(`/brands?category=${c.slug}`)),
+    // City and business type pages, only where there is enough to show.
+    entry("/cities"),
+    ...CATEGORIES.filter((c) => typeCount(c.slug) >= MIN_INDEXED).map((c) => entry(`/type/${c.slug}`)),
+    ...cities().filter((c) => c.n >= MIN_INDEXED).flatMap((c) => [
+      entry(`/in/${c.slug}`),
+      ...typesIn(c).filter((x) => x.n >= MIN_INDEXED).map((x) => entry(`/in/${c.slug}/${x.slug}`)),
+    ]),
     ...brands.map((b) => entry(`/b/${b.slug}`, b.created_at)),
   ];
 }
