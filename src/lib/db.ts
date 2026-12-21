@@ -168,18 +168,27 @@ CREATE TABLE IF NOT EXISTS audit_log (
 function migrate(db: Database.Database) {
   const has = (table: string, col: string) =>
     (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === col);
+  // Build workers open the database at the same time, so two of them can both see a
+  // column missing; the second ALTER then fails with "duplicate column name".
+  const addCol = (sql: string) => {
+    try {
+      db.exec(sql);
+    } catch (e) {
+      if (!/duplicate column name/i.test(String(e))) throw e;
+    }
+  };
   // Phase 1: brand content in three languages.
-  if (!has("brands", "main_lang")) db.exec("ALTER TABLE brands ADD COLUMN main_lang TEXT NOT NULL DEFAULT 'en'");
-  if (!has("brands", "i18n")) db.exec("ALTER TABLE brands ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
-  if (!has("products_services", "i18n")) db.exec("ALTER TABLE products_services ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
-  if (!has("users", "lang")) db.exec("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'uz'");
-  if (!has("orders", "amount_uzs")) db.exec("ALTER TABLE orders ADD COLUMN amount_uzs INTEGER NOT NULL DEFAULT 0");
-  if (!has("orders", "refunded_at")) db.exec("ALTER TABLE orders ADD COLUMN refunded_at TEXT");
+  if (!has("brands", "main_lang")) addCol("ALTER TABLE brands ADD COLUMN main_lang TEXT NOT NULL DEFAULT 'en'");
+  if (!has("brands", "i18n")) addCol("ALTER TABLE brands ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
+  if (!has("products_services", "i18n")) addCol("ALTER TABLE products_services ADD COLUMN i18n TEXT NOT NULL DEFAULT '{}'");
+  if (!has("users", "lang")) addCol("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'uz'");
+  if (!has("orders", "amount_uzs")) addCol("ALTER TABLE orders ADD COLUMN amount_uzs INTEGER NOT NULL DEFAULT 0");
+  if (!has("orders", "refunded_at")) addCol("ALTER TABLE orders ADD COLUMN refunded_at TEXT");
   // Phase 3: inbox, team access, Telegram alerts.
-  if (!has("enquiries", "read_at")) db.exec("ALTER TABLE enquiries ADD COLUMN read_at TEXT");
-  if (!has("enquiries", "phone")) db.exec("ALTER TABLE enquiries ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
-  if (!has("users", "telegram_chat_id")) db.exec("ALTER TABLE users ADD COLUMN telegram_chat_id TEXT");
-  if (!has("users", "telegram_link_token")) db.exec("ALTER TABLE users ADD COLUMN telegram_link_token TEXT");
+  if (!has("enquiries", "read_at")) addCol("ALTER TABLE enquiries ADD COLUMN read_at TEXT");
+  if (!has("enquiries", "phone")) addCol("ALTER TABLE enquiries ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
+  if (!has("users", "telegram_chat_id")) addCol("ALTER TABLE users ADD COLUMN telegram_chat_id TEXT");
+  if (!has("users", "telegram_link_token")) addCol("ALTER TABLE users ADD COLUMN telegram_link_token TEXT");
   db.exec(`
     CREATE TABLE IF NOT EXISTS brand_members (
       brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
@@ -263,24 +272,24 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_verif_brand ON brand_verifications(brand_id, id);
     CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_log(action, id);
   `);
-  if (!has("users", "totp_secret")) db.exec("ALTER TABLE users ADD COLUMN totp_secret TEXT");
-  if (!has("users", "totp_enabled")) db.exec("ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0");
-  if (!has("users", "totp_last_step")) db.exec("ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0");
-  if (!has("reports", "closed_at")) db.exec("ALTER TABLE reports ADD COLUMN closed_at TEXT");
-  if (!has("reports", "closed_by")) db.exec("ALTER TABLE reports ADD COLUMN closed_by INTEGER");
+  if (!has("users", "totp_secret")) addCol("ALTER TABLE users ADD COLUMN totp_secret TEXT");
+  if (!has("users", "totp_enabled")) addCol("ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0");
+  if (!has("users", "totp_last_step")) addCol("ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0");
+  if (!has("reports", "closed_at")) addCol("ALTER TABLE reports ADD COLUMN closed_at TEXT");
+  if (!has("reports", "closed_by")) addCol("ALTER TABLE reports ADD COLUMN closed_by INTEGER");
   // Phase 6: growth. Orders can be for wall space or for upgrades of a brand already on the wall.
-  if (!has("orders", "kind")) db.exec("ALTER TABLE orders ADD COLUMN kind TEXT NOT NULL DEFAULT 'placement'");
-  if (!has("orders", "recovery_sent_at")) db.exec("ALTER TABLE orders ADD COLUMN recovery_sent_at TEXT");
-  if (!has("orders", "meta")) db.exec("ALTER TABLE orders ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
-  if (!has("orders", "list_cents")) db.exec("ALTER TABLE orders ADD COLUMN list_cents INTEGER");
-  if (!has("orders", "promo_code")) db.exec("ALTER TABLE orders ADD COLUMN promo_code TEXT");
-  if (!has("orders", "discount_cents")) db.exec("ALTER TABLE orders ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0");
-  if (!has("orders", "credit_cents")) db.exec("ALTER TABLE orders ADD COLUMN credit_cents INTEGER NOT NULL DEFAULT 0");
-  if (!has("orders", "expires_at")) db.exec("ALTER TABLE orders ADD COLUMN expires_at TEXT");
-  if (!has("brands", "featured_until")) db.exec("ALTER TABLE brands ADD COLUMN featured_until TEXT");
-  if (!has("brands", "featured_reminded")) db.exec("ALTER TABLE brands ADD COLUMN featured_reminded TEXT");
-  if (!has("users", "ref_code")) db.exec("ALTER TABLE users ADD COLUMN ref_code TEXT");
-  if (!has("users", "referred_by")) db.exec("ALTER TABLE users ADD COLUMN referred_by INTEGER");
+  if (!has("orders", "kind")) addCol("ALTER TABLE orders ADD COLUMN kind TEXT NOT NULL DEFAULT 'placement'");
+  if (!has("orders", "recovery_sent_at")) addCol("ALTER TABLE orders ADD COLUMN recovery_sent_at TEXT");
+  if (!has("orders", "meta")) addCol("ALTER TABLE orders ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
+  if (!has("orders", "list_cents")) addCol("ALTER TABLE orders ADD COLUMN list_cents INTEGER");
+  if (!has("orders", "promo_code")) addCol("ALTER TABLE orders ADD COLUMN promo_code TEXT");
+  if (!has("orders", "discount_cents")) addCol("ALTER TABLE orders ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0");
+  if (!has("orders", "credit_cents")) addCol("ALTER TABLE orders ADD COLUMN credit_cents INTEGER NOT NULL DEFAULT 0");
+  if (!has("orders", "expires_at")) addCol("ALTER TABLE orders ADD COLUMN expires_at TEXT");
+  if (!has("brands", "featured_until")) addCol("ALTER TABLE brands ADD COLUMN featured_until TEXT");
+  if (!has("brands", "featured_reminded")) addCol("ALTER TABLE brands ADD COLUMN featured_reminded TEXT");
+  if (!has("users", "ref_code")) addCol("ALTER TABLE users ADD COLUMN ref_code TEXT");
+  if (!has("users", "referred_by")) addCol("ALTER TABLE users ADD COLUMN referred_by INTEGER");
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_ref ON users(ref_code);
     CREATE TABLE IF NOT EXISTS credits (
@@ -408,10 +417,10 @@ function migrate(db: Database.Database) {
   `);
 
   // Security round: where each session signed in from, and addresses a user has signed in from before.
-  if (!has("sessions", "ip")) db.exec("ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT ''");
-  if (!has("sessions", "ua")) db.exec("ALTER TABLE sessions ADD COLUMN ua TEXT NOT NULL DEFAULT ''");
-  if (!has("sessions", "created_at")) db.exec("ALTER TABLE sessions ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
-  if (!has("sessions", "last_seen")) db.exec("ALTER TABLE sessions ADD COLUMN last_seen TEXT NOT NULL DEFAULT ''");
+  if (!has("sessions", "ip")) addCol("ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT ''");
+  if (!has("sessions", "ua")) addCol("ALTER TABLE sessions ADD COLUMN ua TEXT NOT NULL DEFAULT ''");
+  if (!has("sessions", "created_at")) addCol("ALTER TABLE sessions ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
+  if (!has("sessions", "last_seen")) addCol("ALTER TABLE sessions ADD COLUMN last_seen TEXT NOT NULL DEFAULT ''");
   db.exec(`
     CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
     CREATE TABLE IF NOT EXISTS login_ips (
@@ -423,10 +432,10 @@ function migrate(db: Database.Database) {
   `);
 
   // Brand pages: owners add a cover, photos, their own sections, opening hours and WhatsApp. Page Plus raises the limits.
-  if (!has("brands", "cover_file")) db.exec("ALTER TABLE brands ADD COLUMN cover_file TEXT");
-  if (!has("brands", "hours")) db.exec("ALTER TABLE brands ADD COLUMN hours TEXT NOT NULL DEFAULT ''");
-  if (!has("brands", "whatsapp")) db.exec("ALTER TABLE brands ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''");
-  if (!has("brands", "plus_until")) db.exec("ALTER TABLE brands ADD COLUMN plus_until TEXT");
+  if (!has("brands", "cover_file")) addCol("ALTER TABLE brands ADD COLUMN cover_file TEXT");
+  if (!has("brands", "hours")) addCol("ALTER TABLE brands ADD COLUMN hours TEXT NOT NULL DEFAULT ''");
+  if (!has("brands", "whatsapp")) addCol("ALTER TABLE brands ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''");
+  if (!has("brands", "plus_until")) addCol("ALTER TABLE brands ADD COLUMN plus_until TEXT");
   db.exec(`
     CREATE TABLE IF NOT EXISTS brand_photos (
       id INTEGER PRIMARY KEY,
@@ -450,8 +459,8 @@ function migrate(db: Database.Database) {
   `);
 
   // Telegram sign-in: accounts made or reached through Telegram, and one-time sign-in requests through the bot.
-  if (!has("users", "telegram_id")) db.exec("ALTER TABLE users ADD COLUMN telegram_id TEXT");
-  if (!has("users", "telegram_username")) db.exec("ALTER TABLE users ADD COLUMN telegram_username TEXT");
+  if (!has("users", "telegram_id")) addCol("ALTER TABLE users ADD COLUMN telegram_id TEXT");
+  if (!has("users", "telegram_username")) addCol("ALTER TABLE users ADD COLUMN telegram_username TEXT");
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS users_telegram ON users(telegram_id) WHERE telegram_id IS NOT NULL;
     CREATE TABLE IF NOT EXISTS telegram_logins (
@@ -487,11 +496,11 @@ function migrate(db: Database.Database) {
   }
 
   // Map: an exact pin the owner drops; without one, the brand shows near its city's centre.
-  if (!has("brands", "lat")) db.exec("ALTER TABLE brands ADD COLUMN lat REAL");
-  if (!has("brands", "lng")) db.exec("ALTER TABLE brands ADD COLUMN lng REAL");
+  if (!has("brands", "lat")) addCol("ALTER TABLE brands ADD COLUMN lat REAL");
+  if (!has("brands", "lng")) addCol("ALTER TABLE brands ADD COLUMN lng REAL");
 
   // Leads: every message and every tap on WhatsApp, phone, website or maps, with a status the owner keeps.
-  if (!has("users", "lead_alerts")) db.exec("ALTER TABLE users ADD COLUMN lead_alerts TEXT NOT NULL DEFAULT 'all'");
+  if (!has("users", "lead_alerts")) addCol("ALTER TABLE users ADD COLUMN lead_alerts TEXT NOT NULL DEFAULT 'all'");
   db.exec(`
     CREATE TABLE IF NOT EXISTS leads (
       id INTEGER PRIMARY KEY,
@@ -534,15 +543,15 @@ function migrate(db: Database.Database) {
     })();
     db.pragma("foreign_keys = ON");
   }
-  if (!has("leads", "detail")) db.exec("ALTER TABLE leads ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
+  if (!has("leads", "detail")) addCol("ALTER TABLE leads ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
 
   // Catalog: real prices in a currency, a photo, availability and a group, so visitors can ask to order.
-  if (!has("products_services", "price")) db.exec("ALTER TABLE products_services ADD COLUMN price REAL");
-  if (!has("products_services", "currency")) db.exec("ALTER TABLE products_services ADD COLUMN currency TEXT NOT NULL DEFAULT ''");
-  if (!has("products_services", "photo")) db.exec("ALTER TABLE products_services ADD COLUMN photo TEXT");
-  if (!has("products_services", "available")) db.exec("ALTER TABLE products_services ADD COLUMN available INTEGER NOT NULL DEFAULT 1");
-  if (!has("products_services", "grp")) db.exec("ALTER TABLE products_services ADD COLUMN grp TEXT NOT NULL DEFAULT ''");
-  if (!has("brands", "orders_on")) db.exec("ALTER TABLE brands ADD COLUMN orders_on INTEGER NOT NULL DEFAULT 1");
+  if (!has("products_services", "price")) addCol("ALTER TABLE products_services ADD COLUMN price REAL");
+  if (!has("products_services", "currency")) addCol("ALTER TABLE products_services ADD COLUMN currency TEXT NOT NULL DEFAULT ''");
+  if (!has("products_services", "photo")) addCol("ALTER TABLE products_services ADD COLUMN photo TEXT");
+  if (!has("products_services", "available")) addCol("ALTER TABLE products_services ADD COLUMN available INTEGER NOT NULL DEFAULT 1");
+  if (!has("products_services", "grp")) addCol("ALTER TABLE products_services ADD COLUMN grp TEXT NOT NULL DEFAULT ''");
+  if (!has("brands", "orders_on")) addCol("ALTER TABLE brands ADD COLUMN orders_on INTEGER NOT NULL DEFAULT 1");
 
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
