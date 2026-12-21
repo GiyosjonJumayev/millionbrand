@@ -3,6 +3,8 @@ import { handle, requireUser, HttpError } from "@/lib/auth";
 import { brandById, saveItems, sanitizeBrand } from "@/lib/brands";
 import { processLogoUpload } from "@/lib/logo";
 import { canManage } from "@/lib/team";
+import { after } from "next/server";
+import { translateLater } from "@/lib/translate";
 
 export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/brands/[id]">) => {
   const user = await requireUser();
@@ -18,6 +20,7 @@ export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/brands/
   ).run(b.name, b.tagline, b.description, b.category, b.country, b.city, b.website, b.email, b.phone, b.address, b.socials, b.main_lang, b.i18n, id);
   // Items are kept in the catalog now; only an old client that still sends the list replaces them.
   if (Array.isArray(raw.items)) saveItems(id, b.items);
+  if (typeof raw.auto_translate === "boolean") d.prepare("UPDATE brands SET auto_translate = ? WHERE id = ?").run(raw.auto_translate ? 1 : 0, id);
   const logo = form.get("logo");
   if (logo instanceof File && logo.size) {
     const { file, color } = await processLogoUpload(id, logo);
@@ -25,5 +28,6 @@ export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/brands/
     d.prepare("UPDATE brands SET logo_file = ?, color = ?, logo_version = logo_version + 1 WHERE id = ?").run(file, color, id);
   }
   audit(user.id, "update", "brand", id, { logoChanged: logo instanceof File && logo.size > 0 });
+  after(() => translateLater(id));
   return Response.json({ ok: true });
 });

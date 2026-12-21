@@ -87,5 +87,6 @@ export function launchChecks(): Check[] {
     c("cron", !env.CRON_SECRET ? "fail" : hoursSince(cron?.updated_at) < 26 ? "ok" : "warn", cron?.updated_at),
     c("backup", hoursSince(backup?.updated_at) < 26 ? "ok" : "warn", backup?.updated_at),
     c("telegram", env.TELEGRAM_BOT_TOKEN ? "ok" : "warn"),
+    c("ai", env.ANTHROPIC_API_KEY && env.AI_DISABLED !== "1" ? "ok" : "warn"),
   ];
 }

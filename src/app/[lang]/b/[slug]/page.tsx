@@ -6,7 +6,7 @@ import { publicCatalog } from "@/lib/catalog";
 import { Catalog } from "@/components/Catalog";
 import { currentUser } from "@/lib/auth";
 import { langOf, alternates } from "@/i18n/server";
-import { fill, href, LOCALE_NAMES } from "@/i18n/config";
+import { fill, href, isLocale, LOCALE_NAMES } from "@/i18n/config";
 import { Verified } from "@/components/Verified";
 import { BrandActions } from "@/components/BrandActions";
 import { SaveShare } from "@/components/SaveShare";
@@ -16,6 +16,7 @@ import { canManage } from "@/lib/team";
 import { limitsFor, photosOf, photoUrl, sectionsOf } from "@/lib/pages";
 import { Gallery } from "@/components/Gallery";
 import { LeadLink } from "@/components/LeadLink";
+import { tr as machine } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,12 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
   // After Page Plus ends, the page shows what a free page holds; the rest comes back on renewal.
   const lim = limitsFor(b);
   const photos = photosOf(b.id).slice(0, lim.photos);
-  const sections = sectionsOf(b.id).slice(0, lim.sections);
+  const sections = sectionsOf(b.id).slice(0, lim.sections).map((s) => {
+    const title = machine(b.auto_translate, b.main_lang, s.title, lang);
+    const body = machine(b.auto_translate, b.main_lang, s.body, lang);
+    return { ...s, title: title.text, body: body.text, auto: title.auto || body.auto };
+  });
+  const autoShown = l.auto || sections.some((s) => s.auto);
   const place = [b.address, b.city, b.country].filter(Boolean).join(", ");
 
   // Structured data so search engines can show the business properly.
@@ -153,6 +159,9 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
           )}
           <h2 className="font-display text-2xl font-bold">{fill(tb.about, { name: b.name })}</h2>
           {l.fallback && <p className="mt-2 text-sm text-muted">{fill(tb.otherLang, { lang: LOCALE_NAMES[l.fallback] })}</p>}
+          {autoShown && isLocale(b.main_lang) && (
+            <p className="mt-2 text-sm text-muted" data-testid="auto-note">{fill(t.ai.autoNote, { lang: LOCALE_NAMES[b.main_lang] })}</p>
+          )}
           <p className="mt-3 whitespace-pre-line text-[17px] leading-relaxed text-ink/85" lang={l.fallback ?? lang}>{l.description || l.tagline}</p>
 
           {photos.length > 0 && (

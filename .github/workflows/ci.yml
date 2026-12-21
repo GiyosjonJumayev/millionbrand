@@ -36,6 +36,8 @@ jobs:
           TELEGRAM_BOT_NAME: MillionBrandsTestBot
           TELEGRAM_WEBHOOK_SECRET: hooksecret
           TELEGRAM_API: http://127.0.0.1:3999
+          ANTHROPIC_API_KEY: test
+          ANTHROPIC_BASE_URL: http://127.0.0.1:3998
         run: |
           PORT=3000 npm start > server.log 2>&1 &
           npx --yes wait-on@8 -t 60000 http://localhost:3000/api/stats
@@ -52,6 +54,7 @@ jobs:
           npm run test:leads
           npm run test:map
           npm run test:catalog
+          npm run test:translate
       - name: Server log
         if: failure()
         run: cat server.log

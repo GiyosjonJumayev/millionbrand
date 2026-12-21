@@ -24,7 +24,7 @@ export const catalogOf = (brandId: number) =>
 
 /** The catalog as visitors see it: in their language, and no more items than the page's plan holds. */
 export function publicCatalog(b: Brand, lang: Locale) {
-  return catalogOf(b.id).slice(0, catalogLimit(b)).map((i) => localizeItem(i, lang, b.main_lang) as CatalogItem);
+  return catalogOf(b.id).slice(0, catalogLimit(b)).map((i) => localizeItem(i, lang, b.main_lang, b.auto_translate) as CatalogItem);
 }
 
 export { decimalsOf, formatPrice } from "./price";

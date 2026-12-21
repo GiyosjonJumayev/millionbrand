@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { translateLater } from "@/lib/translate";
 import { limit } from "@/lib/ratelimit";
 import type { NextRequest } from "next/server";
 import { db, audit } from "@/lib/db";
@@ -49,6 +51,8 @@ export const POST = handle(async (req: Request) => {
     throw e;
   }
   saveItems(id, b.items);
+  if (input.auto_translate === false) d.prepare("UPDATE brands SET auto_translate = 0 WHERE id = ?").run(id);
   audit(user.id, "create", "brand", id);
+  after(() => translateLater(id));
   return Response.json({ id });
 });
