@@ -12,7 +12,7 @@ export type Brand = {
   address: string; socials: string; color: string; logo_file: string | null; logo_version: number;
   verified: number; featured: number; featured_until?: string | null; status: string; is_sample: number; created_at: string;
   main_lang: string; i18n: string;
-  cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null; lat?: number | null; lng?: number | null;
+  cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null; lat?: number | null; lng?: number | null; orders_on?: number;
 };
 export type Item = { id: number; kind: "product" | "service"; name: string; description: string; price_text: string; i18n: string };
 
@@ -32,7 +32,7 @@ export function localize(b: Pick<Brand, "tagline" | "description" | "main_lang" 
   return { tagline, description, fallback };
 }
 
-export function localizeItem(i: Item, lang: Locale, mainLang: string) {
+export function localizeItem<T extends Item>(i: T, lang: Locale, mainLang: string): T {
   if (mainLang === lang) return i;
   const tr = parse(i.i18n)[lang] ?? {};
   return { ...i, name: tr.name || i.name, description: tr.description || i.description };

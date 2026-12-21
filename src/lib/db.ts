@@ -496,7 +496,7 @@ function migrate(db: Database.Database) {
     CREATE TABLE IF NOT EXISTS leads (
       id INTEGER PRIMARY KEY,
       brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
-      kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map')),
+      kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order')),
       enquiry_id INTEGER REFERENCES enquiries(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','won','lost')),
       note TEXT NOT NULL DEFAULT '',
@@ -507,6 +507,43 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS leads_brand ON leads(brand_id, created_at);
     CREATE INDEX IF NOT EXISTS leads_visitor ON leads(brand_id, kind, visitor, created_at);
   `);
+  // Order requests from the catalog are leads too: widen the kinds once and keep what was ordered.
+  const ld = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'leads'").get() as { sql: string } | undefined;
+  if (ld && !ld.sql.includes("'order'")) {
+    db.pragma("foreign_keys = OFF");
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE leads_new (
+          id INTEGER PRIMARY KEY,
+          brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order')),
+          enquiry_id INTEGER REFERENCES enquiries(id) ON DELETE CASCADE,
+          status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','won','lost')),
+          note TEXT NOT NULL DEFAULT '',
+          visitor TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT
+        );
+        INSERT INTO leads_new (id, brand_id, kind, enquiry_id, status, note, visitor, created_at, updated_at)
+          SELECT id, brand_id, kind, enquiry_id, status, note, visitor, created_at, updated_at FROM leads;
+        DROP TABLE leads;
+        ALTER TABLE leads_new RENAME TO leads;
+        CREATE INDEX IF NOT EXISTS leads_brand ON leads(brand_id, created_at);
+        CREATE INDEX IF NOT EXISTS leads_visitor ON leads(brand_id, kind, visitor, created_at);
+      `);
+    })();
+    db.pragma("foreign_keys = ON");
+  }
+  if (!has("leads", "detail")) db.exec("ALTER TABLE leads ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
+
+  // Catalog: real prices in a currency, a photo, availability and a group, so visitors can ask to order.
+  if (!has("products_services", "price")) db.exec("ALTER TABLE products_services ADD COLUMN price REAL");
+  if (!has("products_services", "currency")) db.exec("ALTER TABLE products_services ADD COLUMN currency TEXT NOT NULL DEFAULT ''");
+  if (!has("products_services", "photo")) db.exec("ALTER TABLE products_services ADD COLUMN photo TEXT");
+  if (!has("products_services", "available")) db.exec("ALTER TABLE products_services ADD COLUMN available INTEGER NOT NULL DEFAULT 1");
+  if (!has("products_services", "grp")) db.exec("ALTER TABLE products_services ADD COLUMN grp TEXT NOT NULL DEFAULT ''");
+  if (!has("brands", "orders_on")) db.exec("ALTER TABLE brands ADD COLUMN orders_on INTEGER NOT NULL DEFAULT 1");
+
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
     SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e

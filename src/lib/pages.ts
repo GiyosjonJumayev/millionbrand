@@ -24,7 +24,7 @@ export const sectionsOf = (brandId: number) =>
   db().prepare("SELECT id, title, body, position FROM brand_sections WHERE brand_id = ? ORDER BY position, id").all(brandId) as Section[];
 
 /** File names are random so a photo can't be guessed before its brand is live. */
-export const PHOTO_NAME = /^b\d+-(?:p|c)-[0-9a-f]{16}\.webp$/;
+export const PHOTO_NAME = /^b\d+-(?:p|c|i)-[0-9a-f]{16}\.webp$/;
 
 const ACCEPTED = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -33,24 +33,27 @@ const MAX_BYTES = 8 * 1024 * 1024;
  * Checks an uploaded photo and stores it as WebP. Re-encoding drops EXIF (including GPS) and anything hidden in
  * the original. Gallery photos fit inside 1600 px; covers are cropped to a 3:1 banner of 1800 × 600.
  */
-async function storeImage(brandId: number, file: File, kind: "p" | "c") {
+export async function storeImage(brandId: number, file: File, kind: "p" | "c" | "i") {
   if (!ACCEPTED.has(file.type)) throw new HttpError(400, "Photos must be PNG, JPG, WebP or GIF images.");
   if (file.size > MAX_BYTES) throw new HttpError(400, "Photos must be 8 MB or smaller.");
   const sharp = (await import("sharp")).default;
   const input = Buffer.from(await file.arrayBuffer());
   let meta;
   try { meta = await sharp(input).metadata(); } catch { throw new HttpError(400, "That file is not a readable image."); }
-  if (!meta.width || !meta.height || meta.width < 300 || meta.height < 200) throw new HttpError(400, "Photos must be at least 300 × 200 pixels.");
+  const [mw, mh] = kind === "i" ? [200, 200] : [300, 200];
+  if (!meta.width || !meta.height || meta.width < mw || meta.height < mh) throw new HttpError(400, kind === "i" ? "Product photos must be at least 200 × 200 pixels." : "Photos must be at least 300 × 200 pixels.");
   const img = sharp(input, { animated: false }).rotate();
   const out = kind === "c"
     ? await img.resize(1800, 600, { fit: "cover", position: "attention" }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true })
+    : kind === "i"
+    ? await img.resize(800, 800, { fit: "cover", position: "attention" }).webp({ quality: 80 }).toBuffer({ resolveWithObject: true })
     : await img.resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true });
   const name = `b${brandId}-${kind}-${crypto.randomBytes(8).toString("hex")}.webp`;
   fs.writeFileSync(path.join(UPLOAD_DIR, name), out.data);
   return { file: name, w: out.info.width, h: out.info.height };
 }
 
-const removeFile = (file: string | null | undefined) => {
+export const removeFile = (file: string | null | undefined) => {
   if (file && PHOTO_NAME.test(file)) fs.rmSync(path.join(UPLOAD_DIR, file), { force: true });
 };
 

@@ -72,6 +72,10 @@ export const SPOTLIGHT_DAY_CENTS = 1900;
 /** Page Plus: a year of the bigger brand page (more photos and sections, cover on directory cards). */
 export const PAGE_PLUS_YEAR_CENTS = 2400;
 export const PAGE_LIMITS = { free: { photos: 4, sections: 2 }, plus: { photos: 24, sections: 12 } } as const;
+/** Products and services a brand can list: free pages hold 12, Page Plus 120. */
+export const CATALOG_LIMITS = { free: 12, plus: 120 } as const;
+/** Currencies an owner can price in. */
+export const CURRENCIES = ["UZS", "USD", "EUR", "RUB", "KZT", "KGS", "TRY"] as const;
 /** How far ahead a Brand of the day can be booked. */
 export const SPOTLIGHT_MAX_DAYS = 60;
 /** Discount in the one-time "your spot is waiting" email after an unpaid checkout. */

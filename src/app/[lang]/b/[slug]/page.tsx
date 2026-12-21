@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { brandBySlug, itemsFor, localize, localizeItem, logoUrl, placementsFor, track } from "@/lib/brands";
+import { brandBySlug, localize, logoUrl, placementsFor, track } from "@/lib/brands";
+import { publicCatalog } from "@/lib/catalog";
+import { Catalog } from "@/components/Catalog";
 import { currentUser } from "@/lib/auth";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, LOCALE_NAMES } from "@/i18n/config";
@@ -42,7 +44,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
   if (b.status === "live") track([b.id], "profile_view");
 
   const l = localize(b, lang);
-  const items = itemsFor(b.id).map((i) => localizeItem(i, lang, b.main_lang));
+  const items = publicCatalog(b, lang);
   const spots = placementsFor(b.id).filter((p) => p.status === "live");
   const socials = Object.entries(JSON.parse(b.socials || "{}") as Record<string, string>);
   const owned = user && user.id === b.user_id;
@@ -73,6 +75,16 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
     address: b.city || b.country ? { "@type": "PostalAddress", addressLocality: b.city || undefined, addressCountry: b.country || undefined, streetAddress: b.address || undefined } : undefined,
     sameAs: socials.map(([, url]) => url),
     photo: photos.length ? photos.slice(0, 6).map((p) => photoUrl(p.file)) : undefined,
+    hasOfferCatalog: items.length ? {
+      "@type": "OfferCatalog",
+      name: t.catalog.heading,
+      itemListElement: items.slice(0, 50).map((i) => ({
+        "@type": "Offer",
+        itemOffered: { "@type": i.kind === "service" ? "Service" : "Product", name: i.name, description: i.description || undefined },
+        price: i.price ?? undefined, priceCurrency: i.price != null ? i.currency || "UZS" : undefined,
+        availability: i.available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      })),
+    } : undefined,
     aggregateRating: rating.count ? { "@type": "AggregateRating", ratingValue: rating.avg, reviewCount: rating.count, bestRating: 5, worstRating: 1 } : undefined,
   };
 
@@ -158,21 +170,8 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
           ))}
 
           {items.length > 0 && (
-            <>
-              <h2 className="mt-10 font-display text-2xl font-bold">{tb.items}</h2>
-              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-                {items.map((i) => (
-                  <li key={i.id} className="card p-4">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="font-semibold">{i.name}</h3>
-                      {i.price_text && <span className="text-sm font-semibold text-brand-700">{i.price_text}</span>}
-                    </div>
-                    <p className="mt-1 text-[15px] text-muted">{i.description}</p>
-                    <span className="mt-2 inline-block rounded-full bg-paper px-2 py-0.5 text-xs text-muted">{i.kind === "service" ? tb.service : tb.product}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <Catalog brandId={b.id} brand={b.name} orders={b.status === "live" && b.orders_on !== 0}
+              items={items.map((i) => ({ id: i.id, kind: i.kind, name: i.name, description: i.description, price: i.price, currency: i.currency || "UZS", price_text: i.price_text, grp: i.grp, available: !!i.available, photo: i.photo ? photoUrl(i.photo) : null }))} />
           )}
 
           {b.status === "live" && (
