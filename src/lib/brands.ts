@@ -12,6 +12,7 @@ export type Brand = {
   address: string; socials: string; color: string; logo_file: string | null; logo_version: number;
   verified: number; featured: number; featured_until?: string | null; status: string; is_sample: number; created_at: string;
   main_lang: string; i18n: string;
+  cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null;
 };
 export type Item = { id: number; kind: "product" | "service"; name: string; description: string; price_text: string; i18n: string };
 
@@ -54,7 +55,7 @@ export function placementsFor(brandId: number) {
     .all(brandId) as { id: number; x: number; y: number; w: number; h: number; status: string; created_at: string; published_at: string | null }[];
 }
 
-export type SearchOpts = { q?: string; category?: string; country?: string; city?: string; limit?: number; offset?: number; sort?: "size" | "new" | "name" };
+export type SearchOpts = { q?: string; category?: string; verified?: boolean; photos?: boolean; country?: string; city?: string; limit?: number; offset?: number; sort?: "size" | "new" | "name" };
 
 /** Directory search across name, tagline, description, location and products/services. */
 export function searchBrands(o: SearchOpts) {
@@ -71,8 +72,10 @@ export function searchBrands(o: SearchOpts) {
   }
   if (o.category) { where.push("b.category = ?"); args.push(o.category); }
   if (o.country) { where.push("b.country = ?"); args.push(o.country); }
+  if (o.verified) where.push("b.verified = 1");
+  if (o.photos) where.push("EXISTS (SELECT 1 FROM brand_photos ph WHERE ph.brand_id = b.id)");
   if (o.city) { where.push("ulower(b.city) = ?"); args.push(o.city.toLowerCase()); }
-  const order = o.sort === "new" ? "b.created_at DESC, b.id DESC" : o.sort === "name" ? "b.name" : "size DESC, b.verified DESC, b.name";
+  const order = o.sort === "new" ? "b.created_at DESC, b.id DESC" : o.sort === "name" ? "b.name" : "(COALESCE(b.plus_until, '') > datetime('now')) DESC, size DESC, b.verified DESC, b.name";
   const sql = `SELECT b.*, COALESCE((SELECT SUM(w*h) FROM placements p WHERE p.brand_id = b.id AND p.status = 'live'),0) size
     FROM brands b WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ? OFFSET ?`;
   const rows = db().prepare(sql).all(...args, o.limit ?? 24, o.offset ?? 0) as (Brand & { size: number })[];

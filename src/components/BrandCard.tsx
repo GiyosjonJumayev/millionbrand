@@ -3,11 +3,14 @@ import { localize, logoUrl, type Brand } from "@/lib/brands";
 import { href, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict/en";
 import { Verified } from "./Verified";
+import { isPlus, photoUrl } from "@/lib/pages";
 
 export function BrandCard({ b, lang, t, offer, sponsor }: { b: Brand; lang: Locale; t: Dict; offer?: boolean; sponsor?: boolean }) {
   const { tagline } = localize(b, lang);
-  return (
-    <Link href={href(lang, `/b/${b.slug}`)} className="card group flex gap-4 p-4 transition hover:border-brand-200 hover:shadow-md">
+  // Page Plus brands show their cover photo on the card.
+  const cover = b.cover_file && isPlus(b) ? photoUrl(b.cover_file) : null;
+  const card = (
+    <Link href={href(lang, `/b/${b.slug}`)} className={cover ? "group flex gap-4 p-4" : "card group flex gap-4 p-4 transition hover:border-brand-200 hover:shadow-md"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={logoUrl(b)} alt="" width={64} height={64} loading="lazy" className="h-16 w-16 shrink-0 rounded-xl border border-line object-contain" />
       <div className="min-w-0">
@@ -25,5 +28,15 @@ export function BrandCard({ b, lang, t, offer, sponsor }: { b: Brand; lang: Loca
         <p className="mt-1 line-clamp-2 text-[15px] text-ink/80">{tagline}</p>
       </div>
     </Link>
+  );
+  if (!cover) return card;
+  return (
+    <div className="card overflow-hidden transition hover:border-brand-200 hover:shadow-md" data-plus="1">
+      <Link href={href(lang, `/b/${b.slug}`)} tabIndex={-1} aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={cover} alt="" loading="lazy" className="aspect-[3/1] w-full object-cover" />
+      </Link>
+      {card}
+    </div>
   );
 }

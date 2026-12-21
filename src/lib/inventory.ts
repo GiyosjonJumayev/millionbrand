@@ -104,7 +104,7 @@ export function reserve(userId: number, brandId: number, r: Rect) {
  * Opens an order for an upgrade of a brand already on the wall. The order points at the
  * brand's live placement only to keep one orders table; it never touches wall units.
  */
-export function reserveUpgrade(userId: number, brandId: number, kind: "featured" | "sponsor" | "spotlight", weeks: number, category: string, weekCents: number, day?: string) {
+export function reserveUpgrade(userId: number, brandId: number, kind: "featured" | "sponsor" | "spotlight" | "plus", weeks: number, category: string, weekCents: number, day?: string) {
   releaseExpired();
   const d = db();
   const p = d.prepare("SELECT id FROM placements WHERE brand_id = ? AND status = 'live' ORDER BY id DESC LIMIT 1").get(brandId) as { id: number } | undefined;

@@ -36,6 +36,8 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Logo wall | One `<canvas>` (no DOM node per logo). Spatial index draws only what's on screen; small blocks draw as colour, larger ones load the logo on demand. Drag, wheel, pinch, keyboard, minimap, "find on the wall" search that flies to a brand. |
 | Brand pages | Logo, verified badge, category, story, products and services, website, contact form, socials, report button. Save, share, and "show on the wall". Structured data for search engines. |
 | Visitors | Category and city lenses that light up matching brands on the wall, a one-time hint for first visitors, brand of the day, newest brands, saved brands (kept on the device, no account), skip link. |
+| Wall finder | Zoom with buttons, a slider, the mouse wheel, pinch or keys; full-screen wall; a bigger hover card with the logo, type and city. Search by brand name inside a business type, with a link to all results; the directory also filters by type, verified brands and brands with photos. |
+| Brand pages | Owners build their page under My page: a 3:1 cover, a photo gallery with captions and a full-size viewer, their own titled sections, opening hours, a WhatsApp button and a maps link. Free pages hold 4 photos and 2 sections. Page Plus ($24 a year) holds 24 photos and 12 sections, shows the cover on directory cards and lists the brand first among brands of its size. Photos are re-encoded to WebP without EXIF and get random names. |
 | Search engines | `sitemap.xml` with every public page in three languages, `robots.txt`, `hreflang` links, LocalBusiness data on brand pages. Set `SITE_URL` in production. |
 | Directory | Search across name, tagline, description, city and products; category chips, country and city filters, sorting, paging. |
 | Buying space | 7 packages from the doc plus any custom size up to 200 × 200. Click the wall to place it (blue free, red taken) or "find a free spot". Live price, preview with your own logo on the wall. |
@@ -70,6 +72,7 @@ npm run test:growth          # price steps, centre zone, credit, referrals, prom
 npm run test:scale           # wall tiles and caching, installable app, cached home page, countries
 npm run test:security        # security headers, cross-site lock, password rules, sessions, sign-in alerts
 npm run test:launch          # health check, launch checklist, backups and their downloads
+npm run test:pages           # page builder, Page Plus, brand page, directory filters, wall zoom and search
 npm run test:revenue         # launch week, Brand of the day, win-back emails, revenue page and CSV, business page, phone menu
 npm run loadtest             # full million-unit wall, 10,000 visitors (after npm run build; takes a few minutes)
 ```

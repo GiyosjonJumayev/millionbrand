@@ -421,6 +421,33 @@ function migrate(db: Database.Database) {
       PRIMARY KEY (user_id, ip)
     );
   `);
+
+  // Brand pages: owners add a cover, photos, their own sections, opening hours and WhatsApp. Page Plus raises the limits.
+  if (!has("brands", "cover_file")) db.exec("ALTER TABLE brands ADD COLUMN cover_file TEXT");
+  if (!has("brands", "hours")) db.exec("ALTER TABLE brands ADD COLUMN hours TEXT NOT NULL DEFAULT ''");
+  if (!has("brands", "whatsapp")) db.exec("ALTER TABLE brands ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''");
+  if (!has("brands", "plus_until")) db.exec("ALTER TABLE brands ADD COLUMN plus_until TEXT");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS brand_photos (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      file TEXT NOT NULL,
+      caption TEXT NOT NULL DEFAULT '',
+      w INTEGER NOT NULL,
+      h INTEGER NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS brand_photos_brand ON brand_photos(brand_id, position);
+    CREATE TABLE IF NOT EXISTS brand_sections (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS brand_sections_brand ON brand_sections(brand_id, position);
+  `);
 }
 
 type G = typeof globalThis & { __mbdb?: Database.Database };
