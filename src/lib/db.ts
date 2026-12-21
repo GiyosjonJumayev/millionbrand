@@ -549,6 +549,18 @@ function migrate(db: Database.Database) {
   db.exec(`CREATE TABLE IF NOT EXISTS translations (
     src TEXT NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (src, lang))`);
+  db.exec(`CREATE TABLE IF NOT EXISTS ad_slots (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('search','category')),
+    target TEXT NOT NULL,
+    brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    order_id INTEGER NOT NULL REFERENCES orders(id),
+    lane INTEGER NOT NULL DEFAULT 0,
+    starts_at TEXT NOT NULL, ends_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('held','active','cancelled')),
+    views INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0)`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_ad_target ON ad_slots(kind, target, status, ends_at)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_ad_brand ON ad_slots(brand_id)");
   if (!has("brands", "auto_translate")) db.exec("ALTER TABLE brands ADD COLUMN auto_translate INTEGER NOT NULL DEFAULT 1");
 
   // Messages sent before leads existed become leads too, once.

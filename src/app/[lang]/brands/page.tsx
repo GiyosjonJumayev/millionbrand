@@ -3,6 +3,8 @@ import Link from "next/link";
 import { BrandCard } from "@/components/BrandCard";
 import { brandById, categoryCounts, countries, searchBrands, topCities } from "@/lib/brands";
 import { activeSponsors } from "@/lib/growth";
+import { adsForCategory, adsForSearch, countViews } from "@/lib/ads";
+import { headers } from "next/headers";
 import { brandsWithOffers } from "@/lib/community";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, num } from "@/i18n/config";
@@ -32,6 +34,11 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
   const sp0 = category && page === 1 ? activeSponsors()[category] : undefined;
   const sponsorBrand = sp0 ? brandById(sp0.brandId) : undefined;
   const list = sponsorBrand ? [sponsorBrand, ...rows.filter((r) => r.id !== sponsorBrand.id)] : rows;
+  // Paid places on the first page: for the search words, else for the business type. Never the sponsor twice.
+  const adRows = page === 1 ? (q.trim() ? adsForSearch(q) : category ? adsForCategory(category) : []) : [];
+  const ads = adRows.map((a) => ({ a, b: brandById(a.brand_id)! })).filter((x) => x.b && x.b.id !== sponsorBrand?.id);
+  const ua = (await headers()).get("user-agent") ?? "";
+  if (ads.length && !/bot|crawl|spider|preview|slurp/i.test(ua)) countViews(ads.map((x) => x.a.id));
   const pages = Math.ceil(total / PER);
   const link = (o: Record<string, string | number>) => {
     const p = new URLSearchParams(Object.entries({ q, category, country, city, sort, verified: verified ? "1" : "", photos: photos ? "1" : "", page: 1, ...o }).filter(([, v]) => v !== "" && v !== 1 && v !== "size").map(([k, v]) => [k, String(v)]));
@@ -91,6 +98,15 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
           </Link>
         ))}
       </div>
+
+      {ads.length > 0 && (
+        <section className="mt-6 rounded-2xl border border-line bg-paper/60 p-3 sm:p-4" aria-labelledby="ads-title" data-testid="ads">
+          <h2 id="ads-title" className="mb-3 text-xs font-bold uppercase tracking-wide text-muted">{t.ads.heading}</h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ads.map(({ a, b }) => <BrandCard key={a.id} b={b} lang={lang} t={t} offer={offers.has(b.id)} adHref={`/api/ad/${a.id}?lang=${lang}`} />)}
+          </div>
+        </section>
+      )}
 
       {rows.length ? (
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} offer={offers.has(b.id)} sponsor={b.id === sponsorBrand?.id} />)}</div>
