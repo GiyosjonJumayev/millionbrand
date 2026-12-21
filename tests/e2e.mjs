@@ -59,7 +59,7 @@ try {
   await p.click("summary:has-text('Русский')");
   await p.fill("#bf-tr-ru-tagline", "Самый вкусный плов.");
   await p.fill("#bf-tr-ru-i0-name", "Плов");
-  await p.check("input[type=checkbox]");
+  await p.check("[data-testid=rights]");
   await p.click("button.btn-primary:has-text('Ko‘rish')"); await p.waitForTimeout(1000);
   await p.click("aside button.btn-primary");
   await p.waitForURL("**/uz/checkout/**");

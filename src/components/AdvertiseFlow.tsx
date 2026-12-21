@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { LogoWall, type Rect, type WallHandle } from "./LogoWall";
 import { BrandForm, emptyBrand, type BrandDraft } from "./BrandForm";
+import { LogoCheck } from "./AiHelper";
 import { CENTRE, PACKAGES, RESERVATION_MINUTES, centreOverlap, centsToUzs, money, priceCents, quoteCents, units } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { fill, INTL, num } from "@/i18n/config";
@@ -12,7 +13,7 @@ type Existing = { id: number; name: string; logo: string; status: string };
 export type PriceInfo = { unitCents: number; until: number; left: number; next: number | null };
 export type Start = { brandId?: number; zone?: "centre"; near?: { x: number; y: number } };
 
-export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {} }: { initialPkg: string; brands: Existing[]; uzsRate: number; price: PriceInfo; start?: Start }) {
+export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, ai = false }: { initialPkg: string; brands: Existing[]; uzsRate: number; price: PriceInfo; start?: Start; ai?: boolean }) {
   const wall = useRef<WallHandle>(null);
   const { lang, t } = useI18n();
   const a = t.advertise;
@@ -186,7 +187,8 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {} }
           )}
           {brandId === "new" && (
             <div className="mt-6">
-              <BrandForm value={draft} onChange={setDraft} logoPreview={logo.url} onLogo={(file, url) => setLogo({ file, url })} logoRequired />
+              <BrandForm value={draft} onChange={setDraft} logoPreview={logo.url} onLogo={(file, url) => setLogo({ file, url })} logoRequired ai={ai}
+                logoExtra={ai && logo.file ? <LogoCheck key={logo.url ?? ""} file={logo.file} size={sel?.r ?? size} /> : undefined} />
             </div>
           )}
           {error && <p role="alert" className="mt-4 text-[15px] text-red-700">{error}</p>}

@@ -3,6 +3,7 @@
 import { CATEGORIES } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { fill, LOCALES, LOCALE_NAMES, type Locale } from "@/i18n/config";
+import { AiWrite } from "./AiHelper";
 
 type Tr<F extends string> = Partial<Record<Locale, Partial<Record<F, string>>>>;
 export type Item = { kind: "product" | "service"; name: string; description: string; price_text: string; i18n?: Tr<"name" | "description"> };
@@ -37,10 +38,12 @@ type Props = {
   /** Automatic translation is set up on this server: show the switch and the machine's texts as hints. */
   ai?: boolean;
   autoTr?: Tr<"tagline" | "description">;
+  /** Shown under the logo picker (the AI logo check). */
+  logoExtra?: React.ReactNode;
 };
 
 /** Profile editor shared by the advertise flow and the dashboard. */
-export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequired, showRights = true, catalogHref, ai, autoTr }: Props) {
+export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequired, showRights = true, catalogHref, ai, autoTr, logoExtra }: Props) {
   const { t, href } = useI18n();
   const f = t.form;
   const others = LOCALES.filter((l) => l !== v.main_lang);
@@ -83,6 +86,7 @@ export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequire
           <p>{f.logoHelp1}</p>
           <p>{f.logoHelp2}</p>
         </div>
+        {logoExtra && <div className="sm:col-span-2">{logoExtra}</div>}
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
@@ -106,6 +110,7 @@ export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequire
           <label className="label" htmlFor="bf-description">{f.about}</label>
           <textarea id="bf-description" rows={5} maxLength={3000} className="input" value={v.description} onChange={(e) => set("description", e.target.value)}
             placeholder={f.aboutPh} />
+          {ai && <AiWrite draft={v} onUse={(tagline, description) => onChange({ ...v, tagline, description })} />}
         </div>
       </fieldset>
 
@@ -205,7 +210,7 @@ export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequire
 
       {showRights && (
         <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-[15px]">
-          <input type="checkbox" className="mt-1 h-5 w-5 accent-brand-600" checked={v.rights_confirmed} onChange={(e) => set("rights_confirmed", e.target.checked)} />
+          <input type="checkbox" data-testid="rights" className="mt-1 h-5 w-5 accent-brand-600" checked={v.rights_confirmed} onChange={(e) => set("rights_confirmed", e.target.checked)} />
           <span>{f.rights} <a href={href("/legal#rules")} target="_blank" className="font-semibold text-brand-600 underline">{f.rulesLink}</a>.</span>
         </label>
       )}

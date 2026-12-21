@@ -7,6 +7,7 @@ import { inventoryStats } from "@/lib/inventory";
 import { db } from "@/lib/db";
 import { AdvertiseFlow, type Start } from "@/components/AdvertiseFlow";
 import { langOf } from "@/i18n/server";
+import { aiOn } from "@/lib/translate";
 import { href } from "@/i18n/config";
 
 export const dynamic = "force-dynamic";
@@ -34,5 +35,5 @@ export default async function Advertise(props: PageProps<"/[lang]/advertise">) {
     }
   }
   if (sp.zone === "centre") start.zone = "centre";
-  return <AdvertiseFlow initialPkg={pkg} brands={brands} uzsRate={uzsPerUsd()} price={priceStep(inventoryStats().sold)} start={start} />;
+  return <AdvertiseFlow initialPkg={pkg} brands={brands} uzsRate={uzsPerUsd()} price={priceStep(inventoryStats().sold)} start={start} ai={aiOn()} />;
 }
