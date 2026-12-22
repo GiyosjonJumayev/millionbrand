@@ -553,6 +553,13 @@ function migrate(db: Database.Database) {
   if (!has("products_services", "grp")) addCol("ALTER TABLE products_services ADD COLUMN grp TEXT NOT NULL DEFAULT ''");
   if (!has("brands", "orders_on")) addCol("ALTER TABLE brands ADD COLUMN orders_on INTEGER NOT NULL DEFAULT 1");
 
+  // Automatic translation: a memory of machine translations, keyed by a hash of the source text,
+  // so the same words are never sent twice and a re-saved page keeps its translations.
+  db.exec(`CREATE TABLE IF NOT EXISTS translations (
+    src TEXT NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (src, lang))`);
+  if (!has("brands", "auto_translate")) addCol("ALTER TABLE brands ADD COLUMN auto_translate INTEGER NOT NULL DEFAULT 1");
+
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
     SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e

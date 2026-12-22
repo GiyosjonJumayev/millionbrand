@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { translateLater } from "@/lib/translate";
 import { handle, HttpError, requireUser } from "@/lib/auth";
 import { brandById } from "@/lib/brands";
 import { canManage } from "@/lib/team";
@@ -22,6 +24,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/brands/[
   const photo = form.get("photo");
   const file = photo instanceof File && photo.size ? photo : null;
   const id = Number(form.get("id"));
+  after(() => translateLater(brand.id));
   if (id) { await updateItem(brand, user.id, id, data, file); return Response.json({ id }); }
   return Response.json({ id: await createItem(brand, user.id, data, file) });
 });

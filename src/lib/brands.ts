@@ -5,6 +5,7 @@ import { HttpError } from "./auth";
 import { CATEGORIES } from "./config";
 import { LOCALES, isLocale, type Locale } from "@/i18n/config";
 import { cyrToLat, latToCyr } from "@/i18n/translit";
+import { tr as machine } from "./translate";
 
 export type Brand = {
   id: number; user_id: number; slug: string; name: string; tagline: string; description: string;
@@ -12,7 +13,7 @@ export type Brand = {
   address: string; socials: string; color: string; logo_file: string | null; logo_version: number;
   verified: number; featured: number; featured_until?: string | null; status: string; is_sample: number; created_at: string;
   main_lang: string; i18n: string;
-  cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null; lat?: number | null; lng?: number | null; orders_on?: number;
+  cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null; lat?: number | null; lng?: number | null; orders_on?: number; auto_translate?: number;
 };
 export type Item = { id: number; kind: "product" | "service"; name: string; description: string; price_text: string; i18n: string };
 
@@ -20,22 +21,29 @@ type Tr = Partial<Record<Locale, Record<string, string>>>;
 const parse = (s: string | undefined): Tr => { try { return JSON.parse(s || "{}"); } catch { return {}; } };
 
 /**
- * A brand's text in the visitor's language. Falls back to the brand's main language,
- * and says so through `fallback` so the page can show a small note.
+ * A brand's text in the visitor's language: the owner's own translation first, then an
+ * automatic one (when the owner allows it), then the brand's main language. `fallback` names
+ * the language shown when it isn't the visitor's; `auto` says a machine translated it.
  */
-export function localize(b: Pick<Brand, "tagline" | "description" | "main_lang" | "i18n">, lang: Locale) {
+export function localize(b: Pick<Brand, "tagline" | "description" | "main_lang" | "i18n"> & { auto_translate?: number }, lang: Locale) {
   const tr = parse(b.i18n)[lang] ?? {};
   const own = b.main_lang === lang;
-  const tagline = own ? b.tagline : tr.tagline || b.tagline;
-  const description = own ? b.description : tr.description || b.description;
-  const fallback = !own && !tr.description && !!b.description ? (isLocale(b.main_lang) ? b.main_lang : null) : null;
-  return { tagline, description, fallback };
+  if (own) return { tagline: b.tagline, description: b.description, fallback: null, auto: false };
+  const tg = tr.tagline ? { text: tr.tagline, auto: false } : machine(b.auto_translate, b.main_lang, b.tagline, lang);
+  const ds = tr.description ? { text: tr.description, auto: false } : machine(b.auto_translate, b.main_lang, b.description, lang);
+  const fallback = !tr.description && !ds.auto && !!b.description ? (isLocale(b.main_lang) ? b.main_lang : null) : null;
+  return { tagline: tg.text, description: ds.text, fallback, auto: ds.auto || (!b.description && tg.auto) };
 }
 
-export function localizeItem<T extends Item>(i: T, lang: Locale, mainLang: string): T {
+export function localizeItem<T extends Item & { grp?: string }>(i: T, lang: Locale, mainLang: string, auto?: number): T {
   if (mainLang === lang) return i;
   const tr = parse(i.i18n)[lang] ?? {};
-  return { ...i, name: tr.name || i.name, description: tr.description || i.description };
+  return {
+    ...i,
+    name: tr.name || machine(auto, mainLang, i.name, lang).text,
+    description: tr.description || machine(auto, mainLang, i.description, lang).text,
+    ...(i.grp ? { grp: machine(auto, mainLang, i.grp, lang).text } : {}),
+  };
 }
 
 export const logoUrl = (b: Pick<Brand, "id" | "logo_version">) => `/api/logo/${b.id}?v=${b.logo_version}`;

@@ -14,6 +14,7 @@ export type BrandDraft = {
   main_lang: Locale;
   i18n: Tr<"tagline" | "description">;
   rights_confirmed: boolean;
+  auto_translate?: boolean;
 };
 
 export const emptyBrand = (lang: Locale = "uz"): BrandDraft => ({
@@ -33,10 +34,13 @@ type Props = {
   showRights?: boolean;
   /** In the dashboard, products and services live in the catalog tab instead. */
   catalogHref?: string;
+  /** Automatic translation is set up on this server: show the switch and the machine's texts as hints. */
+  ai?: boolean;
+  autoTr?: Tr<"tagline" | "description">;
 };
 
 /** Profile editor shared by the advertise flow and the dashboard. */
-export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequired, showRights = true, catalogHref }: Props) {
+export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequired, showRights = true, catalogHref, ai, autoTr }: Props) {
   const { t, href } = useI18n();
   const f = t.form;
   const others = LOCALES.filter((l) => l !== v.main_lang);
@@ -165,6 +169,12 @@ export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequire
       <fieldset>
         <legend className="mb-1 font-display text-xl font-bold">{f.translations}</legend>
         <p className="mb-4 text-[15px] text-muted">{f.translationsLead}</p>
+        {ai && (
+          <label className="mb-4 flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-[15px]">
+            <input type="checkbox" data-testid="auto-translate" className="mt-1 h-5 w-5 accent-brand-600" checked={v.auto_translate !== false} onChange={(e) => set("auto_translate", e.target.checked)} />
+            <span><b>{t.ai.autoLabel}</b><br /><span className="text-muted">{fill(t.ai.autoHint, { langs: others.map((l) => LOCALE_NAMES[l]).join(", ") })}</span></span>
+          </label>
+        )}
         <div className="space-y-4">
           {others.map((l) => (
             <details key={l} className="rounded-xl border border-line p-4" open={!!v.i18n[l]?.tagline || !!v.i18n[l]?.description}>
@@ -172,11 +182,11 @@ export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequire
               <div className="mt-4 grid gap-3">
                 <div>
                   <label className="label" htmlFor={`bf-tr-${l}-tagline`}>{f.tagline}</label>
-                  <input id={`bf-tr-${l}-tagline`} lang={l} className="input" maxLength={120} value={v.i18n[l]?.tagline ?? ""} onChange={(e) => setTr(l, "tagline", e.target.value)} />
+                  <input id={`bf-tr-${l}-tagline`} lang={l} className="input" maxLength={120} value={v.i18n[l]?.tagline ?? ""} placeholder={autoTr?.[l]?.tagline} onChange={(e) => setTr(l, "tagline", e.target.value)} />
                 </div>
                 <div>
                   <label className="label" htmlFor={`bf-tr-${l}-description`}>{f.about}</label>
-                  <textarea id={`bf-tr-${l}-description`} lang={l} rows={4} maxLength={3000} className="input" value={v.i18n[l]?.description ?? ""} onChange={(e) => setTr(l, "description", e.target.value)} />
+                  <textarea id={`bf-tr-${l}-description`} lang={l} rows={4} maxLength={3000} className="input" value={v.i18n[l]?.description ?? ""} placeholder={autoTr?.[l]?.description} onChange={(e) => setTr(l, "description", e.target.value)} />
                 </div>
                 {v.items.map((it, i) => it.name && (
                   <div key={i} className="grid gap-2 rounded-lg bg-paper p-3 sm:grid-cols-2">
