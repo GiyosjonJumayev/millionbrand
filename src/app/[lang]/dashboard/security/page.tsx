@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { currentSessionHash, currentUser, sessionsOf } from "@/lib/auth";
 import { deviceName } from "@/lib/security";
-import { ChangePassword, SessionList } from "@/components/AccountSecurity";
+import { AccountData, ChangePassword, SessionList } from "@/components/AccountSecurity";
 import { TwoFactorSetup } from "@/components/AdminTrust";
 import { langOf } from "@/i18n/server";
 import { ago, fill, href } from "@/i18n/config";
@@ -46,6 +46,7 @@ export default async function AccountSecurityPage(props: PageProps<"/[lang]/dash
             <p className="text-[15px] text-muted">{s.mfaLead}</p>
             <TwoFactorSetup enabled={!!user.totp_enabled} />
           </section>}
+          {user.role !== "admin" && <AccountData telegramOnly={!hasRealEmail(user.email)} />}
         </div>
       </div>
     </div>

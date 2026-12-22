@@ -17,7 +17,7 @@ const errors = [];
 const page = async (locale, opts = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale, extraHTTPHeaders: fakeIp(), ...opts });
   const p = await ctx.newPage();
-  p.on("pageerror", (e) => errors.push(e.message));
+  p.on("pageerror", (e) => errors.push(`${p.url()} ${e.message}`));
   return p;
 };
 
@@ -43,10 +43,8 @@ try {
   const name = `Чойхона ${Date.now().toString(36)}`;
   const p = await page("uz-UZ");
   await p.goto(B + "/uz/advertise?pkg=business");
-  ok(p.url().includes("/uz/register"), "buying while signed out asks to register, in Uzbek");
-  await p.fill("#name", "Sinov"); await p.fill("#email", `t${Date.now()}@example.com`); await p.fill("#password", "blue tea at noon 7");
-  await p.click("form button.btn-primary");
-  await p.waitForURL("**/uz/advertise**"); await p.waitForTimeout(1200);
+  ok(p.url().includes("/uz/advertise"), "a visitor can plan a spot before signing up, in Uzbek");
+  await p.waitForTimeout(1200);
   await p.click("button:has-text('Davom etish')");
   ok(await p.isVisible("[role=alert]"), "a spot is required before continuing");
   await p.click("button:has-text('bo‘sh joy')"); await p.waitForTimeout(1000);
@@ -61,7 +59,9 @@ try {
   await p.fill("#bf-tr-ru-i0-name", "Плов");
   await p.check("[data-testid=rights]");
   await p.click("button.btn-primary:has-text('Ko‘rish')"); await p.waitForTimeout(1000);
-  await p.click("aside button.btn-primary");
+  ok(await p.isVisible("[data-testid=quick-account]"), "the account is made in the last step");
+  await p.fill("#qa-name", "Sinov"); await p.fill("#qa-email", `t${Date.now()}@example.com`); await p.fill("#qa-password", "blue tea at noon 7");
+  await p.click("[data-testid=quick-submit]");
   await p.waitForURL("**/uz/checkout/**");
   ok(true, "checkout opens in Uzbek");
   await p.click("button.btn-primary.w-full"); await p.waitForURL("**/uz/dashboard**");

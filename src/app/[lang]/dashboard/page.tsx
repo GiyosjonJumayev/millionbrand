@@ -76,7 +76,15 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
         <div className="mt-8 rounded-2xl bg-paper p-10 text-center">
           <h2 className="font-display text-2xl font-bold">{d.emptyTitle}</h2>
           <p className="mt-2 text-muted">{d.emptyText}</p>
-          <Link href={href(lang, "/advertise")} className="btn btn-primary mt-5">{t.nav.getSpot}</Link>
+          <ol className="mx-auto mt-6 grid max-w-3xl gap-3 text-left sm:grid-cols-2 lg:grid-cols-4" data-testid="first-steps">
+            {t.home.businessSteps.map((step, i) => (
+              <li key={i} className="flex gap-3 rounded-xl bg-white p-4 text-[15px]">
+                <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-bold text-white">{i + 1}</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+          <Link href={href(lang, "/advertise")} className="btn btn-primary mt-6">{t.nav.getSpot}</Link>
         </div>
       )}
 

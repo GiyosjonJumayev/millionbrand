@@ -104,3 +104,57 @@ export function SessionList({ sessions }: { sessions: SessionView[] }) {
     </div>
   );
 }
+
+export function AccountData({ telegramOnly = false }: { telegramOnly?: boolean }) {
+  const { t, href } = useI18n();
+  const s = t.account;
+  const [open, setOpen] = useState(false);
+  const [proof, setProof] = useState("");
+  const [sure, setSure] = useState(false);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function remove(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setErr("");
+    const res = await fetch("/api/me/delete", { method: "POST", body: JSON.stringify(telegramOnly ? { telegramOnly: true } : { password: proof }) });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) { setErr(json.error); setBusy(false); return; }
+    window.location.href = href("/");
+  }
+
+  return (
+    <section className="card space-y-4 p-6" data-testid="account-data">
+      <h2 className="font-display text-xl font-bold">{s.title}</h2>
+      <div>
+        <p className="text-[15px] text-muted">{s.exportLead}</p>
+        <a href="/api/me/export" className="btn btn-ghost mt-3" data-testid="export">{s.export}</a>
+      </div>
+      <div className="border-t border-line pt-4">
+        {!open ? (
+          <>
+            <p className="text-[15px] text-muted">{s.deleteLead}</p>
+            <button className="btn btn-ghost mt-3 !text-red-700" onClick={() => setOpen(true)} data-testid="delete-open">{s.delete}</button>
+          </>
+        ) : (
+          <form onSubmit={remove} className="space-y-3">
+            <p className="rounded-xl bg-red-50 p-4 text-[15px] text-red-900">{s.deleteWarn}</p>
+            {!telegramOnly && <div>
+              <label className="label" htmlFor="del-proof">{t.security.current}</label>
+              <input id="del-proof" type="password" autoComplete="current-password" required value={proof} onChange={(e) => setProof(e.target.value)} className="input" />
+            </div>}
+            <label className="flex items-start gap-2 text-[15px]">
+              <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="mt-1" data-testid="delete-sure" />
+              {s.deleteSure}
+            </label>
+            {err && <p role="alert" className="text-[15px] text-red-700">{err}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button disabled={busy || !sure} className="btn bg-red-700 text-white hover:bg-red-800 disabled:opacity-50" data-testid="delete-confirm">{busy ? t.auth.wait : s.deleteConfirm}</button>
+              <button type="button" className="btn btn-ghost" onClick={() => { setOpen(false); setErr(""); }}>{s.cancel}</button>
+            </div>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}

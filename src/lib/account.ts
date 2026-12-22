@@ -1,0 +1,69 @@
+import { audit, db } from "./db";
+import { HttpError, verifyPassword } from "./auth";
+
+/** Everything the site keeps about one person, as plain JSON they can download. */
+export function exportAccount(userId: number) {
+  const d = db();
+  const user = d.prepare("SELECT id, email, name, role, lang, created_at, telegram_username, digest FROM users WHERE id = ?").get(userId);
+  const brands = d.prepare("SELECT * FROM brands WHERE user_id = ?").all(userId) as { id: number }[];
+  const ids = brands.map((b) => b.id);
+  const inList = ids.length ? `(${ids.map(() => "?").join(",")})` : "(NULL)";
+  const many = (sql: string) => d.prepare(sql.replace("(:ids)", inList)).all(...ids);
+  return {
+    exported_at: new Date().toISOString(),
+    account: user,
+    brands,
+    products_and_services: many("SELECT * FROM products_services WHERE brand_id IN (:ids)"),
+    page_sections: many("SELECT * FROM brand_sections WHERE brand_id IN (:ids)"),
+    photos: many("SELECT id, brand_id, file, caption, created_at FROM brand_photos WHERE brand_id IN (:ids)"),
+    placements: many("SELECT id, brand_id, x, y, w, h, status, created_at FROM placements WHERE brand_id IN (:ids)"),
+    orders: d.prepare("SELECT id, kind, units, amount_cents, currency, status, created_at, paid_at, refunded_at FROM orders WHERE user_id = ?").all(userId),
+    leads: many("SELECT * FROM leads WHERE brand_id IN (:ids)"),
+    messages: many("SELECT * FROM enquiries WHERE brand_id IN (:ids)"),
+    offers: many("SELECT * FROM brand_offers WHERE brand_id IN (:ids)"),
+    sign_ins: d.prepare("SELECT ip, ua, created_at, last_seen FROM sessions WHERE user_id = ?").all(userId),
+  };
+}
+
+/**
+ * Closes an account for good. Brands come off the wall and the directory; visitors' messages to them are erased;
+ * the account keeps no name, e-mail, password or Telegram link. Orders stay, without the person's details,
+ * because payment records must be kept for accounting.
+ */
+export function deleteAccount(userId: number, proof: { password?: string; telegramOnly?: boolean }) {
+  const d = db();
+  const u = d.prepare("SELECT id, email, password_hash, role FROM users WHERE id = ?").get(userId) as { id: number; email: string; password_hash: string; role: string } | undefined;
+  if (!u) throw new HttpError(404, "Account not found.");
+  if (u.role === "admin") throw new HttpError(400, "Admin accounts can't be deleted here.");
+  const passwordOk = !!proof.password && verifyPassword(proof.password, u.password_hash);
+  // An account made through Telegram has no password anyone knows; being signed in is the proof.
+  const telegramOk = !!proof.telegramOnly && u.password_hash.startsWith("tg$");
+  if (!passwordOk && !telegramOk) throw new HttpError(403, "That password is not right.");
+  const waiting = d.prepare(
+    `SELECT COUNT(*) n FROM placements p JOIN brands b ON b.id = p.brand_id WHERE b.user_id = ? AND p.status = 'in_review'`
+  ).get(userId) as { n: number };
+  if (waiting.n > 0) throw new HttpError(409, "A paid placement is still in review. Delete your account after the review finishes.");
+
+  d.transaction(() => {
+    const ids = (d.prepare("SELECT id FROM brands WHERE user_id = ?").all(userId) as { id: number }[]).map((b) => b.id);
+    for (const id of ids) {
+      d.prepare("UPDATE brands SET status = 'hidden', email = '', phone = '', whatsapp = '', updated_at = datetime('now') WHERE id = ?").run(id);
+      d.prepare("UPDATE placements SET status = 'cancelled' WHERE brand_id = ? AND status = 'reserved'").run(id);
+      d.prepare("DELETE FROM leads WHERE brand_id = ?").run(id);
+      d.prepare("DELETE FROM enquiries WHERE brand_id = ?").run(id);
+      d.prepare("DELETE FROM brand_members WHERE brand_id = ?").run(id);
+      d.prepare("DELETE FROM brand_invites WHERE brand_id = ?").run(id);
+    }
+    d.prepare("UPDATE orders SET status = 'cancelled' WHERE user_id = ? AND status = 'pending'").run(userId);
+    d.prepare("DELETE FROM brand_members WHERE user_id = ?").run(userId);
+    d.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+    d.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
+    d.prepare("DELETE FROM mfa_challenges WHERE user_id = ?").run(userId);
+    d.prepare(
+      `UPDATE users SET email = ?, name = 'Deleted account', password_hash = 'deleted', status = 'suspended',
+         telegram_id = NULL, telegram_username = NULL, telegram_chat_id = NULL, telegram_link_token = NULL,
+         totp_secret = NULL, totp_enabled = 0, digest = 'off', digest_token = NULL WHERE id = ?`
+    ).run(`deleted-${userId}@deleted.invalid`, userId);
+    audit(userId, "account.delete", "user", userId, { brands: ids.length });
+  })();
+}

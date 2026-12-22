@@ -41,7 +41,7 @@ export function negotiate(header: string | null): Locale {
   return DEFAULT_LOCALE;
 }
 
-export const num = (n: number, lang: Locale) => n.toLocaleString(INTL[lang]);
+export const num = (n: number, lang: Locale) => n.toLocaleString(/^(uz|kk)/.test(lang) ? "ru-RU" : INTL[lang]);
 
 /** Parses SQLite "YYYY-MM-DD HH:MM:SS" (UTC) and ISO timestamps. */
 export const parseTime = (s: string) => new Date(s.includes("T") ? s : s.replace(" ", "T") + "Z").getTime();

@@ -96,8 +96,14 @@ export const uzsPerUsd = () => Number(process.env.UZS_PER_USD) || 12700;
 /** Whole so'm for a price in US cents, rounded up to the next 100 so'm. */
 export const centsToUzs = (cents: number, rate = uzsPerUsd()) => Math.ceil(((cents / 100) * rate) / 100) * 100;
 
+/**
+ * Locale for digits. Some browsers ship without Uzbek or Kazakh number data and fall back to "1,234.5" while the
+ * server writes "1 234,5", which breaks hydration. Both write numbers the Russian way, which every browser has.
+ */
+export const numLocale = (locale: string) => (/^(uz|kk)/.test(locale) ? "ru-RU" : locale);
+
 export const money = (cents: number, locale = "en-US") =>
-  "$" + (cents / 100).toLocaleString(locale, { minimumFractionDigits: cents % 100 ? 2 : 0 });
+  "$" + (cents / 100).toLocaleString(numLocale(locale), { minimumFractionDigits: cents % 100 ? 2 : 0 });
 
 /** Category slugs. Their names in each language live in the dictionaries (t.categories). */
 export const CATEGORIES = [
