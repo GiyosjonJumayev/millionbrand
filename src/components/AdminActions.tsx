@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/i18n/client";
 
 async function post(url: string, body: object) {
   const res = await fetch(url, { method: "POST", body: JSON.stringify(body) });
@@ -10,6 +11,7 @@ async function post(url: string, body: object) {
 
 export function ReviewActions({ placementId }: { placementId: number }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [notes, setNotes] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,11 +22,11 @@ export function ReviewActions({ placementId }: { placementId: number }) {
   };
   return (
     <div className="mt-4 space-y-2">
-      <label className="sr-only" htmlFor={`notes-${placementId}`}>Notes for the advertiser</label>
-      <input id={`notes-${placementId}`} className="input" placeholder="Note to advertiser (required to reject)" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      <label className="sr-only" htmlFor={`notes-${placementId}`}>{t.admin.notesLabel}</label>
+      <input id={`notes-${placementId}`} className="input" placeholder={t.admin.notes} value={notes} onChange={(e) => setNotes(e.target.value)} />
       <div className="flex gap-2">
-        <button disabled={busy} className="btn btn-primary flex-1" onClick={() => act("approved")}>Approve and publish</button>
-        <button disabled={busy} className="btn btn-ghost flex-1 !text-red-700" onClick={() => act("rejected")}>Reject and refund</button>
+        <button disabled={busy} className="btn btn-primary flex-1" onClick={() => act("approved")}>{t.admin.approve}</button>
+        <button disabled={busy} className="btn btn-ghost flex-1 !text-red-700" onClick={() => act("rejected")}>{t.admin.reject}</button>
       </div>
       {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
     </div>
@@ -33,22 +35,24 @@ export function ReviewActions({ placementId }: { placementId: number }) {
 
 export function BrandToggles({ brandId, verified, featured }: { brandId: number; verified: boolean; featured: boolean }) {
   const router = useRouter();
-  const t = async (body: object) => { await post(`/api/admin/brands/${brandId}`, body); router.refresh(); };
+  const { t } = useI18n();
+  const act2 = async (body: object) => { await post(`/api/admin/brands/${brandId}`, body); router.refresh(); };
   return (
     <div className="flex gap-3 py-1">
-      <label className="flex items-center gap-1.5"><input type="checkbox" className="h-5 w-5 accent-brand-600" checked={verified} onChange={(e) => t({ verified: e.target.checked })} /> Verified</label>
-      <label className="flex items-center gap-1.5"><input type="checkbox" className="h-5 w-5 accent-brand-600" checked={featured} onChange={(e) => t({ featured: e.target.checked })} /> Featured</label>
+      <label className="flex items-center gap-1.5"><input type="checkbox" className="h-5 w-5 accent-brand-600" checked={verified} onChange={(e) => act2({ verified: e.target.checked })} /> {t.admin.verified}</label>
+      <label className="flex items-center gap-1.5"><input type="checkbox" className="h-5 w-5 accent-brand-600" checked={featured} onChange={(e) => act2({ featured: e.target.checked })} /> {t.admin.featured}</label>
     </div>
   );
 }
 
 export function ReportActions({ reportId, brandId, hidden }: { reportId: number; brandId: number; hidden: boolean }) {
   const router = useRouter();
-  const t = async (body: object) => { await post(`/api/admin/brands/${brandId}`, body); router.refresh(); };
+  const { t } = useI18n();
+  const act2 = async (body: object) => { await post(`/api/admin/brands/${brandId}`, body); router.refresh(); };
   return (
     <div className="flex gap-2">
-      <button className="btn btn-ghost" onClick={() => t({ status: hidden ? "live" : "hidden" })}>{hidden ? "Show brand again" : "Hide brand"}</button>
-      <button className="btn btn-ghost" onClick={() => t({ closeReport: reportId })}>Close report</button>
+      <button className="btn btn-ghost" onClick={() => act2({ status: hidden ? "live" : "hidden" })}>{hidden ? t.admin.unhide : t.admin.hide}</button>
+      <button className="btn btn-ghost" onClick={() => act2({ closeReport: reportId })}>{t.admin.close}</button>
     </div>
   );
 }

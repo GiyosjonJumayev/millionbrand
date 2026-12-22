@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
 import { GRID } from "@/lib/config";
+import { useI18n } from "@/i18n/client";
+import { fill, num } from "@/i18n/config";
 
 export type WallItem = { id: number; x: number; y: number; w: number; h: number; brandId: number; slug: string; name: string; color: string; v: number; category: string };
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -34,6 +36,8 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
   { mode = "browse", size = { w: 10, h: 10 }, selection, onSelect, onOpen, previewLogo, className, initialSpan = 200, focus },
   ref
 ) {
+  const { lang, t } = useI18n();
+  const tw = t.wall;
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const view = useRef({ cx: GRID / 2, cy: GRID / 2, scale: 4 });
@@ -442,24 +446,24 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
 
   return (
     <div ref={box} className={`relative touch-none select-none overflow-hidden ${className ?? ""}`} tabIndex={0} onKeyDown={key}
-      role="application" aria-label="Interactive logo wall. Drag to move, scroll or pinch to zoom, arrow keys to pan, plus and minus to zoom.">
+      role="application" aria-label={tw.aria}>
       <canvas ref={canvas} className="block h-full w-full" style={{ cursor: mode === "select" ? "crosshair" : "grab" }} />
-      {!loaded && <div className="absolute inset-0 grid place-items-center text-muted">Loading the wall…</div>}
+      {!loaded && <div className="absolute inset-0 grid place-items-center text-muted">{tw.loading}</div>}
       {hover && mode === "browse" && (
         <div className="pointer-events-none absolute z-10 max-w-60 rounded-lg bg-ink px-3 py-2 text-sm text-white shadow-lg"
           style={{ left: Math.min(hover.x + 14, (box.current?.clientWidth ?? 400) - 200), top: hover.y + 14 }}>
           <div className="font-semibold">{hover.item.name}</div>
-          <div className="text-white/70">{hover.item.w * hover.item.h} units · click to open</div>
+          <div className="text-white/70">{fill(tw.units, { n: num(hover.item.w * hover.item.h, lang) })}</div>
         </div>
       )}
       <div className="absolute left-3 top-3 flex flex-col overflow-hidden rounded-xl border border-line bg-white shadow-sm">
-        <button aria-label="Zoom in" className="grid h-11 w-11 place-items-center text-xl hover:bg-paper" onClick={() => zoomAt(1.6)}>+</button>
-        <button aria-label="Zoom out" className="grid h-11 w-11 place-items-center border-t border-line text-xl hover:bg-paper" onClick={() => zoomAt(1 / 1.6)}>−</button>
-        <button aria-label="Show the whole wall" title="Whole wall" className="grid h-11 w-11 place-items-center border-t border-line hover:bg-paper" onClick={() => fit({ x: 0, y: 0, w: GRID, h: GRID }, 1.08)}>
+        <button aria-label={tw.zoomIn} className="grid h-11 w-11 place-items-center text-xl hover:bg-paper" onClick={() => zoomAt(1.6)}>+</button>
+        <button aria-label={tw.zoomOut} className="grid h-11 w-11 place-items-center border-t border-line text-xl hover:bg-paper" onClick={() => zoomAt(1 / 1.6)}>−</button>
+        <button aria-label={tw.whole} title={tw.whole} className="grid h-11 w-11 place-items-center border-t border-line hover:bg-paper" onClick={() => fit({ x: 0, y: 0, w: GRID, h: GRID }, 1.08)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
         </button>
       </div>
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-white/90 px-2 py-1 text-xs text-muted">Zoom {zoomPct}%</div>
+      <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-white/90 px-2 py-1 text-xs text-muted">{fill(tw.zoom, { n: zoomPct })}</div>
     </div>
   );
 });

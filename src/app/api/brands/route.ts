@@ -24,9 +24,9 @@ export const POST = handle(async (req: Request) => {
   const d = db();
   const id = Number(
     d.prepare(
-      `INSERT INTO brands (user_id, slug, name, tagline, description, category, country, city, website, email, phone, address, socials, rights_confirmed)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1)`
-    ).run(user.id, uniqueSlug(b.name), b.name, b.tagline, b.description, b.category, b.country, b.city, b.website, b.email, b.phone, b.address, b.socials).lastInsertRowid
+      `INSERT INTO brands (user_id, slug, name, tagline, description, category, country, city, website, email, phone, address, socials, main_lang, i18n, rights_confirmed)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`
+    ).run(user.id, uniqueSlug(b.name), b.name, b.tagline, b.description, b.category, b.country, b.city, b.website, b.email, b.phone, b.address, b.socials, b.main_lang, b.i18n).lastInsertRowid
   );
   try {
     const { file, color } = await processLogoUpload(id, logo);

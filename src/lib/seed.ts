@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import crypto from "node:crypto";
 import { CATEGORIES, GRID } from "./config";
 import { sampleLogoSvg, saveSampleLogo } from "./logo";
+import en from "@/i18n/dict/en";
 
 /**
  * Sample data so the wall is not empty in development and demos.
@@ -37,6 +38,48 @@ const HEROES: Hero[] = [
   ["Harbor FM", "media", "Australia", "Sydney", "#dc2626", "Music and talk for the harbour city.", "An independent radio station with local news, live sessions and advertising packages for local businesses.", [["Radio ads", "30-second spots."], ["Sponsorship", "Show and segment sponsorship."], ["Podcasts", "Production and hosting."]], 5, 5],
   ["GreenCart", "retail", "Netherlands", "Amsterdam", "#65a30d", "Groceries without the plastic.", "A zero-waste grocery delivering in reusable crates that we collect on the next delivery.", [["Weekly box", "Seasonal fruit and vegetables."], ["Pantry refills", "Grains, oil and spices."], ["Office fruit", "Delivered every Monday."]], 5, 5],
 ];
+
+/** Sample translations of hero taglines (uz, ru). */
+const TR: Record<string, [string, string]> = {
+  "Silk Road Coffee": ["Qadimiy savdo yo‘lida qovurilgan kichik partiyali qahva.", "Кофе малыми партиями, обжаренный на древнем торговом пути."],
+  "Samarkand Ceramics": ["Rishton an’analaridagi qo‘lda bezatilgan sopol buyumlar.", "Керамика ручной росписи в традициях Риштана."],
+  "Orbit Analytics": ["Butun jamoangiz tushunadigan dashbordlar.", "Дашборды, понятные всей команде."],
+  "Kestrel Air": ["Markaziy Osiyo va Fors ko‘rfazi bo‘ylab qisqa reyslar.", "Короткие перелёты по Центральной Азии и Персидскому заливу."],
+  "Nurafshon Solar": ["Uylar va fermalar uchun tom ustidagi quyosh panellari.", "Солнечные панели на крышу для домов и ферм."],
+  "Lumen Dental": ["Aniq narxlar bilan nozik stomatologiya.", "Бережная стоматология с понятными ценами."],
+  "Meridian Pay": ["Kichik do‘konlar uchun karta orqali to‘lov.", "Оплата картой для небольших магазинов."],
+  "Bloom Academy": ["Bolalar uchun o‘yin orqali o‘rgatiladigan tillar.", "Языки для детей через игру."],
+  "Velo Motors": ["Hamma joyga sig‘adigan shahar elektromobillari.", "Городские электромобили, которые помещаются везде."],
+  "Atlas Freight": ["Ipak yo‘li bo‘ylab yuk tashish va bojxona.", "Грузоперевозки и таможня по Шёлковому пути."],
+  "Juniper & Co": ["Uzoq xizmat qiladigan zig‘ir kiyimlar.", "Льняная одежда, которая служит долго."],
+  "Pixel Harbor Studios": ["Brendlar va telekanallar uchun animatsiya.", "Анимация для брендов и телеканалов."],
+  "Golden Valley Honey": ["Yovvoyi yaylovlardan xom tog‘ asali.", "Сырой горный мёд с диких лугов."],
+  "Arka Architects": ["Hovli atrofida loyihalangan uylar.", "Дома, спроектированные вокруг двора."],
+  "Brightline Insurance": ["Oddiy tilda sug‘urta.", "Страхование простым языком."],
+  "Tandir House": ["Tandirda yopilgan non va somsa.", "Хлеб и самса из тандыра."],
+  "Northwind Outdoor": ["Sovuq tonglar uchun jihozlar.", "Снаряжение для холодных утр."],
+  "CodeNest": ["O‘n ikki haftada dasturlashni o‘rganing.", "Научитесь программировать за двенадцать недель."],
+  "Aurora Hotels": ["Eski shahar uylaridagi butik mehmonxonalar.", "Бутик-отели в домах старого города."],
+  "Vita Pharmacy": ["Mahallangizdagi dorixona, endi onlayn ham.", "Аптека рядом с домом, теперь и онлайн."],
+  "Quantum Print": ["Biznes uchun bosma, ertasi kuni yetkazish.", "Печать для бизнеса с доставкой на следующий день."],
+  "Sahro Textiles": ["Qo‘lda to‘qilgan atlas va adras.", "Атлас и адрас ручного ткачества."],
+  "Harbor FM": ["Port shahri uchun musiqa va suhbatlar.", "Музыка и разговоры для города у гавани."],
+  "GreenCart": ["Plastiksiz oziq-ovqat.", "Продукты без пластика."],
+};
+const BLURB_TR: Record<string, [string, string]> = {
+  technology: ["O‘sib borayotgan bizneslar uchun dasturiy ta’minot va IT xizmatlari.", "Программы и IT-услуги для растущего бизнеса."],
+  "food-drink": ["Har kuni mahalliy tayyorlanadigan yangi taom va ichimliklar.", "Свежая еда и напитки, приготовленные на месте каждый день."],
+  fashion: ["G‘amxo‘rlik bilan yaratilgan kiyim va aksessuarlar.", "Одежда и аксессуары, созданные с заботой."],
+  travel: ["Siz uchun rejalashtirilgan sayohat va dam olish.", "Поездки и отдых, спланированные для вас."],
+  health: ["Butun oila uchun g‘amxo‘rlik va salomatlik.", "Забота и здоровье для всей семьи."],
+  finance: ["Odamlar va bizneslar uchun oddiy moliyaviy xizmatlar.", "Простые финансовые услуги для людей и бизнеса."],
+  education: ["Haqiqiy ko‘nikmalar beradigan kurslar va repetitorlik.", "Курсы и репетиторство, которые дают реальные навыки."],
+  home: ["Uy qurish va jihozlash uchun hamma narsa.", "Всё для строительства и обустройства дома."],
+  auto: ["Ishonchli avtomobillar, ehtiyot qismlar va servis.", "Автомобили, запчасти и сервис, которым можно доверять."],
+  services: ["Biznesni harakatda ushlab turadigan amaliy xizmatlar.", "Практичные услуги, на которых держится бизнес."],
+  retail: ["Adolatli narxlarda sifatli mahsulotlar.", "Качественные товары по честным ценам."],
+  media: ["Hikoyalar, musiqa va ko‘ngilochar.", "Истории, музыка и развлечения."],
+};
 
 const PRE = ["Nova", "Apex", "Blue", "Sun", "Terra", "Swift", "Cedar", "Iron", "Luna", "Peak", "Coral", "Echo", "Zen", "Orbit", "Prime", "Maple", "Silk", "Amber", "River", "Stone", "Pixel", "Bright", "Urban", "Royal", "Sky", "Oasis", "Falcon", "Lotus", "Vertex", "Polar"];
 const SUF: Record<string, string[]> = {
@@ -93,7 +136,7 @@ export function seedDatabase(db: Database.Database) {
 
   db.transaction(() => {
     const insCat = db.prepare("INSERT OR IGNORE INTO categories (slug, name) VALUES (?, ?)");
-    for (const c of CATEGORIES) insCat.run(c.slug, c.name);
+    for (const c of CATEGORIES) insCat.run(c.slug, en.categories[c.slug as keyof typeof en.categories]);
 
     const adminPw = process.env.ADMIN_PASSWORD ?? "admin1234";
     db.prepare("INSERT INTO users (email, name, password_hash, role) VALUES (?,?,?, 'admin')").run("admin@millionbrands.test", "Platform admin", hash(adminPw));
@@ -106,7 +149,7 @@ export function seedDatabase(db: Database.Database) {
       db.prepare("INSERT INTO users (email, name, password_hash, status) VALUES (?,?,?, 'suspended')").run("samples@millionbrands.test", "Sample brands", "disabled").lastInsertRowid
     );
 
-    type B = { name: string; cat: string; country: string; city: string; color: string; tagline: string; about: string; items: [string, string][]; w: number; h: number };
+    type B = { name: string; cat: string; tr?: [string, string]; country: string; city: string; color: string; tagline: string; about: string; items: [string, string][]; w: number; h: number };
     const brands: B[] = HEROES.map(([name, cat, country, city, color, tagline, about, items, w, h]) => ({ name, cat, country, city, color, tagline, about, items, w, h }));
     const used = new Set(brands.map((b) => b.name));
     const sizes = [...Array(36).fill([10, 10]), ...Array(110).fill([5, 5]), ...Array(140).fill([2, 2]), ...Array(60).fill([1, 1])] as [number, number][];
@@ -116,7 +159,7 @@ export function seedDatabase(db: Database.Database) {
       do name = `${pick(PRE)} ${pick(SUF[cat])}`; while (used.has(name));
       used.add(name);
       const [country, city] = pick(PLACES);
-      brands.push({ name, cat, country, city, color: pick(COLORS), tagline: BLURB[cat], about: `${name} is a ${CATEGORIES.find((c) => c.slug === cat)!.name.toLowerCase()} business based in ${city}, ${country}. ${BLURB[cat]}`, items: [], w, h });
+      brands.push({ name, cat, tr: BLURB_TR[cat], country, city, color: pick(COLORS), tagline: BLURB[cat], about: `${name} is a ${en.categories[cat as keyof typeof en.categories].toLowerCase()} business based in ${city}, ${country}. ${BLURB[cat]}`, items: [], w, h });
     }
 
     // Pack placements outward from the middle of the wall, biggest first.
@@ -138,8 +181,8 @@ export function seedDatabase(db: Database.Database) {
     };
 
     const insBrand = db.prepare(
-      `INSERT INTO brands (user_id, slug, name, tagline, description, category, country, city, website, email, phone, address, color, verified, featured, rights_confirmed, status, is_sample, socials)
-       VALUES (@user, @slug, @name, @tagline, @about, @cat, @country, @city, @website, @email, @phone, @address, @color, @verified, @featured, 1, @status, 1, @socials)`
+      `INSERT INTO brands (user_id, slug, name, tagline, description, category, country, city, website, email, phone, address, color, verified, featured, rights_confirmed, status, is_sample, socials, main_lang, i18n)
+       VALUES (@user, @slug, @name, @tagline, @about, @cat, @country, @city, @website, @email, @phone, @address, @color, @verified, @featured, 1, @status, 1, @socials, 'en', @i18n)`
     );
     const setLogo = db.prepare("UPDATE brands SET logo_file = ? WHERE id = ?");
     const insItem = db.prepare("INSERT INTO products_services (brand_id, kind, name, description, position) VALUES (?,?,?,?,?)");
@@ -158,6 +201,12 @@ export function seedDatabase(db: Database.Database) {
           user: ownedByDemo ? demoId : sampleOwner, slug, name: b.name, tagline: b.tagline, about: b.about, cat: b.cat, country: b.country, city: b.city,
           website: `https://www.example.com/${slug}`, email: `hello@example.com`, phone: `+1 555 01${String(i % 100).padStart(2, "0")}`,
           address: `${b.city}, ${b.country}`, color: b.color, status: b.name === "Tandir House" ? "draft" : "live", verified: b.items.length ? 1 : r() < 0.4 ? 1 : 0, featured: b.w >= 20 ? 1 : 0,
+          i18n: JSON.stringify((() => {
+            const t = TR[b.name] ?? b.tr;
+            if (!t) return {};
+            // Procedural brands have a one-line story, so it translates whole; heroes translate the tagline.
+            return b.tr ? { uz: { tagline: t[0], description: t[0] }, ru: { tagline: t[1], description: t[1] } } : { uz: { tagline: t[0] }, ru: { tagline: t[1] } };
+          })()),
           socials: JSON.stringify(b.items.length ? { instagram: `https://www.example.com/ig/${slug}`, telegram: `https://www.example.com/tg/${slug}` } : {}),
         }).lastInsertRowid
       );

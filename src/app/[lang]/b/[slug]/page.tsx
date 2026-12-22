@@ -1,0 +1,123 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { brandBySlug, itemsFor, localize, localizeItem, logoUrl, placementsFor, track } from "@/lib/brands";
+import { currentUser } from "@/lib/auth";
+import { langOf, alternates } from "@/i18n/server";
+import { fill, href, LOCALE_NAMES } from "@/i18n/config";
+import { Verified } from "@/components/Verified";
+import { BrandActions } from "@/components/BrandActions";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(props: PageProps<"/[lang]/b/[slug]">): Promise<Metadata> {
+  const { lang } = await langOf(props.params);
+  const b = brandBySlug((await props.params).slug);
+  if (!b || b.status !== "live") return {};
+  const l = localize(b, lang);
+  return {
+    title: b.name,
+    description: l.tagline || l.description.slice(0, 150),
+    alternates: alternates(lang, `/b/${b.slug}`),
+    openGraph: { title: b.name, description: l.tagline, images: [logoUrl(b)] },
+  };
+}
+
+const SOCIAL_LABEL: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", telegram: "Telegram", linkedin: "LinkedIn", youtube: "YouTube", x: "X" };
+
+export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
+  const { lang, t } = await langOf(props.params);
+  const tb = t.brand;
+  const b = brandBySlug((await props.params).slug);
+  const user = await currentUser();
+  const canSeeDraft = b && user && (user.id === b.user_id || user.role === "admin");
+  if (!b || (b.status !== "live" && !canSeeDraft)) notFound();
+  if (b.status === "live") track([b.id], "profile_view");
+
+  const l = localize(b, lang);
+  const items = itemsFor(b.id).map((i) => localizeItem(i, lang, b.main_lang));
+  const spots = placementsFor(b.id).filter((p) => p.status === "live");
+  const socials = Object.entries(JSON.parse(b.socials || "{}") as Record<string, string>);
+  const owned = user && user.id === b.user_id;
+
+  return (
+    <>
+      {b.status !== "live" && (
+        <div className="bg-sun/30 py-3 text-center text-[15px]">{tb.preview}</div>
+      )}
+      <section style={{ background: b.color }} className="relative">
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-black/45" />
+        <div className="wrap relative flex flex-wrap items-end gap-6 pb-8 pt-14 text-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logoUrl(b)} alt="" width={144} height={144} className="h-28 w-28 rounded-2xl bg-white object-contain shadow-xl ring-4 ring-white sm:h-36 sm:w-36" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h1 className="font-display text-[clamp(32px,5vw,52px)] font-extrabold leading-[1.05]">{b.name}</h1>
+              {b.verified ? <span className="rounded-full bg-white p-1"><Verified size={22} label={tb.verified} /></span> : null}
+            </div>
+            <p className="mt-2 text-lg text-white/90">{l.tagline}</p>
+            <p className="mt-1 text-[15px] text-white/75">
+              <Link href={href(lang, `/brands?category=${b.category}`)} className="underline-offset-2 hover:underline">{(t.categories as Record<string, string>)[b.category]}</Link>
+              {b.city || b.country ? ` · ${[b.city, b.country].filter(Boolean).join(", ")}` : ""}
+              {b.verified ? ` · ${tb.verified}` : ""}
+            </p>
+          </div>
+          {owned && <Link href={href(lang, `/dashboard/brand/${b.id}`)} className="btn bg-white text-ink">{tb.edit}</Link>}
+        </div>
+      </section>
+
+      <div className="wrap grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0">
+          <h2 className="font-display text-2xl font-bold">{fill(tb.about, { name: b.name })}</h2>
+          {l.fallback && <p className="mt-2 text-sm text-muted">{fill(tb.otherLang, { lang: LOCALE_NAMES[l.fallback] })}</p>}
+          <p className="mt-3 whitespace-pre-line text-[17px] leading-relaxed text-ink/85" lang={l.fallback ?? lang}>{l.description || l.tagline}</p>
+
+          {items.length > 0 && (
+            <>
+              <h2 className="mt-10 font-display text-2xl font-bold">{tb.items}</h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {items.map((i) => (
+                  <li key={i.id} className="card p-4">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="font-semibold">{i.name}</h3>
+                      {i.price_text && <span className="text-sm font-semibold text-brand-700">{i.price_text}</span>}
+                    </div>
+                    <p className="mt-1 text-[15px] text-muted">{i.description}</p>
+                    <span className="mt-2 inline-block rounded-full bg-paper px-2 py-0.5 text-xs text-muted">{i.kind === "service" ? tb.service : tb.product}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {spots.length > 0 && (
+            <p className="mt-10 text-[15px] text-muted">
+              {tb.onWall} {spots.map((p) => fill(tb.spot, { w: p.w, h: p.h, x: p.x, y: p.y })).join("; ")}.{" "}
+              <Link href={href(lang, "/")} className="font-semibold text-brand-600 hover:underline">{tb.seeWall}</Link>
+            </p>
+          )}
+        </div>
+
+        <aside className="space-y-4">
+          <div className="card p-5">
+            <BrandActions brandId={b.id} name={b.name} website={b.website} email={b.email} phone={b.phone} />
+            <dl className="mt-5 space-y-3 text-[15px]">
+              {b.website && <div><dt className="text-muted">{tb.website}</dt><dd className="truncate">{b.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}</dd></div>}
+              {b.email && <div><dt className="text-muted">{tb.email}</dt><dd className="break-all">{b.email}</dd></div>}
+              {b.phone && <div><dt className="text-muted">{tb.phone}</dt><dd>{b.phone}</dd></div>}
+              {b.address && <div><dt className="text-muted">{tb.address}</dt><dd>{b.address}</dd></div>}
+            </dl>
+            {socials.length > 0 && (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {socials.map(([k, url]) => (
+                  <a key={k} href={url} target="_blank" rel="noopener noreferrer nofollow" className="rounded-full border border-line px-3 py-1.5 text-sm font-medium hover:border-brand-200 hover:bg-brand-50">{SOCIAL_LABEL[k] ?? k}</a>
+                ))}
+              </div>
+            )}
+          </div>
+          {b.is_sample ? <p className="text-sm text-muted">{tb.sample}</p> : null}
+        </aside>
+      </div>
+    </>
+  );
+}

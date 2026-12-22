@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./db";
+import { tError } from "@/i18n/dict";
+import { isLocale, LANG_COOKIE, DEFAULT_LOCALE } from "@/i18n/config";
 
 export type User = { id: number; email: string; name: string; role: "advertiser" | "admin" };
 
@@ -74,15 +76,23 @@ export async function requireAdmin(): Promise<User> {
   return u;
 }
 
-/** Wraps a route handler so thrown HttpErrors become JSON responses. */
+/** The visitor's language for API responses, from the cookie the language proxy sets. */
+function langFrom(req: unknown) {
+  const cookie = req instanceof Request ? req.headers.get("cookie") ?? "" : "";
+  const m = cookie.match(new RegExp(`(?:^|; )${LANG_COOKIE}=([a-z]{2})`));
+  return m && isLocale(m[1]) ? m[1] : DEFAULT_LOCALE;
+}
+
+/** Wraps a route handler so thrown HttpErrors become JSON responses in the visitor's language. */
 export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
     try {
       return await fn(...args);
     } catch (e) {
-      if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
+      const lang = langFrom(args[0]);
+      if (e instanceof HttpError) return Response.json({ error: tError(e.message, lang) }, { status: e.status });
       console.error(e);
-      return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+      return Response.json({ error: tError("Something went wrong. Please try again.", lang) }, { status: 500 });
     }
   };
 }
