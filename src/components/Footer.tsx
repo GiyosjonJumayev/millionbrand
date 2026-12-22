@@ -5,6 +5,11 @@ import type { Dict } from "@/i18n/dict";
 import { Mark } from "./Mark";
 import { LangSwitch } from "./LangSwitch";
 import { InstallApp } from "./InstallApp";
+import { db } from "@/lib/db";
+import { perWallVersion } from "@/lib/memo";
+
+// The "fictional sample data" note only while sample brands are on the wall.
+const hasSamples = () => perWallVersion("hasSamples", () => !!db().prepare("SELECT 1 FROM brands WHERE is_sample = 1 AND status = 'live' LIMIT 1").get());
 
 export function Footer({ lang, t }: { lang: Locale; t: Dict }) {
   const h = (p: string) => href(lang, p);
@@ -33,7 +38,7 @@ export function Footer({ lang, t }: { lang: Locale; t: Dict }) {
         ))}
       </div>
       <div className="border-t border-white/10">
-        <div className="wrap py-5 text-sm text-white/60">© {new Date().getFullYear()} Million Brands. {f.sample}</div>
+        <div className="wrap py-5 text-sm text-white/60">© {new Date().getFullYear()} Million Brands.{hasSamples() ? ` ${f.sample}` : ""}</div>
       </div>
     </footer>
   );

@@ -93,7 +93,7 @@ export function Catalog({ brandId, brand, items, orders }: { brandId: number; br
           <li key={i.id} className={`card flex gap-3 p-3 ${i.available ? "" : "opacity-75"}`} data-testid="shop-item">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {i.photo ? <img src={i.photo} alt="" loading="lazy" width={96} height={96} className="h-24 w-24 shrink-0 rounded-xl object-cover" />
-              : <span aria-hidden="true" className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-paper text-3xl text-muted">{i.kind === "service" ? "✦" : "▣"}</span>}
+              : <span aria-hidden="true" className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-paper font-display text-4xl font-bold text-ink/30">{i.name.trim().charAt(0).toUpperCase() || "•"}</span>}
             <div className="flex min-w-0 flex-1 flex-col">
               <h3 className="font-semibold leading-snug">{i.name}</h3>
               {i.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{i.description}</p>}
