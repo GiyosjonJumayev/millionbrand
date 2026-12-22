@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandCard } from "@/components/BrandCard";
-import { categoryCounts, countries, searchBrands, topCities } from "@/lib/brands";
+import { brandById, categoryCounts, countries, searchBrands, topCities } from "@/lib/brands";
+import { activeSponsors } from "@/lib/growth";
+import { brandsWithOffers } from "@/lib/community";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, num } from "@/i18n/config";
 
@@ -24,6 +26,11 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
   const page = Math.max(1, Number(one(sp.page)) || 1);
   const { rows, total } = searchBrands({ q, category, country, city, sort, limit: PER, offset: (page - 1) * PER });
   const cats = categoryCounts();
+  const offers = brandsWithOffers();
+  // The category sponsor leads its category, on the first page only.
+  const sp0 = category && page === 1 ? activeSponsors()[category] : undefined;
+  const sponsorBrand = sp0 ? brandById(sp0.brandId) : undefined;
+  const list = sponsorBrand ? [sponsorBrand, ...rows.filter((r) => r.id !== sponsorBrand.id)] : rows;
   const pages = Math.ceil(total / PER);
   const link = (o: Record<string, string | number>) => {
     const p = new URLSearchParams(Object.entries({ q, category, country, city, sort, page: 1, ...o }).filter(([, v]) => v !== "" && v !== 1 && v !== "size").map(([k, v]) => [k, String(v)]));
@@ -75,7 +82,7 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
       </div>
 
       {rows.length ? (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{rows.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} />)}</div>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} offer={offers.has(b.id)} sponsor={b.id === sponsorBrand?.id} />)}</div>
       ) : (
         <div className="mt-10 rounded-2xl bg-paper p-10 text-center">
           <h2 className="font-display text-2xl font-bold">{d.emptyTitle}</h2>

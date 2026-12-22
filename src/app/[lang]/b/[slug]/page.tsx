@@ -8,6 +8,9 @@ import { fill, href, LOCALE_NAMES } from "@/i18n/config";
 import { Verified } from "@/components/Verified";
 import { BrandActions } from "@/components/BrandActions";
 import { SaveShare } from "@/components/SaveShare";
+import { CopyCode, PrizeFound, ReplyForm, ReviewForm, Stars } from "@/components/Community";
+import { activeOffers, approvedReviews, myReview, prizeOn, reviewSummary } from "@/lib/community";
+import { canManage } from "@/lib/team";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +43,13 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
   const spots = placementsFor(b.id).filter((p) => p.status === "live");
   const socials = Object.entries(JSON.parse(b.socials || "{}") as Record<string, string>);
   const owned = user && user.id === b.user_id;
+  const manager = canManage(user, b);
+  const offers = b.status === "live" ? activeOffers(b.id) : [];
+  const rating = reviewSummary(b.id);
+  const reviews = approvedReviews(b.id);
+  const mine = user ? myReview(b.id, user.id) : undefined;
+  const prize = b.status === "live" ? prizeOn(b.id) : undefined;
+  const g = t.growth;
 
   // Structured data so search engines can show the business properly.
   const jsonLd = {
@@ -53,6 +63,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
     telephone: b.phone || undefined,
     address: b.city || b.country ? { "@type": "PostalAddress", addressLocality: b.city || undefined, addressCountry: b.country || undefined, streetAddress: b.address || undefined } : undefined,
     sameAs: socials.map(([, url]) => url),
+    aggregateRating: rating.count ? { "@type": "AggregateRating", ratingValue: rating.avg, reviewCount: rating.count, bestRating: 5, worstRating: 1 } : undefined,
   };
 
   return (
@@ -72,6 +83,11 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
               {b.verified ? <span className="rounded-full bg-white p-1"><Verified size={22} label={tb.verified} /></span> : null}
             </div>
             <p className="mt-2 text-lg text-white/90">{l.tagline}</p>
+            {rating.count > 0 && (
+              <a href="#reviews" className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-1 text-sm font-semibold text-ink">
+                <Stars value={rating.avg} label={fill(g.ratingLabel, { avg: rating.avg, n: rating.count })} /> {rating.avg} · {fill(g.reviewsN, { n: rating.count })}
+              </a>
+            )}
             <p className="mt-1 text-[15px] text-white/75">
               <Link href={href(lang, `/brands?category=${b.category}`)} className="underline-offset-2 hover:underline">{(t.categories as Record<string, string>)[b.category]}</Link>
               {b.city || b.country ? ` · ${[b.city, b.country].filter(Boolean).join(", ")}` : ""}
@@ -85,6 +101,24 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
 
       <div className="wrap grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
+          {prize && <div className="mb-8"><PrizeFound huntId={prize.hunt_id} spotId={prize.id} hunt={prize.hunt} prize={prize.prize} code={prize.code} /></div>}
+          {offers.length > 0 && (
+            <section className="mb-10" aria-labelledby="offers-title">
+              <h2 id="offers-title" className="font-display text-2xl font-bold">{g.offersTitle}</h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {offers.map((o) => (
+                  <li key={o.id} className="rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50 p-4">
+                    <h3 className="font-display text-lg font-bold">{o.title}</h3>
+                    {o.details && <p className="mt-1 text-[15px] text-ink/80">{o.details}</p>}
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      {o.code && <CopyCode code={o.code} />}
+                      {o.ends_at && <span className="text-sm text-muted">{fill(g.until, { date: o.ends_at })}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <h2 className="font-display text-2xl font-bold">{fill(tb.about, { name: b.name })}</h2>
           {l.fallback && <p className="mt-2 text-sm text-muted">{fill(tb.otherLang, { lang: LOCALE_NAMES[l.fallback] })}</p>}
           <p className="mt-3 whitespace-pre-line text-[17px] leading-relaxed text-ink/85" lang={l.fallback ?? lang}>{l.description || l.tagline}</p>
@@ -105,6 +139,33 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
                 ))}
               </ul>
             </>
+          )}
+
+          {b.status === "live" && (
+            <section id="reviews" className="mt-12 scroll-mt-24" aria-labelledby="reviews-title">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <h2 id="reviews-title" className="font-display text-2xl font-bold">{g.reviewsTitle}</h2>
+                {rating.count > 0 && <span className="flex items-center gap-2 text-[15px] text-muted"><Stars value={rating.avg} /> {rating.avg} · {fill(g.reviewsN, { n: rating.count })}</span>}
+              </div>
+              {reviews.length === 0 && <p className="mt-3 text-muted">{g.noReviews}</p>}
+              <ul className="mt-4 space-y-4">
+                {reviews.map((r) => (
+                  <li key={r.id} className="card p-4">
+                    <div className="flex flex-wrap items-center gap-3"><Stars value={r.rating} /><span className="font-semibold">{r.author}</span><span className="text-sm text-muted">{r.created_at.slice(0, 10)}</span></div>
+                    <p className="mt-2 whitespace-pre-line text-[15px]">{r.body}</p>
+                    {r.reply && <div className="mt-3 rounded-xl bg-paper p-3 text-[15px]"><p className="text-sm font-semibold">{fill(g.replyFrom, { name: b.name })}</p><p className="mt-1 whitespace-pre-line">{r.reply}</p></div>}
+                    {manager && <ReplyForm reviewId={r.id} existing={r.reply} />}
+                  </li>
+                ))}
+              </ul>
+              {!manager && (
+                <div className="mt-6 max-w-xl">
+                  <h3 className="font-display text-lg font-bold">{mine ? g.yourReviewTitle : g.writeReview}</h3>
+                  <p className="mb-3 text-sm text-muted">{g.reviewRules}</p>
+                  <ReviewForm brandId={b.id} existing={mine} signedIn={!!user} loginHref={href(lang, `/login?next=${href(lang, `/b/${b.slug}`)}#reviews`)} />
+                </div>
+              )}
+            </section>
           )}
 
           {spots.length > 0 && (

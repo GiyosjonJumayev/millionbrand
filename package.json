@@ -11,7 +11,8 @@
     "e2e": "node tests/e2e.mjs",
     "test:payments": "node tests/payments.mjs",
     "test:trust": "node tests/trust.mjs",
-    "admin:reset-2fa": "node scripts/reset-2fa.mjs"
+    "admin:reset-2fa": "node scripts/reset-2fa.mjs",
+    "test:growth": "node tests/growth.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

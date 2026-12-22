@@ -30,7 +30,43 @@ export const PACKAGES: Package[] = [
 ];
 
 export const units = (w: number, h: number) => w * h;
-export const priceCents = (w: number, h: number) => units(w, h) * UNIT_PRICE_CENTS;
+
+/**
+ * Price steps: the unit price rises as the wall fills, and the page says so honestly
+ * ("$1 per unit until 100,000 units are sold"). `until` counts units sold.
+ */
+export const PRICE_STEPS = [
+  { until: 100_000, cents: UNIT_PRICE_CENTS },
+  { until: 300_000, cents: 150 },
+  { until: 600_000, cents: 200 },
+  { until: TOTAL_UNITS, cents: 300 },
+];
+export function priceStep(sold: number) {
+  const i = PRICE_STEPS.findIndex((s) => sold < s.until);
+  const step = PRICE_STEPS[i === -1 ? PRICE_STEPS.length - 1 : i];
+  return { unitCents: step.cents, until: step.until, left: Math.max(0, step.until - sold), next: PRICE_STEPS[i + 1]?.cents ?? null };
+}
+
+/** The centre zone: the most-seen 200 x 200 block in the middle of the wall, at twice the unit price. */
+export const CENTRE = { x: 400, y: 400, w: 200, h: 200, multiplier: 2 };
+export const centreOverlap = (r: { x: number; y: number; w: number; h: number }) =>
+  Math.max(0, Math.min(r.x + r.w, CENTRE.x + CENTRE.w) - Math.max(r.x, CENTRE.x)) *
+  Math.max(0, Math.min(r.y + r.h, CENTRE.y + CENTRE.h) - Math.max(r.y, CENTRE.y));
+
+/** Price of a block at the given unit price, counting centre-zone units at the higher rate. */
+export function quoteCents(r: { x: number; y: number; w: number; h: number }, unitCents = UNIT_PRICE_CENTS) {
+  const inCentre = centreOverlap(r);
+  return (units(r.w, r.h) - inCentre) * unitCents + inCentre * unitCents * CENTRE.multiplier;
+}
+
+/** Price of a package placed outside the centre zone. */
+export const priceCents = (w: number, h: number, unitCents = UNIT_PRICE_CENTS) => units(w, h) * unitCents;
+
+/** Upgrades for brands already on the wall, per week. */
+export const FEATURED_WEEK_CENTS = 4900;
+export const SPONSOR_WEEK_CENTS = 9900;
+/** Credit each side gets when an invited business makes its first payment. */
+export const REFERRAL_CREDIT_CENTS = 1000;
 
 /**
  * So'm per US dollar for local payments (Payme, Click). Set UZS_PER_USD to the rate you

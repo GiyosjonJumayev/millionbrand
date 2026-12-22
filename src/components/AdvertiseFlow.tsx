@@ -3,13 +3,16 @@
 import { useRef, useState } from "react";
 import { LogoWall, type Rect, type WallHandle } from "./LogoWall";
 import { BrandForm, emptyBrand, type BrandDraft } from "./BrandForm";
-import { PACKAGES, RESERVATION_MINUTES, centsToUzs, money, priceCents, units } from "@/lib/config";
+import { CENTRE, PACKAGES, RESERVATION_MINUTES, centreOverlap, centsToUzs, money, priceCents, quoteCents, units } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { fill, INTL, num } from "@/i18n/config";
 
 type Existing = { id: number; name: string; logo: string; status: string };
 
-export function AdvertiseFlow({ initialPkg, brands, uzsRate }: { initialPkg: string; brands: Existing[]; uzsRate: number }) {
+export type PriceInfo = { unitCents: number; until: number; left: number; next: number | null };
+export type Start = { brandId?: number; zone?: "centre"; near?: { x: number; y: number } };
+
+export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {} }: { initialPkg: string; brands: Existing[]; uzsRate: number; price: PriceInfo; start?: Start }) {
   const wall = useRef<WallHandle>(null);
   const { lang, t } = useI18n();
   const a = t.advertise;
@@ -19,13 +22,14 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate }: { initialPkg: str
   const [pkg, setPkg] = useState<string>(startPkg?.id ?? "free");
   const [size, setSize] = useState({ w: startPkg?.w ?? 12, h: startPkg?.h ?? 8 });
   const [sel, setSel] = useState<{ r: Rect; free: boolean } | null>(null);
-  const [brandId, setBrandId] = useState<number | "new">(brands[0]?.id ?? "new");
+  const [brandId, setBrandId] = useState<number | "new">(brands.find((b) => b.id === start.brandId)?.id ?? brands[0]?.id ?? "new");
   const [draft, setDraft] = useState<BrandDraft>(() => emptyBrand(lang));
   const [logo, setLogo] = useState<{ file: File | null; url: string | null }>({ file: null, url: null });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const cost = priceCents(size.w, size.h);
+  const cost = sel ? quoteCents(sel.r, price.unitCents) : priceCents(size.w, size.h, price.unitCents);
+  const inCentre = sel ? centreOverlap(sel.r) : 0;
   const chosenExisting = typeof brandId === "number" ? brands.find((b) => b.id === brandId) : undefined;
   const previewLogo = chosenExisting ? chosenExisting.logo : logo.url;
 
@@ -36,9 +40,10 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate }: { initialPkg: str
     setSel(null);
   }
 
-  async function findSpot() {
+  async function findSpot(zone: "standard" | "centre" = "standard") {
     setError("");
-    const res = await fetch(`/api/wall/suggest?w=${size.w}&h=${size.h}`);
+    const near = start.near ? `&cx=${start.near.x}&cy=${start.near.y}` : "";
+    const res = await fetch(`/api/wall/suggest?w=${size.w}&h=${size.h}&zone=${zone}${zone === "standard" ? near : ""}`);
     const json = await res.json();
     if (!res.ok) return setError(json.error);
     setSel({ r: json, free: true });
@@ -117,7 +122,7 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate }: { initialPkg: str
                 <button key={p.id} role="radio" aria-checked={pkg === p.id} onClick={() => choosePkg(p.id)}
                   className={`rounded-xl border p-3 text-left ${pkg === p.id ? "border-brand-600 bg-brand-50 ring-2 ring-brand-600" : "border-line hover:border-brand-200"}`}>
                   <span className="block font-semibold">{(t.packages as Record<string, string[]>)[p.id]?.[0] ?? p.name}</span>
-                  <span className="block text-sm text-muted">{p.w} × {p.h} · {m(priceCents(p.w, p.h))}</span>
+                  <span className="block text-sm text-muted">{p.w} × {p.h} · {m(priceCents(p.w, p.h, price.unitCents))}</span>
                 </button>
               ))}
               <button role="radio" aria-checked={pkg === "free"} onClick={() => { setPkg("free"); setSel(null); }}
@@ -142,7 +147,11 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate }: { initialPkg: str
                 <span className="font-display text-3xl font-extrabold">{m(cost)}</span>
               </div>
               <p className="text-right text-sm text-white/60">{fill(t.pay.approx, { amount: num(centsToUzs(cost, uzsRate), lang) })}</p>
-              <p className="mt-1 text-sm text-white/60">{fill(a.sizeNote, { w: size.w, h: size.h })}</p>
+              <p className="mt-1 text-sm text-white/60">{fill(a.sizeNote, { w: size.w, h: size.h, price: m(price.unitCents) })}</p>
+              {inCentre > 0 && <p className="mt-1 text-sm text-sun">{fill(t.growth.centreNote, { n: num(inCentre, lang), x: CENTRE.multiplier })}</p>}
+              <p className="mt-2 border-t border-white/10 pt-2 text-xs text-white/60" data-testid="price-step">
+                {fill(price.next ? t.growth.stepNote : t.growth.stepLast, { price: m(price.unitCents), until: num(price.until, lang), left: num(price.left, lang), next: price.next ? m(price.next) : "" })}
+              </p>
               {sel && (
                 <p className={`mt-3 text-[15px] ${sel.free ? "text-sun" : "text-red-300"}`}>
                   {sel.free ? fill(a.chosen, { x: sel.r.x, y: sel.r.y }) : a.overlaps}
@@ -150,7 +159,8 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate }: { initialPkg: str
               )}
             </div>
             <div className="grid gap-2">
-              <button className="btn btn-ghost" onClick={findSpot}>{a.findSpot}</button>
+              <button className="btn btn-ghost" onClick={() => findSpot(start.zone ?? "standard")}>{start.zone === "centre" ? t.growth.findCentre : a.findSpot}</button>
+              {start.zone !== "centre" && <button className="btn btn-ghost text-sm" onClick={() => findSpot("centre")}>{fill(t.growth.findCentreAlt, { x: CENTRE.multiplier })}</button>}
               <button className="btn btn-primary" onClick={nextFromSpace}>{a.continue}</button>
             </div>
             {error && <p role="alert" className="text-[15px] text-red-700">{error}</p>}
@@ -211,7 +221,7 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate }: { initialPkg: str
               <dl className="space-y-2 text-[15px]">
                 <div className="flex justify-between"><dt className="text-muted">{a.size}</dt><dd>{fill(a.sizeVal, { w: sel.r.w, h: sel.r.h })}</dd></div>
                 <div className="flex justify-between"><dt className="text-muted">{a.position}</dt><dd>{fill(a.positionVal, { x: sel.r.x, y: sel.r.y })}</dd></div>
-                <div className="flex justify-between"><dt className="text-muted">{a.perUnit}</dt><dd>{m(100)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">{a.perUnit}</dt><dd>{m(price.unitCents)}{inCentre > 0 ? ` · ${t.growth.centre} ${m(price.unitCents * CENTRE.multiplier)}` : ""}</dd></div>
                 <div className="flex justify-between border-t border-line pt-3 text-lg font-bold"><dt>{a.total}</dt><dd>{m(cost)}</dd></div>
                 <div className="flex justify-between text-sm text-muted"><dt /><dd>{fill(t.pay.approx, { amount: num(centsToUzs(cost, uzsRate), lang) })}</dd></div>
               </dl>

@@ -268,6 +268,93 @@ function migrate(db: Database.Database) {
   if (!has("users", "totp_last_step")) db.exec("ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0");
   if (!has("reports", "closed_at")) db.exec("ALTER TABLE reports ADD COLUMN closed_at TEXT");
   if (!has("reports", "closed_by")) db.exec("ALTER TABLE reports ADD COLUMN closed_by INTEGER");
+  // Phase 6: growth. Orders can be for wall space or for upgrades of a brand already on the wall.
+  if (!has("orders", "kind")) db.exec("ALTER TABLE orders ADD COLUMN kind TEXT NOT NULL DEFAULT 'placement'");
+  if (!has("orders", "meta")) db.exec("ALTER TABLE orders ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'");
+  if (!has("orders", "list_cents")) db.exec("ALTER TABLE orders ADD COLUMN list_cents INTEGER");
+  if (!has("orders", "promo_code")) db.exec("ALTER TABLE orders ADD COLUMN promo_code TEXT");
+  if (!has("orders", "discount_cents")) db.exec("ALTER TABLE orders ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0");
+  if (!has("orders", "credit_cents")) db.exec("ALTER TABLE orders ADD COLUMN credit_cents INTEGER NOT NULL DEFAULT 0");
+  if (!has("orders", "expires_at")) db.exec("ALTER TABLE orders ADD COLUMN expires_at TEXT");
+  if (!has("brands", "featured_until")) db.exec("ALTER TABLE brands ADD COLUMN featured_until TEXT");
+  if (!has("brands", "featured_reminded")) db.exec("ALTER TABLE brands ADD COLUMN featured_reminded TEXT");
+  if (!has("users", "ref_code")) db.exec("ALTER TABLE users ADD COLUMN ref_code TEXT");
+  if (!has("users", "referred_by")) db.exec("ALTER TABLE users ADD COLUMN referred_by INTEGER");
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_ref ON users(ref_code);
+    CREATE TABLE IF NOT EXISTS credits (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      amount_cents INTEGER NOT NULL,
+      reason TEXT NOT NULL CHECK (reason IN ('referral','referred','order','order_returned','admin')),
+      order_id INTEGER REFERENCES orders(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_credits_user ON credits(user_id);
+    CREATE TABLE IF NOT EXISTS promo_codes (
+      code TEXT PRIMARY KEY,
+      percent INTEGER NOT NULL CHECK (percent BETWEEN 1 AND 100),
+      partner TEXT NOT NULL DEFAULT '',
+      max_uses INTEGER,
+      expires_at TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_by INTEGER REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS sponsorships (
+      id INTEGER PRIMARY KEY,
+      category TEXT NOT NULL,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      order_id INTEGER NOT NULL REFERENCES orders(id),
+      starts_at TEXT NOT NULL,
+      ends_at TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('held','active','cancelled')),
+      reminded INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_sponsor_cat ON sponsorships(category, status, ends_at);
+    CREATE TABLE IF NOT EXISTS brand_offers (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '',
+      code TEXT NOT NULL DEFAULT '',
+      ends_at TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_offers_brand ON brand_offers(brand_id, active);
+    CREATE TABLE IF NOT EXISTS reviews (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+      body TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+      reply TEXT,
+      reply_at TEXT,
+      decided_by INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (brand_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_reviews_brand ON reviews(brand_id, status);
+    CREATE TABLE IF NOT EXISTS hunts (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      starts_at TEXT NOT NULL,
+      ends_at TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS hunt_spots (
+      id INTEGER PRIMARY KEY,
+      hunt_id INTEGER NOT NULL REFERENCES hunts(id) ON DELETE CASCADE,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      hint TEXT NOT NULL,
+      prize TEXT NOT NULL,
+      code TEXT NOT NULL DEFAULT '',
+      UNIQUE (hunt_id, brand_id)
+    );
+  `);
 }
 
 type G = typeof globalThis & { __mbdb?: Database.Database };

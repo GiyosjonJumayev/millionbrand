@@ -6,6 +6,9 @@ import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
 import { enabledProviders } from "@/lib/payments";
 import { PayMethods } from "@/components/PayMethods";
+import { PromoForm } from "@/components/PromoForm";
+import { orderItem } from "@/components/orderItem";
+import type { OrderRow } from "@/lib/growth";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, num, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict/en";
@@ -25,9 +28,9 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
   if (!user) redirect(href(lang, `/login?next=${href(lang, `/checkout/${id}`)}`));
   releaseExpired();
   const o = db().prepare(
-    `SELECT o.*, p.x, p.y, p.w, p.h, p.expires_at, b.name brand FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
+    `SELECT o.*, p.x, p.y, p.w, p.h, COALESCE(o.expires_at, p.expires_at) hold_until, b.name brand FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
      WHERE o.id = ? AND o.user_id = ?`
-  ).get(id, user.id) as { id: number; status: string; amount_cents: number; amount_uzs: number; units: number; x: number; y: number; w: number; h: number; expires_at: string; brand: string } | undefined;
+  ).get(id, user.id) as (OrderRow & { x: number; y: number; w: number; h: number; hold_until: string; brand: string }) | undefined;
   if (!o) notFound();
   const methods = enabledProviders();
   const local = methods.includes("payme") || methods.includes("click");
@@ -38,8 +41,17 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
       <div className="card mt-6 p-5">
         <dl className="space-y-2 text-[15px]">
           <div className="flex justify-between"><dt className="text-muted">{c.brand}</dt><dd className="font-semibold">{o.brand}</dd></div>
-          <div className="flex justify-between"><dt className="text-muted">{c.placement}</dt><dd>{fill(c.placementVal, { w: o.w, h: o.h, x: o.x, y: o.y })}</dd></div>
-          <div className="flex justify-between"><dt className="text-muted">{c.units}</dt><dd>{num(o.units, lang)}</dd></div>
+          {o.kind === "placement" ? (
+            <>
+              <div className="flex justify-between"><dt className="text-muted">{c.placement}</dt><dd>{fill(c.placementVal, { w: o.w, h: o.h, x: o.x, y: o.y })}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">{c.units}</dt><dd>{num(o.units, lang)}</dd></div>
+            </>
+          ) : (
+            <div className="flex justify-between gap-4"><dt className="text-muted">{t.growth.item}</dt><dd className="text-right">{orderItem(o, t)}</dd></div>
+          )}
+          {(o.discount_cents > 0 || o.credit_cents > 0) && <div className="flex justify-between"><dt className="text-muted">{t.growth.listPrice}</dt><dd>{m(o.list_cents ?? o.amount_cents)}</dd></div>}
+          {o.discount_cents > 0 && <div className="flex justify-between text-emerald-700"><dt>{fill(t.growth.promoLine, { code: o.promo_code ?? "" })}</dt><dd>−{m(o.discount_cents)}</dd></div>}
+          {o.credit_cents > 0 && <div className="flex justify-between text-emerald-700"><dt>{t.growth.creditLine}</dt><dd>−{m(o.credit_cents)}</dd></div>}
           <div className="flex justify-between border-t border-line pt-3 text-lg font-bold"><dt>{c.total}</dt><dd>{m(o.amount_cents)} USD</dd></div>
           {local && <div className="flex justify-between text-muted"><dt /><dd>{fill(t.pay.approx, { amount: num(o.amount_uzs, lang) })}</dd></div>}
         </dl>
@@ -47,7 +59,8 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
       {o.status === "pending" && (
         <>
           {local && <p className="mt-4 text-sm text-muted">{fill(t.pay.rateNote, { amount: num(o.amount_uzs, lang), rate: num(Math.round((o.amount_uzs * 100) / o.amount_cents), lang) })}</p>}
-          <PayMethods orderId={o.id} amount={m(o.amount_cents)} amountUzs={num(o.amount_uzs, lang)} methods={methods} expiresAt={o.expires_at} />
+          {!o.promo_code && <PromoForm orderId={o.id} />}
+          <PayMethods orderId={o.id} amount={m(o.amount_cents)} amountUzs={num(o.amount_uzs, lang)} methods={methods} expiresAt={o.hold_until} />
         </>
       )}
       {o.status === "paid" && <Done lang={lang} t={t} text={c.paid} />}
