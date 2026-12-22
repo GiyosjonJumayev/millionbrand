@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { money } from "@/lib/config";
 import { reconcile } from "@/lib/reconcile";
 import { RefundButton } from "@/components/RefundButton";
+import { AdminNav } from "@/components/AdminNav";
+import { adminPage } from "../guard";
 import { langOf } from "@/i18n/server";
 import { href, INTL } from "@/i18n/config";
 
@@ -15,9 +15,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/admin/payments"
 }
 
 export default async function Payments(props: PageProps<"/[lang]/admin/payments">) {
-  const { lang, t } = await langOf(props.params);
-  const user = await currentUser();
-  if (!user || user.role !== "admin") notFound();
+  const { lang, t } = await adminPage(props.params);
   const p = t.pay;
   const rows = reconcile();
   const paid = db().prepare(
@@ -28,8 +26,8 @@ export default async function Payments(props: PageProps<"/[lang]/admin/payments"
 
   return (
     <div className="wrap py-10">
-      <Link href={href(lang, "/admin")} className="text-sm font-medium text-muted hover:underline">← {t.admin.title}</Link>
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+      <AdminNav lang={lang} t={t} active="payments" />
+      <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{p.payments}</h1>
           <p className="mt-2 text-muted">{p.paymentsLead}</p>

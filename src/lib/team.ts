@@ -1,5 +1,5 @@
 import { db, audit } from "./db";
-import { HttpError, type User } from "./auth";
+import { HttpError, needsTwoFactorSetup, type User } from "./auth";
 import type { Brand } from "./brands";
 
 // Who may manage a brand: its owner, invited team members (editors), and admins.
@@ -9,9 +9,9 @@ export function isMember(userId: number, brandId: number) {
   return !!db().prepare("SELECT 1 FROM brand_members WHERE brand_id = ? AND user_id = ?").get(brandId, userId);
 }
 
-export function canManage(user: Pick<User, "id" | "role"> | null, brand: Pick<Brand, "id" | "user_id"> | undefined | null) {
+export function canManage(user: User | null, brand: Pick<Brand, "id" | "user_id"> | undefined | null) {
   if (!user || !brand) return false;
-  return user.role === "admin" || brand.user_id === user.id || isMember(user.id, brand.id);
+  return (user.role === "admin" && !needsTwoFactorSetup(user)) || brand.user_id === user.id || isMember(user.id, brand.id);
 }
 
 export function managedBrands(userId: number) {
