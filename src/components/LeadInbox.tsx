@@ -5,9 +5,9 @@ import { useI18n } from "@/i18n/client";
 import { fill, INTL } from "@/i18n/config";
 import type { Lead, LeadKind, LeadStatus } from "@/lib/leads";
 
-const KINDS: LeadKind[] = ["message", "whatsapp", "call", "website", "map"];
+const KINDS: LeadKind[] = ["message", "order", "whatsapp", "call", "website", "map"];
 const STATUSES: LeadStatus[] = ["new", "contacted", "won", "lost"];
-const ICON: Record<LeadKind, string> = { message: "✉", whatsapp: "◍", call: "☎", website: "↗", map: "⌖" };
+const ICON: Record<LeadKind, string> = { message: "✉", order: "🛒", whatsapp: "◍", call: "☎", website: "↗", map: "⌖" };
 const TONE: Record<LeadStatus, string> = { new: "bg-brand-600 text-white", contacted: "bg-amber-100 text-amber-900", won: "bg-emerald-100 text-emerald-900", lost: "bg-paper text-muted" };
 
 type Summary = { total: number; fresh: number; won: number; by: Record<LeadKind, number> };
@@ -104,11 +104,11 @@ export function LeadInbox({ initial, summary, brands, alerts }: { initial: Lead[
                   <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-white text-lg">{ICON[l.kind]}</span>
                   <button className="min-w-0 flex-1 text-left" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : l.id)}>
                     <span className="flex flex-wrap items-baseline gap-x-3">
-                      <span className={l.status === "new" ? "font-bold" : "font-medium"}>{l.kind === "message" ? l.name : fill(g.tapped, { what: g.kinds[l.kind] })}</span>
+                      <span className={l.status === "new" ? "font-bold" : "font-medium"}>{l.kind === "message" || l.kind === "order" ? l.name : fill(g.tapped, { what: g.kinds[l.kind] })}</span>
                       {/* Browsers and the server can spell dates differently (Uzbek month names), so the browser's wins. */}
                       <span className="text-sm text-muted" suppressHydrationWarning>{when(l.created_at)}</span>
                     </span>
-                    <span className="block text-sm text-muted">{fill(t.owner.forBrand, { brand: l.brand })}</span>
+                    <span className="block text-sm text-muted">{l.kind === "order" && <span className="mr-2 rounded-full bg-sun/30 px-2 py-0.5 text-xs font-semibold text-ink">{g.kinds.order}</span>}{fill(t.owner.forBrand, { brand: l.brand })}</span>
                     {l.message && <span className={`mt-1 block text-[15px] ${isOpen ? "whitespace-pre-line" : "truncate"}`}>{l.message}</span>}
                     {l.note && !isOpen && <span className="mt-1 block truncate text-sm italic text-muted">{l.note}</span>}
                   </button>
@@ -120,14 +120,14 @@ export function LeadInbox({ initial, summary, brands, alerts }: { initial: Lead[
                 </div>
                 {isOpen && (
                   <div className="space-y-3 px-4 pb-4 pl-16">
-                    {l.kind === "message" && (
+                    {(l.kind === "message" || l.kind === "order") && (
                       <div className="flex flex-wrap gap-2">
                         {l.email && <a className="btn btn-primary !min-h-10" href={`mailto:${l.email}?subject=${encodeURIComponent(l.brand)}`} onClick={() => l.status === "new" && patch(l.id, { status: "contacted" })}>{t.owner.reply}</a>}
                         {l.phone && <a className="btn btn-ghost !min-h-10" href={`tel:${l.phone.replace(/[^\d+]/g, "")}`} onClick={() => l.status === "new" && patch(l.id, { status: "contacted" })}>{t.owner.call} {l.phone}</a>}
                         {l.email && <span className="self-center text-sm text-muted">{l.email}</span>}
                       </div>
                     )}
-                    {l.kind !== "message" && <p className="text-sm text-muted">{g.tapNote}</p>}
+                    {l.kind !== "message" && l.kind !== "order" && <p className="text-sm text-muted">{g.tapNote}</p>}
                     <div>
                       <label className="label" htmlFor={`ln-${l.id}`}>{g.note}</label>
                       <input id={`ln-${l.id}`} className="input" maxLength={500} defaultValue={l.note} placeholder={g.notePh}

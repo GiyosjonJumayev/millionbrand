@@ -12,6 +12,13 @@ import en from "@/i18n/dict/en";
 
 type Hero = [name: string, cat: string, country: string, city: string, color: string, tagline: string, about: string, items: [string, string][], w: number, h: number];
 
+/** Prices in so'm for the Uzbek sample brands: item name, price, group. */
+const SAMPLE_PRICES: Record<string, [string, number, string][]> = {
+  "Silk Road Coffee": [["Signature beans", 145000, "Coffee"], ["Barista classes", 600000, "Classes"]],
+  "Samarkand Ceramics": [["Lagan platters", 450000, "Tableware"], ["Tea sets", 380000, "Tableware"]],
+  "Tandir House": [["Patir non", 8000, "Bread"], ["Samsa", 7000, "Samsa"]],
+};
+
 const HEROES: Hero[] = [
   ["Silk Road Coffee", "food-drink", "Uzbekistan", "Tashkent", "#7a3e1d", "Small-batch coffee roasted on the old trade route.", "We source beans from growers we know by name and roast them in Tashkent every morning. Our cafés serve pour-overs, cardamom lattes and fresh non bread from the tandir next door.", [["Signature beans", "Washed Ethiopian and Colombian blends, 250 g bags."], ["Café catering", "Coffee bar for events of up to 300 guests."], ["Barista classes", "Weekend courses for beginners."]], 20, 20],
   ["Samarkand Ceramics", "retail", "Uzbekistan", "Samarkand", "#1565c0", "Hand-painted ceramics in the Rishtan tradition.", "A family workshop making plates, bowls and tiles with the cobalt and turquoise glazes our grandparents used. We ship worldwide in protective crates.", [["Lagan platters", "Large serving plates, 30 to 50 cm."], ["Tea sets", "Teapot with six piyola bowls."], ["Custom tiles", "Architectural tiles made to order."]], 20, 20],
@@ -186,6 +193,7 @@ export function seedDatabase(db: Database.Database) {
     );
     const setLogo = db.prepare("UPDATE brands SET logo_file = ? WHERE id = ?");
     const insItem = db.prepare("INSERT INTO products_services (brand_id, kind, name, description, position) VALUES (?,?,?,?,?)");
+    const setPrice = db.prepare("UPDATE products_services SET price = ?, currency = 'UZS', grp = ? WHERE brand_id = ? AND name = ?");
     const insPl = db.prepare("INSERT INTO placements (brand_id, x, y, w, h, status, published_at) VALUES (?,?,?,?,?,?, datetime('now'))");
     const insUnit = db.prepare("INSERT INTO ad_units (unit, placement_id) VALUES (?, ?)");
     const insEv = db.prepare("INSERT INTO analytics_events (brand_id, day, type, count) VALUES (?,?,?,?)");
@@ -212,6 +220,8 @@ export function seedDatabase(db: Database.Database) {
       );
       setLogo.run(saveSampleLogo(id, sampleLogoSvg(b.name, b.color, i)), id);
       b.items.forEach(([n, d], k) => insItem.run(id, k === 2 ? "service" : "product", n, d, k));
+      // Sample prices, so the demo catalog shows prices and order requests.
+      for (const [n, price, grp] of SAMPLE_PRICES[b.name] ?? []) setPrice.run(price, grp, id, n);
       const { x, y } = place(b.w, b.h);
       // One sample brand waits in the moderation queue so the admin screen has something to review.
       const status = b.name === "Tandir House" ? "in_review" : "live";

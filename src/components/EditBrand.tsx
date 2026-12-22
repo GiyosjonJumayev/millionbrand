@@ -20,7 +20,10 @@ export function EditBrand({ id, slug, initial, logo }: { id: number; slug: strin
     setBusy(true);
     setMsg(null);
     const fd = new FormData();
-    fd.set("data", JSON.stringify(v));
+    // Items are edited in the catalog tab, so the profile form never sends them.
+    const { items: _items, ...rest } = v;
+    void _items;
+    fd.set("data", JSON.stringify(rest));
     if (file.file) fd.set("logo", file.file);
     const res = await fetch(`/api/brands/${id}`, { method: "PATCH", body: fd });
     setBusy(false);
@@ -35,7 +38,7 @@ export function EditBrand({ id, slug, initial, logo }: { id: number; slug: strin
         <Link href={href(`/b/${slug}`)} className="font-semibold text-brand-600 hover:underline">{t.edit.view}</Link>
       </div>
       <div className="mt-8">
-        <BrandForm value={v} onChange={setV} logoPreview={file.url} onLogo={(f, url) => setFile({ file: f, url })} showRights={false} />
+        <BrandForm value={v} onChange={setV} logoPreview={file.url} onLogo={(f, url) => setFile({ file: f, url })} showRights={false} catalogHref={href(`/dashboard/brand/${id}/catalog`)} />
       </div>
       <div className="sticky bottom-0 mt-8 flex items-center gap-4 border-t border-line bg-white py-4">
         <button disabled={busy} className="btn btn-primary">{busy ? t.edit.saving : t.edit.save}</button>

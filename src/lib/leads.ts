@@ -11,7 +11,7 @@ import { fill, isLocale } from "@/i18n/config";
  * A message is a lead; so is a tap on WhatsApp, the phone number, the website or the map. The same visitor tapping
  * the same button again within a day counts once.
  */
-export const LEAD_KINDS = ["message", "whatsapp", "call", "website", "map"] as const;
+export const LEAD_KINDS = ["message", "order", "whatsapp", "call", "website", "map"] as const;
 export type LeadKind = (typeof LEAD_KINDS)[number];
 export const LEAD_STATUSES = ["new", "contacted", "won", "lost"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
@@ -19,7 +19,7 @@ export type Lead = {
   id: number; brand_id: number; brand: string; kind: LeadKind; status: LeadStatus; note: string; created_at: string;
   name: string | null; email: string | null; phone: string | null; message: string | null;
 };
-const EVENT: Record<Exclude<LeadKind, "message">, string> = { whatsapp: "whatsapp_click", call: "call_click", website: "website_click", map: "map_click" };
+const EVENT: Record<Exclude<LeadKind, "message" | "order">, string> = { whatsapp: "whatsapp_click", call: "call_click", website: "website_click", map: "map_click" };
 
 /** A visitor fingerprint that changes every day and can't be turned back into an address. */
 export const visitorKey = (ip: string, ua: string) =>
@@ -38,7 +38,7 @@ async function alert(b: Pick<Brand, "id" | "name">, kind: LeadKind, extra: { nam
 }
 
 /** A tap on a contact button. Returns whether it counted as a new lead. */
-export async function recordTap(b: Brand, kind: Exclude<LeadKind, "message">, visitor: string) {
+export async function recordTap(b: Brand, kind: Exclude<LeadKind, "message" | "order">, visitor: string) {
   if (!EVENT[kind]) throw new HttpError(400, "Unknown event.");
   const d = db();
   const seen = d.prepare("SELECT 1 FROM leads WHERE brand_id = ? AND kind = ? AND visitor = ? AND created_at > datetime('now', '-1 day')").get(b.id, kind, visitor);

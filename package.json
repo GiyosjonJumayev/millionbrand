@@ -22,6 +22,7 @@
     "test:telegram": "node tests/telegram.mjs",
     "test:leads": "node tests/leads.mjs",
     "test:map": "node tests/map.mjs",
+    "test:catalog": "node tests/catalog.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {

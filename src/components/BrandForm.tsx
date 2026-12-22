@@ -31,10 +31,12 @@ type Props = {
   onLogo: (file: File | null, dataUrl: string | null) => void;
   logoRequired?: boolean;
   showRights?: boolean;
+  /** In the dashboard, products and services live in the catalog tab instead. */
+  catalogHref?: string;
 };
 
 /** Profile editor shared by the advertise flow and the dashboard. */
-export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequired, showRights = true }: Props) {
+export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequired, showRights = true, catalogHref }: Props) {
   const { t, href } = useI18n();
   const f = t.form;
   const others = LOCALES.filter((l) => l !== v.main_lang);
@@ -120,6 +122,15 @@ export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequire
         ))}
       </fieldset>
 
+      {catalogHref ? (
+        <fieldset>
+          <legend className="mb-3 font-display text-xl font-bold">{f.items}</legend>
+          <a href={catalogHref} className="card flex items-center justify-between gap-3 p-4 hover:border-brand-200" data-testid="to-catalog">
+            <span><span className="block font-semibold">{t.catalog.manage}</span><span className="block text-[15px] text-muted">{t.catalog.manageLead}</span></span>
+            <span aria-hidden="true" className="text-brand-600">→</span>
+          </a>
+        </fieldset>
+      ) : (
       <fieldset>
         <legend className="mb-3 font-display text-xl font-bold">{f.items}</legend>
         <div className="space-y-3">
@@ -149,6 +160,7 @@ export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequire
           <button type="button" className="btn btn-ghost mt-3" onClick={() => set("items", [...v.items, { kind: "product", name: "", description: "", price_text: "" }])}>{f.addItem}</button>
         )}
       </fieldset>
+      )}
 
       <fieldset>
         <legend className="mb-1 font-display text-xl font-bold">{f.translations}</legend>

@@ -1,4 +1,4 @@
-import { itemsFor, logoUrl } from "@/lib/brands";
+import { logoUrl } from "@/lib/brands";
 import { EditBrand } from "@/components/EditBrand";
 import { BrandTabs } from "@/components/BrandTabs";
 import { langOf } from "@/i18n/server";
@@ -20,7 +20,7 @@ export default async function EditPage(props: PageProps<"/[lang]/dashboard/brand
     name: b.name, tagline: b.tagline, description: b.description, category: b.category, country: b.country, city: b.city,
     website: b.website, email: b.email, phone: b.phone, address: b.address,
     socials: { instagram: s.instagram ?? "", telegram: s.telegram ?? "", facebook: s.facebook ?? "", linkedin: s.linkedin ?? "" },
-    items: itemsFor(b.id).map((i) => ({ kind: i.kind, name: i.name, description: i.description, price_text: i.price_text, i18n: tr(i.i18n) })),
+    items: [],
     main_lang: isLocale(b.main_lang) ? b.main_lang : lang,
     i18n: tr(b.i18n),
     rights_confirmed: true,
