@@ -1,5 +1,6 @@
 import { db, today } from "./db";
 import { perWallVersion } from "./memo";
+import { spotlightFor } from "./growth";
 import { HttpError } from "./auth";
 import { CATEGORIES } from "./config";
 import { LOCALES, isLocale, type Locale } from "@/i18n/config";
@@ -108,9 +109,16 @@ export function newestBrands(limit = 6) {
 }
 
 /** One live brand per calendar day, the same for every visitor, rotating through all brands. */
+/** Today's Brand of the day: a booked date first, otherwise a fair daily rotation. */
 export function brandOfDay(date = new Date()) {
+  const booked = spotlightFor(date.toISOString().slice(0, 10));
+  if (booked) {
+    const b = brandById(booked);
+    if (b) return { ...b, promoted: true };
+  }
   const id = perWallVersion("brandOfDay", () => brandOfDayId(date), date.toISOString().slice(0, 10));
-  return id ? (brandById(id) ?? null) : null;
+  const b = id ? brandById(id) : undefined;
+  return b ? { ...b, promoted: false } : null;
 }
 
 function brandOfDayId(date: Date) {

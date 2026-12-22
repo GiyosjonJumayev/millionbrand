@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/config";
 
@@ -28,6 +29,75 @@ export function UpgradeBuy({ brandId, kind, weekPrice }: { brandId: number; kind
       </div>
       <button disabled={busy} className="btn btn-primary" onClick={buy} data-testid={`buy-${kind}`}>{fill(g.buyFor, { price: weekPrice, n: weeks })}</button>
       {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
+    </div>
+  );
+}
+
+/** "Add a launch week" card on the checkout page of a wall-space order. */
+export function LaunchBoost({ orderId, on, price, full, brand }: { orderId: number; on: boolean; price: string; full: string; brand: string }) {
+  const { t } = useI18n();
+  const r = t.revenue;
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function toggle() {
+    setBusy(true); setError("");
+    const res = await fetch(`/api/orders/${orderId}/boost`, { method: "POST", body: JSON.stringify({ on: !on }) });
+    setBusy(false);
+    if (res.ok) router.refresh();
+    else setError((await res.json().catch(() => ({}))).error);
+  }
+  return (
+    <div className={`mt-4 rounded-2xl border-2 p-5 ${on ? "border-emerald-500 bg-emerald-50" : "border-dashed border-brand-200 bg-brand-50"}`} data-testid="launch-boost">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-display text-lg font-bold">{r.boostTitle} <span className="ml-1 rounded-full bg-sun px-2 py-0.5 align-middle text-xs font-bold text-ink">{r.boostSave}</span></p>
+          <p className="mt-1 text-[15px] text-ink/80">{fill(r.boostText, { brand, price, full })}</p>
+        </div>
+      </div>
+      <button disabled={busy} onClick={toggle} className={`btn mt-3 ${on ? "btn-ghost" : "btn-primary"}`} data-testid="boost-toggle">
+        {on ? r.boostRemove : fill(r.boostAdd, { price })}
+      </button>
+      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+    </div>
+  );
+}
+
+/** Book a date as Brand of the day: opens the normal checkout. */
+export function SpotlightBuy({ brandId, price, taken, mine, min, max }: { brandId: number; price: string; taken: string[]; mine: string[]; min: string; max: string }) {
+  const { lang, t } = useI18n();
+  const r = t.revenue;
+  const firstFree = (() => {
+    const d = new Date(min + "T00:00:00Z");
+    for (let i = 0; i < 70; i++, d.setUTCDate(d.getUTCDate() + 1)) {
+      const s = d.toISOString().slice(0, 10);
+      if (!taken.includes(s)) return s;
+    }
+    return min;
+  })();
+  const [day, setDay] = useState(firstFree);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const isTaken = taken.includes(day);
+  async function buy() {
+    setBusy(true); setError("");
+    const res = await fetch(`/api/brands/${brandId}/upgrades`, { method: "POST", body: JSON.stringify({ kind: "spotlight", day, lang }) });
+    const j = await res.json().catch(() => ({}));
+    if (res.ok) window.location.href = j.checkoutUrl;
+    else { setError(j.error); setBusy(false); }
+  }
+  return (
+    <div className="mt-4">
+      {mine.length > 0 && <p role="status" className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{fill(r.spotlightMine, { dates: mine.join(", ") })}</p>}
+      <div className="flex flex-wrap items-end gap-2">
+        <div>
+          <label className="label" htmlFor="spotlight-day">{r.spotlightDate}</label>
+          <input id="spotlight-day" type="date" className="input w-auto" min={min} max={max} value={day} onChange={(e) => setDay(e.target.value)} />
+        </div>
+        <button disabled={busy || isTaken} className="btn btn-primary" onClick={buy} data-testid="buy-spotlight">{fill(r.spotlightBuy, { price })}</button>
+      </div>
+      {isTaken && <p className="mt-2 text-sm text-amber-800">{r.spotlightTaken}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
     </div>
   );
 }

@@ -90,7 +90,7 @@ try {
   ok((await home.post("/api/account/password", { data: { current: GOOD, password: "a brand new phrase" } })).ok(), "password changes");
   ok(await signedIn(home), "this device stays signed in after the change");
   ok(!(await signedIn(again)), "other devices are signed out after the change");
-  ok(/password was changed|parolingiz o'zgartirildi|Пароль .* изменён/.test(lastMail(db, email)?.subject ?? ""), "the owner gets a password-changed email");
+  ok(/password was changed|parolingiz o['‘]zgartirildi|Пароль .* изменён/.test(lastMail(db, email)?.subject ?? ""), "the owner gets a password-changed email");
   ok((await (await ctx()).post("/api/auth/login", { data: { email, password: GOOD } })).status() >= 400, "the old password no longer works");
   ok((await (await ctx("10.9.9.9")).post("/api/auth/login", { data: { email, password: "a brand new phrase" } })).ok(), "the new password works");
   ok((await anon.get("/api/account/sessions")).status() === 401, "the sessions list needs sign-in");
