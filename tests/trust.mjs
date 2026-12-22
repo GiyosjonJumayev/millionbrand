@@ -3,6 +3,7 @@
 // Start the app first (npm run build && npm start), then: npm run test:trust
 // Reads emails from the app's database (DATA_DIR, default ./data), so run it on the same machine.
 import crypto from "node:crypto";
+import { wallLive } from "./wall-helper.mjs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import Database from "better-sqlite3";
@@ -45,8 +46,7 @@ try {
   ok(r1.status() === 400, "a sign-up that fills the hidden field is turned away");
 
   // Rate limit on the contact form
-  const wall = await (await bot.get("/api/wall")).json();
-  const brandId = wall.live.find((x) => x.slug === "silk-road-coffee").brandId;
+  const brandId = (await wallLive(bot)).find((x) => x.slug === "silk-road-coffee").brandId;
   const codes = [];
   for (let i = 0; i < 8; i++) codes.push((await bot.post("/api/enquiries", { data: { brandId, name: "Visitor", email: "v@example.com", message: "Hello there, is this open?" } })).status());
   ok(codes.includes(429), `contact form slows down after 5 messages in 10 minutes (${codes.join(",")})`);

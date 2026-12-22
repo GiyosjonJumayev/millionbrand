@@ -2,6 +2,7 @@
 // Start the app first (npm run build && npm start), then: npm run e2e
 // BASE_URL defaults to http://localhost:3000. Uses a fresh or sample database.
 import { chromium } from "playwright";
+import { wallLive } from "./wall-helper.mjs";
 import { fileURLToPath } from "node:url";
 
 // Each test visitor gets its own network address, so rate limits apply per visitor and runs can repeat.
@@ -27,6 +28,9 @@ try {
   ok(r.url().endsWith("/ru"), "a Russian browser lands on /ru");
   ok((await r.getAttribute("html", "lang")) === "ru", "<html lang> follows the page language");
   await r.click("a[hreflang=en]"); await r.waitForURL("**/en");
+  // The switcher stores the choice when its click runs, which can be just after the page
+  // finishes loading on a first visit.
+  await r.waitForFunction(() => document.cookie.includes("mb_lang=en"), null, { timeout: 5000 }).catch(() => {});
   ok(await r.isVisible("text=One wall. A million brands."), "language switcher opens English");
   await r.goto(B + "/brands");
   ok(r.url().includes("/en/brands"), "the chosen language is remembered");
@@ -70,8 +74,7 @@ try {
   await a.click("form button"); await a.waitForURL("**/en/dashboard");
   await a.goto(B + "/en/admin");
   await a.locator("article", { hasText: name }).locator("button:has-text('Approve')").click(); await a.waitForTimeout(800);
-  const wall = await (await a.request.get(B + "/api/wall")).json();
-  const spot = wall.live.find((x) => x.name === name);
+  const spot = (await wallLive(a.request, B)).find((x) => x.name === name);
   ok(spot && /^choyxona-/.test(spot.slug), "approved brand is on the wall, with a Latin web address");
 
   // Brand page per language
@@ -153,9 +156,12 @@ try {
   await w.goto(B + "/en/b/silk-road-coffee");
   const ld = await w.locator("script[type='application/ld+json']").textContent();
   ok(JSON.parse(ld)["@type"] === "LocalBusiness", "brand pages carry structured data for search engines");
+  const found = w.waitForResponse((r) => r.url().includes("/api/wall/find?slug=silk-road-coffee"), { timeout: 10000 }).catch(() => null);
   await w.click("a:has-text('Show on the wall')");
   await w.waitForURL("**/en?at=silk-road-coffee**");
-  ok(true, "'Show on the wall' opens the wall at the brand");
+  const wallSpot = await (await found)?.json().catch(() => null);
+  ok(wallSpot && Number.isInteger(wallSpot.x) && wallSpot.w > 0, "'Show on the wall' opens the wall at the brand");
+  ok((await w.request.get(B + "/api/wall/find?slug=no-such-brand")).status() === 404, "finding an unknown brand on the wall answers 404");
   const sm = await w.request.get(B + "/sitemap.xml");
   const smText = await sm.text();
   ok(sm.status() === 200 && smText.includes("/ru/b/silk-road-coffee"), "sitemap lists brand pages in every language");

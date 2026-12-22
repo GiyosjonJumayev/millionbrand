@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { db } from "./db";
 import { tError } from "@/i18n/dict";
 import { isLocale, LANG_COOKIE, DEFAULT_LOCALE } from "@/i18n/config";
@@ -7,6 +8,11 @@ import { isLocale, LANG_COOKIE, DEFAULT_LOCALE } from "@/i18n/config";
 export type User = { id: number; email: string; name: string; role: "advertiser" | "admin"; totp_enabled: number };
 
 const COOKIE = "mb_session";
+/**
+ * Not a credential: a readable hint ("u" or "a" for admins) so the header can show account
+ * links without the server reading the session, which keeps public pages cacheable.
+ */
+export const WHO_COOKIE = "mb_who";
 const SESSION_DAYS = 30;
 
 export function hashPassword(password: string): string {
@@ -25,6 +31,7 @@ export function verifyPassword(password: string, stored: string): boolean {
 const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 
 export async function createSession(userId: number) {
+  const role = (db().prepare("SELECT role FROM users WHERE id = ?").get(userId) as { role: string } | undefined)?.role;
   const token = crypto.randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5);
   db()
@@ -37,6 +44,7 @@ export async function createSession(userId: number) {
     path: "/",
     expires,
   });
+  (await cookies()).set(WHO_COOKIE, role === "admin" ? "a" : "u", { sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires });
 }
 
 export async function destroySession() {
@@ -44,6 +52,7 @@ export async function destroySession() {
   const token = jar.get(COOKIE)?.value;
   if (token) db().prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha(token));
   jar.delete(COOKIE);
+  jar.delete(WHO_COOKIE);
 }
 
 export async function currentUser(): Promise<User | null> {
@@ -132,10 +141,17 @@ export function langFrom(req: unknown) {
 }
 
 /** Wraps a route handler so thrown HttpErrors become JSON responses in the visitor's language. */
+// Changes made through these APIs can show on the home page, which is cached for everyone
+// (src/app/[lang]/page.tsx): refresh it on the next visit after one succeeds.
+const HOME_INPUTS = /^\/api\/(admin|brands|orders|payments|cron)\//;
+
 export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
     try {
-      return await fn(...args);
+      const res = await fn(...args);
+      const req = args[0];
+      if (req instanceof Request && req.method !== "GET" && res.ok && HOME_INPUTS.test(new URL(req.url).pathname)) revalidatePath("/[lang]", "page");
+      return res;
     } catch (e) {
       const lang = langFrom(args[0]);
       if (e instanceof HttpError) return Response.json({ error: tError(e.message, lang) }, { status: e.status });

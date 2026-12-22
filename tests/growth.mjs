@@ -2,6 +2,7 @@
 // category sponsors, offers, reviews and the treasure hunt.
 // Start the app first (npm run build && npm start, with CRON_SECRET=cronsecret), then: npm run test:growth
 import crypto from "node:crypto";
+import { wallLive } from "./wall-helper.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,8 +43,7 @@ try {
   await demo.post("/api/auth/login", { data: { email: "demo@millionbrands.test", password: "demo1234" } });
   const admin = await ctx();
   await admin.post("/api/auth/login", { data: { email: "admin@millionbrands.test", password: process.env.ADMIN_PASSWORD ?? "admin1234" } });
-  const wall = await (await demo.get("/api/wall")).json();
-  const silk = wall.live.find((x) => x.slug === "silk-road-coffee").brandId;
+  const silk = (await wallLive(demo)).find((x) => x.slug === "silk-road-coffee").brandId;
 
   // Price steps and the centre zone
   const home = await html(demo, "/en");

@@ -355,6 +355,46 @@ function migrate(db: Database.Database) {
       UNIQUE (hunt_id, brand_id)
     );
   `);
+
+  // Phase 7: the wall's version number. Triggers bump it whenever what the wall shows
+  // changes, so the server can cache wall data and browsers can cache it forever per version.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS counters (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+    INSERT OR IGNORE INTO counters (key, value) VALUES ('wall', 1);
+    CREATE INDEX IF NOT EXISTS placements_live_y ON placements(status, y, x);
+    CREATE TRIGGER IF NOT EXISTS wall_place_ins AFTER INSERT ON placements WHEN NEW.status = 'live'
+      BEGIN UPDATE counters SET value = value + 1 WHERE key = 'wall'; END;
+    CREATE TRIGGER IF NOT EXISTS wall_place_upd AFTER UPDATE ON placements WHEN NEW.status = 'live' OR OLD.status = 'live'
+      BEGIN UPDATE counters SET value = value + 1 WHERE key = 'wall'; END;
+    CREATE TRIGGER IF NOT EXISTS wall_place_del AFTER DELETE ON placements WHEN OLD.status = 'live'
+      BEGIN UPDATE counters SET value = value + 1 WHERE key = 'wall'; END;
+    CREATE TRIGGER IF NOT EXISTS wall_brand_upd AFTER UPDATE OF slug, name, color, logo_version, status, category, city ON brands
+      WHEN NEW.slug IS NOT OLD.slug OR NEW.name IS NOT OLD.name OR NEW.color IS NOT OLD.color OR NEW.logo_version IS NOT OLD.logo_version
+        OR NEW.status IS NOT OLD.status OR NEW.category IS NOT OLD.category OR NEW.city IS NOT OLD.city
+      BEGIN UPDATE counters SET value = value + 1 WHERE key = 'wall'; END;
+    CREATE TRIGGER IF NOT EXISTS wall_brand_del AFTER DELETE ON brands
+      BEGIN UPDATE counters SET value = value + 1 WHERE key = 'wall'; END;
+    CREATE INDEX IF NOT EXISTS brands_status ON brands(status);
+
+    -- Units sold (live or in review) and held (reserved), kept as running totals.
+    INSERT OR IGNORE INTO counters (key, value) VALUES
+      ('sold', (SELECT COALESCE(SUM(w * h), 0) FROM placements WHERE status IN ('live','in_review'))),
+      ('held', (SELECT COALESCE(SUM(w * h), 0) FROM placements WHERE status = 'reserved'));
+    CREATE TRIGGER IF NOT EXISTS units_ins AFTER INSERT ON placements BEGIN
+      UPDATE counters SET value = value + NEW.w * NEW.h
+        WHERE key = CASE WHEN NEW.status IN ('live','in_review') THEN 'sold' WHEN NEW.status = 'reserved' THEN 'held' END;
+    END;
+    CREATE TRIGGER IF NOT EXISTS units_upd AFTER UPDATE OF status, w, h ON placements BEGIN
+      UPDATE counters SET value = value - OLD.w * OLD.h
+        WHERE key = CASE WHEN OLD.status IN ('live','in_review') THEN 'sold' WHEN OLD.status = 'reserved' THEN 'held' END;
+      UPDATE counters SET value = value + NEW.w * NEW.h
+        WHERE key = CASE WHEN NEW.status IN ('live','in_review') THEN 'sold' WHEN NEW.status = 'reserved' THEN 'held' END;
+    END;
+    CREATE TRIGGER IF NOT EXISTS units_del AFTER DELETE ON placements BEGIN
+      UPDATE counters SET value = value - OLD.w * OLD.h
+        WHERE key = CASE WHEN OLD.status IN ('live','in_review') THEN 'sold' WHEN OLD.status = 'reserved' THEN 'held' END;
+    END;
+  `);
 }
 
 type G = typeof globalThis & { __mbdb?: Database.Database };

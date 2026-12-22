@@ -352,6 +352,12 @@ const en = {
     saved: "Saved.",
   },
   admin: {
+    markets: "Countries",
+    marketsLead: "Payment methods and prices for each country. Brands pay by the country on their page.",
+    marketCols: ["Country", "Currency and rate", "Payment methods", "Next to connect"],
+    marketClosed: "Closed",
+    marketNone: "none switched on",
+    marketNames: { UZ: "Uzbekistan", KZ: "Kazakhstan", KG: "Kyrgyzstan", TR: "Turkey" },
     title: "Admin",
     revenue: "Paid revenue",
     sold: "Units sold",
@@ -418,6 +424,11 @@ const en = {
     emptyText: "Tap Save on any brand page and it will appear here.",
     browse: "Browse the directory",
     remove: "Remove",
+  },
+  pwa: {
+    install: "Install the app",
+    iosHint: "Add Million Brands to your home screen: tap Share, then “Add to Home Screen”.",
+    close: "Close",
   },
   a11y: {
     skip: "Skip to content",
@@ -495,6 +506,8 @@ const en = {
     demo: "Test payment",
     som: "so‘m",
     approx: "≈ {amount} so‘m",
+    approxLocal: "≈ {amount} at today's rate. You pay in US dollars by card.",
+    noMethods: "Online payment for {country} opens soon. Write to us and we'll help you pay.",
     rateNote: "Payme and Click charge {amount} so‘m (at {rate} so‘m per $1, fixed when you held the spot).",
     opening: "Opening payment…",
     receipt: "Receipt",

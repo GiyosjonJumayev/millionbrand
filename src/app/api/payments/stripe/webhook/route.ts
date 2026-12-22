@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { markOrderPaid } from "@/lib/inventory";
 import { verifyStripeSignature } from "@/lib/payments";
 
@@ -11,6 +12,7 @@ export async function POST(req: Request) {
   if (event.type === "checkout.session.completed" && event.data.object.payment_status === "paid") {
     const orderId = Number(event.data.object.metadata?.order_id);
     if (orderId) markOrderPaid(orderId, "stripe", event.data.object.id);
+    revalidatePath("/[lang]", "page");
   }
   return Response.json({ received: true });
 }

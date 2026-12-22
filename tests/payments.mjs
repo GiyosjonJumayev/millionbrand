@@ -3,6 +3,7 @@
 //   CLICK_SERVICE_ID=1 CLICK_MERCHANT_ID=1 CLICK_SECRET_KEY=clicksecret UZS_PER_USD=12700 npm start
 // then: npm run test:payments
 import crypto from "node:crypto";
+import { wallLive } from "./wall-helper.mjs";
 import { request } from "playwright";
 
 // Each test visitor gets its own network address, so rate limits apply per visitor and runs can repeat.
@@ -13,7 +14,7 @@ const ok = (c, m) => { console.log(c ? "ok  " : "FAIL", m); if (!c) failed++; };
 
 const user = await request.newContext({ baseURL: B, extraHTTPHeaders: fakeIp() });
 await user.post("/api/auth/login", { data: { email: "demo@millionbrands.test", password: "demo1234" } });
-const brandId = (await (await user.get("/api/wall")).json()).live.find((x) => x.slug === "silk-road-coffee").brandId;
+const brandId = (await wallLive(user)).find((x) => x.slug === "silk-road-coffee").brandId;
 async function newOrder(w = 2, h = 2) {
   const spot = await (await user.get(`/api/wall/suggest?w=${w}&h=${h}`)).json();
   const r = await user.post("/api/orders", { data: { brandId, ...spot, lang: "ru" } });
