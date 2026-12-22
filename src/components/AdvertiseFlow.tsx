@@ -3,13 +3,13 @@
 import { useRef, useState } from "react";
 import { LogoWall, type Rect, type WallHandle } from "./LogoWall";
 import { BrandForm, emptyBrand, type BrandDraft } from "./BrandForm";
-import { PACKAGES, RESERVATION_MINUTES, money, priceCents, units } from "@/lib/config";
+import { PACKAGES, RESERVATION_MINUTES, centsToUzs, money, priceCents, units } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { fill, INTL, num } from "@/i18n/config";
 
 type Existing = { id: number; name: string; logo: string; status: string };
 
-export function AdvertiseFlow({ initialPkg, brands }: { initialPkg: string; brands: Existing[] }) {
+export function AdvertiseFlow({ initialPkg, brands, uzsRate }: { initialPkg: string; brands: Existing[]; uzsRate: number }) {
   const wall = useRef<WallHandle>(null);
   const { lang, t } = useI18n();
   const a = t.advertise;
@@ -141,6 +141,7 @@ export function AdvertiseFlow({ initialPkg, brands }: { initialPkg: string; bran
                 <span className="text-white/70">{fill(a.units, { n: num(units(size.w, size.h), lang) })}</span>
                 <span className="font-display text-3xl font-extrabold">{m(cost)}</span>
               </div>
+              <p className="text-right text-sm text-white/60">{fill(t.pay.approx, { amount: num(centsToUzs(cost, uzsRate), lang) })}</p>
               <p className="mt-1 text-sm text-white/60">{fill(a.sizeNote, { w: size.w, h: size.h })}</p>
               {sel && (
                 <p className={`mt-3 text-[15px] ${sel.free ? "text-sun" : "text-red-300"}`}>
@@ -212,6 +213,7 @@ export function AdvertiseFlow({ initialPkg, brands }: { initialPkg: string; bran
                 <div className="flex justify-between"><dt className="text-muted">{a.position}</dt><dd>{fill(a.positionVal, { x: sel.r.x, y: sel.r.y })}</dd></div>
                 <div className="flex justify-between"><dt className="text-muted">{a.perUnit}</dt><dd>{m(100)}</dd></div>
                 <div className="flex justify-between border-t border-line pt-3 text-lg font-bold"><dt>{a.total}</dt><dd>{m(cost)}</dd></div>
+                <div className="flex justify-between text-sm text-muted"><dt /><dd>{fill(t.pay.approx, { amount: num(centsToUzs(cost, uzsRate), lang) })}</dd></div>
               </dl>
               <p className="mt-3 text-sm text-muted">{fill(a.holdNote, { m: RESERVATION_MINUTES })}</p>
               {error && <p role="alert" className="mt-3 text-[15px] text-red-700">{error}</p>}

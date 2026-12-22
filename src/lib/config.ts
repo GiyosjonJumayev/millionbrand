@@ -32,6 +32,15 @@ export const PACKAGES: Package[] = [
 export const units = (w: number, h: number) => w * h;
 export const priceCents = (w: number, h: number) => units(w, h) * UNIT_PRICE_CENTS;
 
+/**
+ * So'm per US dollar for local payments (Payme, Click). Set UZS_PER_USD to the rate you
+ * want to charge; each order locks the so'm amount when the spot is held.
+ * The fallback is only a placeholder for development.
+ */
+export const uzsPerUsd = () => Number(process.env.UZS_PER_USD) || 12700;
+/** Whole so'm for a price in US cents, rounded up to the next 100 so'm. */
+export const centsToUzs = (cents: number, rate = uzsPerUsd()) => Math.ceil(((cents / 100) * rate) / 100) * 100;
+
 export const money = (cents: number, locale = "en-US") =>
   "$" + (cents / 100).toLocaleString(locale, { minimumFractionDigits: cents % 100 ? 2 : 0 });
 

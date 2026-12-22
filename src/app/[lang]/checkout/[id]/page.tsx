@@ -4,8 +4,8 @@ import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
-import { provider } from "@/lib/payments";
-import { DemoPay } from "@/components/DemoPay";
+import { enabledProviders } from "@/lib/payments";
+import { PayMethods } from "@/components/PayMethods";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, num, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict/en";
@@ -27,8 +27,10 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
   const o = db().prepare(
     `SELECT o.*, p.x, p.y, p.w, p.h, p.expires_at, b.name brand FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
      WHERE o.id = ? AND o.user_id = ?`
-  ).get(id, user.id) as { id: number; status: string; amount_cents: number; units: number; x: number; y: number; w: number; h: number; expires_at: string; brand: string } | undefined;
+  ).get(id, user.id) as { id: number; status: string; amount_cents: number; amount_uzs: number; units: number; x: number; y: number; w: number; h: number; expires_at: string; brand: string } | undefined;
   if (!o) notFound();
+  const methods = enabledProviders();
+  const local = methods.includes("payme") || methods.includes("click");
 
   return (
     <div className="mx-auto max-w-lg px-4 py-12">
@@ -39,9 +41,15 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
           <div className="flex justify-between"><dt className="text-muted">{c.placement}</dt><dd>{fill(c.placementVal, { w: o.w, h: o.h, x: o.x, y: o.y })}</dd></div>
           <div className="flex justify-between"><dt className="text-muted">{c.units}</dt><dd>{num(o.units, lang)}</dd></div>
           <div className="flex justify-between border-t border-line pt-3 text-lg font-bold"><dt>{c.total}</dt><dd>{m(o.amount_cents)} USD</dd></div>
+          {local && <div className="flex justify-between text-muted"><dt /><dd>{fill(t.pay.approx, { amount: num(o.amount_uzs, lang) })}</dd></div>}
         </dl>
       </div>
-      {o.status === "pending" && provider === "demo" && <DemoPay orderId={o.id} amount={m(o.amount_cents)} expiresAt={o.expires_at} />}
+      {o.status === "pending" && (
+        <>
+          {local && <p className="mt-4 text-sm text-muted">{fill(t.pay.rateNote, { amount: num(o.amount_uzs, lang), rate: num(Math.round((o.amount_uzs * 100) / o.amount_cents), lang) })}</p>}
+          <PayMethods orderId={o.id} amount={m(o.amount_cents)} amountUzs={num(o.amount_uzs, lang)} methods={methods} expiresAt={o.expires_at} />
+        </>
+      )}
       {o.status === "paid" && <Done lang={lang} t={t} text={c.paid} />}
       {o.status === "expired" && <Done lang={lang} t={t} text={c.expired} cta />}
       {o.status === "cancelled" && <Done lang={lang} t={t} text={c.cancelled} cta />}
