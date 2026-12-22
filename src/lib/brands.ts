@@ -12,7 +12,7 @@ export type Brand = {
   address: string; socials: string; color: string; logo_file: string | null; logo_version: number;
   verified: number; featured: number; featured_until?: string | null; status: string; is_sample: number; created_at: string;
   main_lang: string; i18n: string;
-  cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null;
+  cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null; lat?: number | null; lng?: number | null;
 };
 export type Item = { id: number; kind: "product" | "service"; name: string; description: string; price_text: string; i18n: string };
 

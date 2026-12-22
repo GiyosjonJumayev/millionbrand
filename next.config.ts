@@ -3,11 +3,14 @@ import type { NextConfig } from "next";
 // Locks for every page and API response. Scripts and styles come from this site only (Next
 // inlines small bootstraps, hence 'unsafe-inline'); nothing may frame the site; the browser
 // must not guess file types. HSTS is sent only in production, where the site runs on HTTPS.
+// Map tiles: OpenStreetMap unless NEXT_PUBLIC_MAP_TILE_URL names another tile server (for example a paid one for heavy traffic).
+const MAP_TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILE_ORIGIN = new URL(MAP_TILE_URL.replace(/\{[a-z]\}/g, "a")).origin;
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${TILE_ORIGIN}`,
   "font-src 'self' data:",
   "connect-src 'self'",
   "worker-src 'self'",
@@ -22,7 +25,7 @@ const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   ...(process.env.NODE_ENV === "production" && process.env.HSTS !== "off"
     ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]

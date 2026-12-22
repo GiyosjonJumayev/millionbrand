@@ -40,3 +40,12 @@ body { background: #fff; color: var(--color-ink); }
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* Map pins (Leaflet divIcons): the brand's logo in a white bubble; approximate ones are dashed. */
+.mb-pin { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9999px; background: #fff; border: 2px solid #1d4ed8; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); overflow: hidden; }
+.mb-pin img { width: 32px; height: 32px; border-radius: 9999px; object-fit: contain; }
+.mb-pin-approx { border-style: dashed; border-color: #64748b; opacity: 0.9; }
+.mb-pop { display: grid; gap: 2px; min-width: 160px; font: 14px/1.4 inherit; }
+.mb-pop span { color: #64748b; }
+.mb-pop em { color: #64748b; font-size: 12px; }
+.mb-pop a { margin-top: 4px; font-weight: 600; color: #1d4ed8; }

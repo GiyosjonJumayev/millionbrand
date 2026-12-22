@@ -93,7 +93,7 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
       </div>
 
       {rows.length ? (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} offer={offers.has(b.id)} sponsor={b.id === sponsorBrand?.id} />)}</div>
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.map((b) => <BrandCard key={b.id} b={b} lang={lang} t={t} offer={offers.has(b.id)} sponsor={b.id === sponsorBrand?.id} />)}</div>
       ) : (
         <div className="mt-10 rounded-2xl bg-paper p-10 text-center">
           <h2 className="font-display text-2xl font-bold">{d.emptyTitle}</h2>

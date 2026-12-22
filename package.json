@@ -21,10 +21,13 @@
     "test:pages": "node tests/pages.mjs",
     "test:telegram": "node tests/telegram.mjs",
     "test:leads": "node tests/leads.mjs",
+    "test:map": "node tests/map.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {
+    "@types/leaflet": "^1.9.23",
     "better-sqlite3": "^13.2.0",
+    "leaflet": "^1.9.4",
     "next": "16.5.3",
     "nodemailer": "^10.6.7",
     "qrcode": "^1.5.4",
