@@ -56,6 +56,7 @@ jobs:
           npm run test:catalog
           npm run test:translate
           npm run test:assist
+          npm run test:ads
       - name: Server log
         if: failure()
         run: cat server.log

@@ -65,6 +65,10 @@ export const priceCents = (w: number, h: number, unitCents = UNIT_PRICE_CENTS) =
 /** Upgrades for brands already on the wall, per week. */
 export const FEATURED_WEEK_CENTS = 4900;
 export const SPONSOR_WEEK_CENTS = 9900;
+/** Paid ad slots at the top of the directory: a few places per search word or business type, by the week. */
+export const AD_SLOTS = 3;
+export const SEARCH_AD_WEEK_CENTS = 1500;
+export const CATEGORY_AD_WEEK_CENTS = 2900;
 /** A featured week added at checkout, starting when the logo goes live: cheaper than buying it later. */
 export const LAUNCH_BOOST_CENTS = 2900;
 /** One day as "Brand of the day" on the home page, booked by date. */

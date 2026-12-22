@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { activateAd, cancelAd, hasHeldAd, holdAd, releaseAd, type AdKind } from "./ads";
 import { db, audit } from "./db";
 import { HttpError } from "./auth";
 import { LAUNCH_BOOST_CENTS, REFERRAL_CREDIT_CENTS, SPOTLIGHT_MAX_DAYS, centsToUzs } from "./config";
@@ -10,7 +11,7 @@ import { LAUNCH_BOOST_CENTS, REFERRAL_CREDIT_CENTS, SPOTLIGHT_MAX_DAYS, centsToU
 
 export type OrderRow = {
   id: number; user_id: number; placement_id: number; units: number; amount_cents: number; amount_uzs: number;
-  status: string; kind: "placement" | "featured" | "sponsor" | "spotlight" | "plus"; meta: string; list_cents: number | null;
+  status: string; kind: "placement" | "featured" | "sponsor" | "spotlight" | "plus" | "ad"; meta: string; list_cents: number | null;
   promo_code: string | null; discount_cents: number; credit_cents: number; expires_at: string | null;
 };
 
@@ -153,6 +154,7 @@ export function holdSponsorship(orderId: number, brandId: number, category: stri
 export function releaseSponsorship(orderId: number) {
   db().prepare("UPDATE sponsorships SET status = 'cancelled' WHERE order_id = ? AND status = 'held'").run(orderId);
   db().prepare("UPDATE spotlights SET status = 'cancelled' WHERE order_id = ? AND status = 'held'").run(orderId);
+  releaseAd(orderId);
 }
 
 // ---------- Brand of the day (spotlight) ----------
@@ -259,6 +261,13 @@ export function activateUpgrade(o: OrderRow) {
       try { holdSpotlight(o.id, meta.brandId, day); } catch { audit(o.user_id, "spotlight_taken_needs_refund", "order", o.id, { day }); return; }
     }
     d.prepare("UPDATE spotlights SET status = 'active' WHERE order_id = ? AND status = 'held'").run(o.id);
+  } else if (o.kind === "ad") {
+    const m = meta as unknown as { brandId: number; weeks: number; adKind: AdKind; target: string };
+    if (!hasHeldAd(o.id)) {
+      // Paid after the hold lapsed: book the next free week, or flag for refund if the brand already has one.
+      try { holdAd(o.id, m.brandId, m.adKind, m.target, m.weeks); } catch { audit(o.user_id, "ad_taken_needs_refund", "order", o.id, { target: m.target }); return; }
+    }
+    activateAd(o.id);
   } else if (o.kind === "plus") {
     // A year of Page Plus per order, added on top of any time left.
     d.prepare(`UPDATE brands SET plus_until = datetime(MAX(COALESCE(plus_until, datetime('now')), datetime('now')), '+365 days') WHERE id = ?`).run(meta.brandId);
@@ -273,6 +282,7 @@ export function undoUpgrade(o: OrderRow) {
     d.prepare("UPDATE brands SET featured_until = datetime(featured_until, ?) WHERE id = ? AND featured_until IS NOT NULL").run(`-${meta.weeks * 7} days`, meta.brandId);
   else if (o.kind === "sponsor") d.prepare("UPDATE sponsorships SET status = 'cancelled' WHERE order_id = ?").run(o.id);
   else if (o.kind === "spotlight") d.prepare("UPDATE spotlights SET status = 'cancelled' WHERE order_id = ?").run(o.id);
+  else if (o.kind === "ad") cancelAd(o.id);
   else if (o.kind === "plus") d.prepare("UPDATE brands SET plus_until = datetime(plus_until, '-365 days') WHERE id = ? AND plus_until IS NOT NULL").run(meta.brandId);
 }
 

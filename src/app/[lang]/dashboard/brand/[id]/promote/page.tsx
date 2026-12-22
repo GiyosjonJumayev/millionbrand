@@ -3,8 +3,9 @@ import { BrandTabs } from "@/components/BrandTabs";
 import { CopyField } from "@/components/CopyField";
 import { UpgradeBuy } from "@/components/Upgrades";
 import { activeSponsors, bookedSpotlightDays, nextSponsorStart, spotlightsOf } from "@/lib/growth";
-import { SpotlightBuy } from "@/components/Upgrades";
-import { CENTRE, FEATURED_WEEK_CENTS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, SPOTLIGHT_MAX_DAYS, money } from "@/lib/config";
+import { AdBuy, SpotlightBuy } from "@/components/Upgrades";
+import { adsOf } from "@/lib/ads";
+import { AD_SLOTS, CATEGORY_AD_WEEK_CENTS, SEARCH_AD_WEEK_CENTS, CENTRE, FEATURED_WEEK_CENTS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, SPOTLIGHT_MAX_DAYS, money } from "@/lib/config";
 import { db } from "@/lib/db";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, LOCALES, LOCALE_NAMES, isLocale } from "@/i18n/config";
@@ -34,6 +35,8 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
   const taken = [...bookedSpotlightDays()];
   const mySpotlights = spotlightsOf(brand.id).map((r) => r.day);
   const catName = (t.categories as Record<string, string>)[brand.category];
+  const myAds = adsOf(brand.id);
+  const ad = t.ads;
   const badge = `<a href="${site}/${lang}/b/${brand.slug}" target="_blank" rel="noopener"><img src="${site}/api/badge/${brand.slug}?lang=${lang}" width="240" height="56" alt="${esc(`${o.badgeLine}: ${brand.name}`)}"></a>`;
 
   return (
@@ -59,6 +62,33 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
               <p className="mt-1 text-[15px] text-muted">{g.sponsorText}</p>
               <p className="mt-3 text-sm">{sponsor ? fill(sponsor.brandId === brand.id ? g.sponsorYou : g.sponsorNow, { name: sponsor.name, date: nextStart.slice(0, 10) }) : g.sponsorFree}</p>
               <UpgradeBuy brandId={brand.id} kind="sponsor" weekPrice={m(SPONSOR_WEEK_CENTS)} />
+            </section>
+            <section className="card p-5 md:col-span-2" data-testid="ads-card">
+              <h3 className="font-display text-xl font-bold">{ad.title}</h3>
+              <p className="mt-1 text-[15px] text-muted">{fill(ad.text, { n: AD_SLOTS })}</p>
+              <AdBuy brandId={brand.id} category={brand.category} wordPrice={m(SEARCH_AD_WEEK_CENTS)} categoryPrice={m(CATEGORY_AD_WEEK_CENTS)} />
+              {myAds.length > 0 && (
+                <div className="mt-5 overflow-x-auto">
+                  <table className="w-full text-left text-sm" data-testid="my-ads">
+                    <thead className="text-muted"><tr><th className="py-2 pr-3 font-medium">{ad.colTarget}</th><th className="py-2 pr-3 font-medium">{ad.colDates}</th><th className="py-2 pr-3 font-medium">{ad.colStatus}</th><th className="py-2 pr-3 text-right font-medium">{ad.colViews}</th><th className="py-2 pr-3 text-right font-medium">{ad.colClicks}</th></tr></thead>
+                    <tbody>
+                      {myAds.map((s) => {
+                        const now = new Date().toISOString().replace("T", " ").slice(0, 19);
+                        const state = s.status === "held" ? ad.stateUnpaid : s.starts_at > now ? ad.stateBooked : ad.stateRunning;
+                        return (
+                          <tr key={s.id} className="border-t border-line">
+                            <td className="py-2 pr-3 font-semibold">{s.kind === "search" ? `“${s.target}”` : (t.categories as Record<string, string>)[s.target] ?? s.target}</td>
+                            <td className="py-2 pr-3 whitespace-nowrap">{s.starts_at.slice(0, 10)} – {s.ends_at.slice(0, 10)}</td>
+                            <td className="py-2 pr-3">{state}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums">{s.views}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums">{s.clicks}{s.views ? ` (${Math.round((s.clicks / s.views) * 1000) / 10}%)` : ""}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
             <section className="card p-5">
               <h3 className="font-display text-xl font-bold">{t.revenue.spotlightTitle}</h3>
