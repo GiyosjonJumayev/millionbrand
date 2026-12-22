@@ -74,14 +74,14 @@ try {
   ok(/s-maxage=10/.test(home.headers()["cache-control"] ?? ""), "the home page may be cached for 10 seconds");
   const u = await ctx();
   const email = `scale-${uniq()}@example.com`;
-  await u.post("/api/auth/register", { data: { name: "Scale Test", email, password: "password123" } });
+  await u.post("/api/auth/register", { data: { name: "Scale Test", email, password: "blue tea at noon 7" } });
   const who = (await u.storageState()).cookies.find((c) => c.name === "mb_who");
   ok(who?.value === "u" && !who.httpOnly, "signing in sets the readable account hint");
   await u.post("/api/auth/logout");
   ok(!(await u.storageState()).cookies.some((c) => c.name === "mb_who" && c.value), "signing out clears it");
 
   // Markets
-  await u.post("/api/auth/login", { data: { email, password: "password123" } });
+  await u.post("/api/auth/login", { data: { email, password: "blue tea at noon 7" } });
   const r = await u.post("/api/brands", { multipart: { data: JSON.stringify({ name: `Steppe Tea ${uniq()}`, category: "food-drink", country: "Қазақстан", city: "Almaty", tagline: "Tea", rights_confirmed: true, main_lang: "en" }), logo: { name: "logo.png", mimeType: "image/png", buffer: LOGO } } });
   const brandId = (await r.json()).id;
   const spot = await (await u.get("/api/wall/suggest?w=2&h=2")).json();

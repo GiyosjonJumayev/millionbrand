@@ -3,6 +3,7 @@ import { claimInvites } from "@/lib/team";
 import { setReferrer } from "@/lib/growth";
 import { createSession, langFrom, handle, hashPassword, HttpError } from "@/lib/auth";
 import { limit, botCheck } from "@/lib/ratelimit";
+import { passwordProblem } from "@/lib/password";
 
 export const POST = handle(async (req: Request) => {
   const lang = langFrom(req);
@@ -14,7 +15,8 @@ export const POST = handle(async (req: Request) => {
   const n = String(name ?? "").trim().slice(0, 80);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new HttpError(400, "Please enter a valid email address.");
   if (n.length < 2) throw new HttpError(400, "Please enter your name.");
-  if (String(password ?? "").length < 8) throw new HttpError(400, "Use at least 8 characters for your password.");
+  const weak = passwordProblem(String(password ?? ""), e, n);
+  if (weak) throw new HttpError(400, weak);
   if (db().prepare("SELECT 1 FROM users WHERE email = ?").get(e)) throw new HttpError(409, "An account with this email already exists. Try signing in.");
   const id = Number(db().prepare("INSERT INTO users (email, name, password_hash) VALUES (?,?,?)").run(e, n, hashPassword(password)).lastInsertRowid);
   audit(id, "register", "user", id);

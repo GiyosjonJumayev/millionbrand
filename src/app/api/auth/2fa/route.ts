@@ -3,6 +3,7 @@ import { claimInvites } from "@/lib/team";
 import { createSession, handle, HttpError, mfaUser, endMfa } from "@/lib/auth";
 import { verifyCode } from "@/lib/totp";
 import { limit } from "@/lib/ratelimit";
+import { warnNewSignIn } from "@/lib/security";
 
 // Second step of signing in: the 6-digit code from the authenticator app.
 export const POST = handle(async (req: Request) => {
@@ -21,7 +22,7 @@ export const POST = handle(async (req: Request) => {
   db().prepare("UPDATE users SET totp_last_step = ? WHERE id = ?").run(step, u.id);
   await endMfa();
   claimInvites(u.id, u.email);
-  await createSession(u.id);
+  if (await createSession(u.id)) await warnNewSignIn(u.id, req);
   audit(u.id, "login", "user", u.id, { twoStep: true });
   return Response.json({ ok: true });
 });
