@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { fill, LOCALE_NAMES, type Locale } from "@/i18n/config";
 import { BrandForm, type BrandDraft } from "./BrandForm";
+import { LogoCheck } from "./AiHelper";
 
 type Tr = Parameters<typeof BrandForm>[0]["autoTr"];
 
@@ -53,7 +54,8 @@ export function EditBrand({ id, slug, initial, logo, ai, autoTr }: { id: number;
         <Link href={href(`/b/${slug}`)} className="font-semibold text-brand-600 hover:underline">{t.edit.view}</Link>
       </div>
       <div className="mt-8">
-        <BrandForm value={v} onChange={setV} logoPreview={file.url} onLogo={(f, url) => setFile({ file: f, url })} showRights={false} catalogHref={href(`/dashboard/brand/${id}/catalog`)} ai={ai} autoTr={autoTr} />
+        <BrandForm value={v} onChange={setV} logoPreview={file.url} onLogo={(f, url) => setFile({ file: f, url })} showRights={false} catalogHref={href(`/dashboard/brand/${id}/catalog`)} ai={ai} autoTr={autoTr}
+          logoExtra={ai ? <LogoCheck key={file.file ? "new" : "old"} brandId={id} file={file.file} /> : undefined} />
       </div>
       <div className="sticky bottom-0 mt-8 flex items-center gap-4 border-t border-line bg-white py-4">
         <button disabled={busy} className="btn btn-primary">{busy ? t.edit.saving : t.edit.save}</button>

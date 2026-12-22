@@ -24,6 +24,7 @@
     "test:map": "node tests/map.mjs",
     "test:catalog": "node tests/catalog.mjs",
     "test:translate": "node tests/translate.mjs",
+    "test:assist": "node tests/assist.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {

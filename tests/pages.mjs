@@ -204,8 +204,10 @@ try {
   const box2 = await home.locator("canvas").first().boundingBox();
   ok(box2 && box2.height < 800, "the wall returns to its place");
   await home.goto(`${B}/uz`);
+  await home.waitForSelector("#walltype", { state: "attached" });
   ok(await home.isVisible("#walltype option:has-text('Barcha turlar')") || (await home.locator("#walltype option", { hasText: "Barcha turlar" }).count()) === 1, "wall filter is translated (Uzbek)");
   await home.goto(`${B}/ru`);
+  await home.waitForSelector("#walltype", { state: "attached" });
   ok((await home.locator("#walltype option", { hasText: "Все типы" }).count()) === 1, "wall filter is translated (Russian)");
 
   ok(errors.length === 0, `no errors in the browser${errors.length ? ": " + errors.join("; ") : ""}`);
