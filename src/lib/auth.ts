@@ -212,7 +212,12 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     } catch (e) {
       const lang = langFrom(args[0]);
       if (e instanceof HttpError) return Response.json({ error: tError(e.message, lang) }, { status: e.status });
-      console.error(e);
+      // One JSON line per unexpected error, easy to search in any host's logs.
+      const req = args[0] instanceof Request ? args[0] : null;
+      console.error(JSON.stringify({
+        level: "error", time: new Date().toISOString(), method: req?.method, path: req ? new URL(req.url).pathname : undefined,
+        message: e instanceof Error ? e.message : String(e), stack: e instanceof Error ? e.stack?.split("\n").slice(0, 6).join(" | ") : undefined,
+      }));
       return Response.json({ error: tError("Something went wrong. Please try again.", lang) }, { status: 500 });
     }
   };

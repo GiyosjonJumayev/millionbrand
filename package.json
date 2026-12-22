@@ -16,7 +16,8 @@
     "loadtest": "node scripts/loadtest.mjs",
     "test:scale": "node tests/scale.mjs",
     "test:security": "node tests/security.mjs",
-    "test:revenue": "node tests/revenue.mjs"
+    "test:revenue": "node tests/revenue.mjs",
+    "test:launch": "node tests/launch.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

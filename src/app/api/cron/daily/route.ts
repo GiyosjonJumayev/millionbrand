@@ -5,6 +5,7 @@ import { safeEqual } from "@/lib/payments";
 import { notifyBrandTeam } from "@/lib/telegram";
 import { sendMail, siteUrl } from "@/lib/mail";
 import { sendRecoveryEmails } from "@/lib/revenue";
+import { backupNow, setState } from "@/lib/ops";
 import { getDict } from "@/i18n/dict";
 import { fill, isLocale } from "@/i18n/config";
 
@@ -13,7 +14,7 @@ import { fill, isLocale } from "@/i18n/config";
  *   Authorization: Bearer $CRON_SECRET
  * Frees lapsed holds and reminds owners two days before a featured week or a category
  * sponsorship ends, with a link to renew. Sends one "your spot is waiting" email with a
- * discount code to people whose checkout lapsed unpaid.
+ * discount code to people whose checkout lapsed unpaid, and backs up the database.
  */
 export const POST = handle(async (req: Request) => {
   const secret = process.env.CRON_SECRET;
@@ -49,5 +50,7 @@ export const POST = handle(async (req: Request) => {
     d.prepare("UPDATE sponsorships SET reminded = 1 WHERE id = ?").run(s.id);
   }
   const recoveryEmails = await sendRecoveryEmails(site);
-  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length, recoveryEmails });
+  const backup = await backupNow().catch((e) => { console.error(JSON.stringify({ level: "error", at: "backup", message: String(e) })); return null; });
+  setState("last_cron", new Date().toISOString());
+  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length, recoveryEmails, backup: backup?.name ?? null });
 });
