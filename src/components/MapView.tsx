@@ -41,7 +41,8 @@ export function MapView({ categories, focus }: { categories: { slug: string; n: 
       if (!alive || !el.current || map.current) return;
       const Lf = (mod as unknown as { default?: typeof Leaflet }).default ?? (mod as unknown as typeof Leaflet);
       L.current = Lf;
-      const m = Lf.map(el.current, { zoomControl: true, worldCopyJump: true }).setView([41.3111, 69.2797], 11);
+      const m = Lf.map(el.current, { zoomControl: false, worldCopyJump: true }).setView([41.3111, 69.2797], 11);
+      Lf.control.zoom({ zoomInTitle: t.wall.zoomIn, zoomOutTitle: t.wall.zoomOut }).addTo(m);
       Lf.tileLayer(TILES, { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(m);
       layer.current = Lf.layerGroup().addTo(m);
       map.current = m;

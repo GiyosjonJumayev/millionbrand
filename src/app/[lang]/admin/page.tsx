@@ -68,9 +68,9 @@ export default async function Admin(props: PageProps<"/[lang]/admin">) {
         <h2 className="font-display text-2xl font-bold">{ta.queue}</h2>
         <p className="text-[15px] text-muted">{ta.queueLead}</p>
         {queue.length === 0 && <p className="mt-4 rounded-xl bg-paper p-5">{ta.queueEmpty}</p>}
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {queue.map((q, i) => (
-            <article key={q.pid} className="card p-5">
+            <article key={q.pid} className="card min-w-0 p-5">
               <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
                 <span className="rounded-full bg-paper px-2 py-0.5 text-muted">{fill(tr.waitingFor, { time: ago(q.waiting_since, lang) })}</span>
                 {flags[i].length === 0 ? (
@@ -99,7 +99,7 @@ export default async function Admin(props: PageProps<"/[lang]/admin">) {
         <h2 className="font-display text-2xl font-bold">{tr.verifyQueue}</h2>
         <p className="text-[15px] text-muted">{tr.verifyQueueLead}</p>
         {verifs.length === 0 && <p className="mt-4 rounded-xl bg-paper p-5">{tr.verifyQueueEmpty}</p>}
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {verifs.map((v) => (
             <article key={v.id} className="card p-5">
               <p className="text-xs font-semibold text-muted">{fill(tr.waitingFor, { time: ago(v.created_at, lang) })}</p>

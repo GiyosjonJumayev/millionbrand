@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cities, cityName } from "@/lib/places";
 import { CATEGORIES } from "@/lib/config";
 import { langOf, alternates } from "@/i18n/server";
-import { fill, href, num } from "@/i18n/config";
+import { countryName, fill, href, num } from "@/i18n/config";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export default async function Cities(props: PageProps<"/[lang]/cities">) {
         {all.map((c) => (
           <li key={c.slug}>
             <Link href={href(lang, `/in/${c.slug}`)} className="card flex items-center justify-between gap-3 p-4 hover:border-brand-200">
-              <span className="min-w-0"><span className="block truncate font-semibold">{cityName(c, lang)}</span><span className="text-sm text-muted">{c.country}</span></span>
+              <span className="min-w-0"><span className="block truncate font-semibold">{cityName(c, lang)}</span><span className="text-sm text-muted">{countryName(c.country, lang)}</span></span>
               <span className="shrink-0 rounded-full bg-paper px-2.5 py-1 text-sm">{fill(p.countN, { n: num(c.n, lang) })}</span>
             </Link>
           </li>

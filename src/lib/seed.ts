@@ -146,11 +146,14 @@ export function seedDatabase(db: Database.Database) {
     for (const c of CATEGORIES) insCat.run(c.slug, en.categories[c.slug as keyof typeof en.categories]);
 
     const adminPw = process.env.ADMIN_PASSWORD ?? "admin1234";
-    db.prepare("INSERT INTO users (email, name, password_hash, role) VALUES (?,?,?, 'admin')").run("admin@millionbrands.test", "Platform admin", hash(adminPw));
+    // ADMIN_EMAIL should be a real inbox at launch: password resets and sign-in alerts go there.
+    const adminEmail = (process.env.ADMIN_EMAIL || "admin@millionbrands.test").trim().toLowerCase();
+    db.prepare("INSERT INTO users (email, name, password_hash, role) VALUES (?,?,?, 'admin')").run(adminEmail, "Platform admin", hash(adminPw));
+    // A clean launch database has no demo account with a published password.
+    if (process.argv.includes("--empty") || process.env.SEED === "empty") return;
     const demoId = Number(
       db.prepare("INSERT INTO users (email, name, password_hash) VALUES (?,?,?)").run("demo@millionbrands.test", "Demo advertiser", hash("demo1234")).lastInsertRowid
     );
-    if (process.argv.includes("--empty") || process.env.SEED === "empty") return;
     // Owner of the other sample brands. It has no usable password, so nobody can sign in as it.
     const sampleOwner = Number(
       db.prepare("INSERT INTO users (email, name, password_hash, status) VALUES (?,?,?, 'suspended')").run("samples@millionbrands.test", "Sample brands", "disabled").lastInsertRowid

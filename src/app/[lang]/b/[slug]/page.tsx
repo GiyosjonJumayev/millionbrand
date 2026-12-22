@@ -6,7 +6,7 @@ import { publicCatalog } from "@/lib/catalog";
 import { Catalog } from "@/components/Catalog";
 import { currentUser } from "@/lib/auth";
 import { langOf, alternates } from "@/i18n/server";
-import { fill, href, isLocale, LOCALE_NAMES } from "@/i18n/config";
+import { countryName, fill, href, isLocale, LOCALE_NAMES } from "@/i18n/config";
 import { Verified } from "@/components/Verified";
 import { BrandActions } from "@/components/BrandActions";
 import { SaveShare } from "@/components/SaveShare";
@@ -67,7 +67,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
     return { ...s, title: title.text, body: body.text, auto: title.auto || body.auto };
   });
   const autoShown = l.auto || sections.some((s) => s.auto);
-  const place = [b.address, b.city, b.country].filter(Boolean).join(", ");
+  const place = [b.address, b.city, countryName(b.country, lang)].filter(Boolean).join(", ");
 
   // Structured data so search engines can show the business properly.
   const jsonLd = {
@@ -122,7 +122,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
             <p className="mt-1 text-[15px] text-white/75">
               <Link href={href(lang, b.city ? `/in/${citySlug(b.city)}/${b.category}` : `/type/${b.category}`)} className="underline-offset-2 hover:underline" data-testid="type-link">{(t.categories as Record<string, string>)[b.category]}</Link>
               {b.city ? <> · <Link href={href(lang, `/in/${citySlug(b.city)}`)} className="underline-offset-2 hover:underline" data-testid="city-link">{b.city}</Link></> : null}
-              {b.country ? `${b.city ? ", " : " · "}${b.country}` : ""}
+              {b.country ? `${b.city ? ", " : " · "}${countryName(b.country, lang)}` : ""}
               {b.verified ? ` · ${tb.verified}` : ""}
             </p>
             {b.status === "live" && <div className="mt-4"><SaveShare slug={b.slug} name={b.name} onWall={spots.length > 0} /></div>}

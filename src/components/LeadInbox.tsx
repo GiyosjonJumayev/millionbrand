@@ -42,9 +42,9 @@ export function LeadInbox({ initial, summary, brands, alerts }: { initial: Lead[
 
   return (
     <div className="mt-6">
-      <section aria-labelledby="lead-sum" className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <section aria-labelledby="lead-sum" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <h2 id="lead-sum" className="sr-only">{g.summary}</h2>
-        <div className="card p-4 sm:col-span-3 lg:col-span-1" data-testid="lead-total">
+        <div className="card col-span-2 p-4 sm:col-span-3 lg:col-span-1" data-testid="lead-total">
           <p className="text-sm text-muted">{g.last30}</p>
           <p className="font-display text-3xl font-extrabold">{summary.total}</p>
           <p className="text-sm text-muted">{fill(g.newWon, { fresh: summary.fresh, won: summary.won })}</p>
