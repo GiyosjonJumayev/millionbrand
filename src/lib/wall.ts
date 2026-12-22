@@ -11,7 +11,11 @@ import { perWallVersion, throttled, wallVersion } from "./memo";
  *   1. /api/wall          a small summary: the wall's version, held areas and the big blocks
  *                         (400 units or more, at most 2,500 of them on a full wall).
  *   2. /api/wall/overview a 1000 × 1000 PNG, one pixel per unit, drawn when zoomed out.
- *   3. /api/wall/tile/N   every block in one 100 × 100 tile, fetched only when zoomed in.
+ *   3. /api/wall/tile/N   the blocks of 16 units or more in one 100 × 100 tile, fetched when
+ *                         zoomed in, with a count of the smaller ones.
+ *   4. /api/wall/fine/N   the blocks under 16 units in one 25 × 25 tile, fetched only when zoomed
+ *                         in close. Until then the overview image shows them as coloured pixels,
+ *                         so a wall of a million 1 × 1 brands never sends 10,000 rows at once.
  *
  * Overview and tiles are addressed by version, so browsers and CDNs can keep them forever;
  * a purchase going live bumps the version (database triggers in db.ts). The server keeps
@@ -21,6 +25,9 @@ import { perWallVersion, throttled, wallVersion } from "./memo";
 export const TILE = 100;
 export const TILES = GRID / TILE; // per side
 export const BIG = 400; // units (20 × 20): blocks this size or larger are always sent
+export const SMALL = 16; // units (4 × 4): smaller blocks come in fine tiles
+export const FINE = 25;
+export const FINES = GRID / FINE; // per side
 
 /** [placementId, x, y, w, h, brandId, slug, name, color, logoVersion, category, city] */
 export type WallRow = [number, number, number, number, number, number, string, string, string, number, string, string];
@@ -36,11 +43,11 @@ const row = (r: Raw): WallRow => [r.id, r.x, r.y, r.w, r.h, r.brandId, r.slug, r
  * route's own Content-Encoding header, so bodies are kept as plain text.) */
 export type Body = { json: string };
 const pack = (json: string): Body => ({ json });
-type Cache = { version: number; summary?: { at: number; body: Body }; tiles: Map<number, Body>; overview: Map<string, Buffer> };
+type Cache = { version: number; summary?: { at: number; body: Body }; tiles: Map<number, Body>; fines: Map<number, Body>; overview: Map<string, Buffer> };
 const g = globalThis as typeof globalThis & { __mbwall?: Cache };
 
 function cache(version: number): Cache {
-  if (!g.__mbwall || g.__mbwall.version !== version) g.__mbwall = { version, tiles: new Map(), overview: new Map() };
+  if (!g.__mbwall || g.__mbwall.version !== version) g.__mbwall = { version, tiles: new Map(), fines: new Map(), overview: new Map() };
   return g.__mbwall;
 }
 
@@ -64,7 +71,8 @@ export function wallSummary(): { version: number; body: Body } {
   return { version, body };
 }
 
-/** JSON text of every live block touching tile `t` (row-major, 0..TILES²-1). */
+/** JSON text of the live blocks of SMALL units or more touching tile `t` (row-major, 0..TILES²-1),
+ * with `small`: how many smaller blocks touch it (fetched as fine tiles). */
 export function wallTile(t: number): { version: number; body: Body } {
   const version = wallVersion();
   const c = cache(version);
@@ -72,12 +80,32 @@ export function wallTile(t: number): { version: number; body: Body } {
   if (!body) {
     const x0 = (t % TILES) * TILE, y0 = Math.floor(t / TILES) * TILE;
     // Blocks are at most 200 units tall, so the y range keeps this on the (status, y, x) index.
+    const where = `p.status = 'live' AND p.y >= ? AND p.y < ? AND p.x < ? AND p.x + p.w > ? AND p.y + p.h > ? AND b.status = 'live'`;
+    const items = (db()
+      .prepare(`SELECT ${COLS} FROM placements p JOIN brands b ON b.id = p.brand_id WHERE ${where} AND p.w * p.h >= ?`)
+      .all(y0 - 200, y0 + TILE, x0 + TILE, x0, y0, SMALL) as Raw[]).map(row);
+    const small = (db()
+      .prepare(`SELECT COUNT(*) n FROM placements p JOIN brands b ON b.id = p.brand_id WHERE ${where} AND p.w * p.h < ?`)
+      .get(y0 - SMALL, y0 + TILE, x0 + TILE, x0, y0, SMALL) as { n: number }).n;
+    body = pack(JSON.stringify({ version, tile: t, items, small }));
+    c.tiles.set(t, body);
+  }
+  return { version, body };
+}
+
+/** JSON text of the live blocks under SMALL units touching fine tile `f` (row-major, 0..FINES²-1). */
+export function wallFine(f: number): { version: number; body: Body } {
+  const version = wallVersion();
+  const c = cache(version);
+  let body = c.fines.get(f);
+  if (!body) {
+    const x0 = (f % FINES) * FINE, y0 = Math.floor(f / FINES) * FINE;
     const items = (db()
       .prepare(`SELECT ${COLS} FROM placements p JOIN brands b ON b.id = p.brand_id
-                WHERE p.status = 'live' AND p.y >= ? AND p.y < ? AND p.x < ? AND p.x + p.w > ? AND p.y + p.h > ? AND b.status = 'live'`)
-      .all(y0 - 200, y0 + TILE, x0 + TILE, x0, y0) as Raw[]).map(row);
-    body = pack(JSON.stringify({ version, tile: t, items }));
-    c.tiles.set(t, body);
+                WHERE p.status = 'live' AND p.y >= ? AND p.y < ? AND p.x < ? AND p.x + p.w > ? AND p.y + p.h > ? AND b.status = 'live' AND p.w * p.h < ?`)
+      .all(y0 - SMALL, y0 + FINE, x0 + FINE, x0, y0, SMALL) as Raw[]).map(row);
+    body = pack(JSON.stringify({ version, fine: f, items }));
+    c.fines.set(f, body);
   }
   return { version, body };
 }
@@ -121,7 +149,11 @@ export async function wallOverview(lens: Lens): Promise<{ version: number; png: 
       for (let x = 0; x < r.w; x++, i += 4) { px[i] = R; px[i + 1] = G; px[i + 2] = B; px[i + 3] = A; }
     }
   }
-  const png = await sharp(px, { raw: { width: GRID, height: GRID, channels: 4 } }).png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer();
+  // A 256-colour palette keeps a crowded wall's overview near 1 MB instead of 3.4 MB; at one
+  // pixel per unit the small shift in colour doesn't show. No dithering, so empty units stay
+  // fully transparent (the client reads alpha as "taken").
+  const png = await sharp(px, { raw: { width: GRID, height: GRID, channels: 4 } })
+    .png({ palette: true, colors: 256, dither: 0, compressionLevel: 9, effort: 7 }).toBuffer();
   if (c.overview.size >= 40) c.overview.delete(c.overview.keys().next().value!);
   c.overview.set(key, png);
   return { version, png };

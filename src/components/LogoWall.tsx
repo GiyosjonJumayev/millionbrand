@@ -31,23 +31,29 @@ const BUCKET = 25; // spatial index cell, in units
 const TILE = 100; // server tile, in units (src/lib/wall.ts)
 const TILES = GRID / TILE;
 const MAX_TILES = 16; // zoomed out further than this many tiles, the overview image stands in
+const FINE = 25; // fine tile for blocks under 16 units (src/lib/wall.ts)
+const FINES = GRID / FINE;
+const MAX_FINES = 16; // small blocks load once this few fine tiles fill the screen
 type Row = [number, number, number, number, number, number, string, string, string, number, string, string];
 const toItem = (r: Row): WallItem => ({ id: r[0], x: r[1], y: r[2], w: r[3], h: r[4], brandId: r[5], slug: r[6], name: r[7], color: r[8], v: r[9], category: r[10], city: r[11] });
 type Data = {
   version: number; held: Rect[]; index: Map<number, WallItem[]>; ids: Set<number>;
-  tiles: Set<number>; loading: Map<number, Promise<void>>;
+  tiles: Set<number>; fines: Set<number>; loading: Map<string, Promise<void>>;
+  /** Per coarse tile: how many small blocks it has (they come in fine tiles). */
+  smallIn: Map<number, number>;
   /** The whole wall, one pixel per unit, and its alpha channel for "is this unit taken". */
   overview: HTMLCanvasElement | null; occ: Uint8ClampedArray | null;
   lens: { key: string; img: HTMLImageElement | null } | null;
 };
-const emptyData = (): Data => ({ version: 0, held: [], index: new Map(), ids: new Set(), tiles: new Set(), loading: new Map(), overview: null, occ: null, lens: null });
+const emptyData = (): Data => ({ version: 0, held: [], index: new Map(), ids: new Set(), tiles: new Set(), fines: new Set(), smallIn: new Map(), loading: new Map(), overview: null, occ: null, lens: null });
 const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
 const MIN_SCALE = 0.25, MAX_SCALE = 48;
 
 /**
  * The interactive wall. One <canvas>, never one DOM node per logo, so it stays fast at a million units.
  * - Zoomed out: one 1000 × 1000 overview image (a pixel per unit) plus the big blocks' logos.
- * - Zoomed in: the 100 × 100 tiles on screen are fetched and drawn block by block.
+ * - Zoomed in: the 100 × 100 tiles on screen are fetched and drawn block by block; blocks under
+ *   16 units stay overview pixels until the view is close enough to fetch their 25 × 25 fine tiles.
  * - Only placements inside the viewport are drawn (spatial buckets).
  * - Level of detail: tiny placements draw as colour, larger ones load their logo image on demand.
  */
@@ -159,7 +165,11 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
     const tilesOnScreen = tilesIn(vis.x0, vis.y0, vis.x1, vis.y1);
     const near = tilesOnScreen.length <= MAX_TILES;
     if (near && data.current.version) ensureTiles(tilesOnScreen);
-    if (!near || tilesOnScreen.some((t) => !data.current.tiles.has(t))) {
+    const finesNeeded = near ? smallFines(vis.x0, vis.y0, vis.x1, vis.y1) : [];
+    const close = finesIn(vis.x0, vis.y0, vis.x1, vis.y1).length <= MAX_FINES;
+    if (close && finesNeeded.length && data.current.version) ensureFines(finesNeeded);
+    const smallMissing = finesNeeded.length > 0 && (!close || finesNeeded.some((f) => !data.current.fines.has(f)));
+    if (!near || tilesOnScreen.some((t) => !data.current.tiles.has(t)) || smallMissing) {
       const ov = ln ? lensOverview(ln) : data.current.overview;
       if (ov) {
         ctx.imageSmoothingEnabled = s < 1;
@@ -271,6 +281,25 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
     return out;
   }
 
+  function finesIn(x0: number, y0: number, x1: number, y1: number) {
+    const out: number[] = [];
+    const fx0 = Math.max(0, Math.floor(x0 / FINE)), fy0 = Math.max(0, Math.floor(y0 / FINE));
+    const fx1 = Math.min(FINES - 1, Math.floor((x1 - 1e-6) / FINE)), fy1 = Math.min(FINES - 1, Math.floor((y1 - 1e-6) / FINE));
+    for (let fy = fy0; fy <= fy1; fy++) for (let fx = fx0; fx <= fx1; fx++) out.push(fy * FINES + fx);
+    return out;
+  }
+  const parentTile = (f: number) => Math.floor(Math.floor(f / FINES) * FINE / TILE) * TILES + Math.floor((f % FINES) * FINE / TILE);
+  /** Fine tiles in an area whose coarse tile has small blocks (or isn't loaded yet, so we don't know). */
+  function smallFines(x0: number, y0: number, x1: number, y1: number) {
+    const d = data.current;
+    return finesIn(x0, y0, x1, y1).filter((f) => { const t = parentTile(f); return !d.tiles.has(t) || (d.smallIn.get(t) ?? 0) > 0; });
+  }
+  /** Everything under a point or area: its coarse tiles, then the fine tiles that have small blocks. */
+  async function ensureArea(x0: number, y0: number, x1: number, y1: number) {
+    await ensureTiles(tilesIn(x0, y0, x1, y1));
+    await ensureFines(smallFines(x0, y0, x1, y1));
+  }
+
   function addItems(items: WallItem[]) {
     const d = data.current;
     for (const it of items) {
@@ -286,23 +315,28 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
   }
 
   /** Fetches the tiles not loaded yet. Resolves when all of them are in. */
-  function ensureTiles(ts: number[]) {
+  function ensureTiles(ts: number[]) { return ensure("tile", ts); }
+  function ensureFines(fs: number[]) { return ensure("fine", fs); }
+  function ensure(kind: "tile" | "fine", list: number[]) {
     const d = data.current;
-    return Promise.all(ts.filter((t) => !d.tiles.has(t)).map((t) => {
-      let p = d.loading.get(t);
+    const done = kind === "tile" ? d.tiles : d.fines;
+    return Promise.all(list.filter((n) => !done.has(n)).map((n) => {
+      const key = kind + n;
+      let p = d.loading.get(key);
       if (!p) {
-        p = fetch(`/api/wall/tile/${t}?v=${d.version}`)
-          .then((r) => r.json() as Promise<{ version: number; items: Row[] }>)
+        p = fetch(`/api/wall/${kind}/${n}?v=${d.version}`)
+          .then((r) => r.json() as Promise<{ version: number; items: Row[]; small?: number }>)
           .then((j) => {
             if (data.current !== d) return;
             if (j.version !== d.version) { reloadSoon(); return; }
             addItems(j.items.map(toItem));
-            d.tiles.add(t);
+            if (kind === "tile") d.smallIn.set(n, j.small ?? 0);
+            done.add(n);
             draw();
           })
           .catch(() => {})
-          .finally(() => d.loading.delete(t));
-        d.loading.set(t, p);
+          .finally(() => d.loading.delete(key));
+        d.loading.set(key, p);
       }
       return p;
     }));
@@ -500,8 +534,7 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
         draw();
         return;
       }
-      const under = tilesIn(p.x, p.y, p.x + 0.001, p.y + 0.001);
-      if (under.length && data.current.version && !data.current.tiles.has(under[0])) ensureTiles(under);
+      if (data.current.version) ensureArea(p.x, p.y, p.x + 0.001, p.y + 0.001);
       const it = itemsIn(p.x, p.y, p.x + 0.001, p.y + 0.001)[0] ?? null;
       if (it !== hoverRef.current) {
         hoverRef.current = it;
@@ -518,11 +551,11 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
         const r = { x: Math.round(p.x - w / 2), y: Math.round(p.y - h / 2), w, h };
         r.x = Math.min(GRID - w, Math.max(0, r.x));
         r.y = Math.min(GRID - h, Math.max(0, r.y));
-        await ensureTiles(tilesIn(r.x, r.y, r.x + r.w, r.y + r.h));
+        await ensureArea(r.x, r.y, r.x + r.w, r.y + r.h);
         props.current.onSelect?.(r, isFree(r));
         return;
       }
-      await ensureTiles(tilesIn(p.x, p.y, p.x + 0.001, p.y + 0.001));
+      await ensureArea(p.x, p.y, p.x + 0.001, p.y + 0.001);
       const it = itemsIn(p.x, p.y, p.x + 0.001, p.y + 0.001)[0];
       if (it) {
         // A tap on a tiny logo zooms in first, so people can see what they're opening.

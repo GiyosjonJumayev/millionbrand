@@ -121,6 +121,13 @@ async function visitor(i) {
   const tiles = [];
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) tiles.push((c + dy) * 10 + (c + dx));
   await Promise.all(tiles.map((t) => timed("tile", `${B}/api/wall/tile/${t}?v=${version}`)));
+  // One visitor in three zooms in close, which loads about 3 × 3 fine tiles of small blocks.
+  if (Math.random() < 1 / 3) {
+    const f = (c * 4 + 1) * 40 + c * 4 + 1;
+    const fines = [];
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) fines.push(f + dy * 40 + dx);
+    await Promise.all(fines.map((n) => timed("fine", `${B}/api/wall/fine/${n}?v=${version}`)));
+  }
 }
 
 const pct = (a, p) => a[Math.min(a.length - 1, Math.floor((a.length * p) / 100))];
@@ -133,7 +140,7 @@ const f = fill();
 console.log(`  ${f.blocks.toLocaleString("en")} blocks, ${f.units.toLocaleString("en")} units, in ${(f.ms / 1000).toFixed(1)} s`);
 
 // Cold timings: the first request after the wall changed builds each cache once.
-for (const [name, url] of [["summary (cold)", "/api/wall"], ["overview (cold)", "/api/wall/overview"], ["tile (cold)", "/api/wall/tile/44"]]) {
+for (const [name, url] of [["summary (cold)", "/api/wall"], ["overview (cold)", "/api/wall/overview"], ["tile (cold)", "/api/wall/tile/44"], ["fine tile (cold)", "/api/wall/fine/700"]]) {
   const t0 = performance.now();
   const r = await fetch(B + url);
   const buf = await r.arrayBuffer();
