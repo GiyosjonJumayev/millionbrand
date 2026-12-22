@@ -24,7 +24,7 @@ export function ReviewActions({ placementId }: { placementId: number }) {
     <div className="mt-4 space-y-2">
       <label className="sr-only" htmlFor={`notes-${placementId}`}>{t.admin.notesLabel}</label>
       <input id={`notes-${placementId}`} className="input" placeholder={t.admin.notes} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button disabled={busy} className="btn btn-primary flex-1" onClick={() => act("approved")}>{t.admin.approve}</button>
         <button disabled={busy} className="btn btn-ghost flex-1 !text-red-700" onClick={() => act("rejected")}>{t.admin.reject}</button>
       </div>

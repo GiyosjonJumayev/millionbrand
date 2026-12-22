@@ -7,7 +7,7 @@ import { adsForCategory, adsForSearch, countViews } from "@/lib/ads";
 import { headers } from "next/headers";
 import { brandsWithOffers } from "@/lib/community";
 import { langOf, alternates } from "@/i18n/server";
-import { fill, href, num } from "@/i18n/config";
+import { countryName, fill, href, num } from "@/i18n/config";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(props: PageProps<"/[lang]/brands">): Promise<Metadata> {
@@ -65,7 +65,7 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
           <label htmlFor="dc" className="sr-only">{d.country}</label>
           <select id="dc" name="country" defaultValue={country} className="input">
             <option value="">{d.allCountries}</option>
-            {countries().map((c) => <option key={c} value={c}>{c}</option>)}
+            {countries().map((c) => <option key={c} value={c}>{countryName(c, lang)}</option>)}
           </select>
         </div>
         <div>

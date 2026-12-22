@@ -23,7 +23,7 @@ export function TelegramConnect({ enabled, connected }: { enabled: boolean; conn
   return (
     <section className="card flex flex-wrap items-center gap-4 p-5">
       <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#229ED9" /><path d="m5.5 11.8 11-4.3c.5-.2 1 .1.8.9l-1.9 8.8c-.1.6-.5.8-1 .5l-2.8-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-2.9 5.3-4.8c.2-.2 0-.3-.3-.1l-6.6 4.1-2.8-.9c-.6-.2-.6-.6.1-.8z" fill="#fff" /></svg>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[12rem] flex-1">
         <h2 className="font-semibold">{o.telegram}</h2>
         <p className="text-[15px] text-muted">{!enabled ? o.telegramOff : connected ? o.telegramConnected : opened ? o.telegramOpen : o.telegramText}</p>
       </div>

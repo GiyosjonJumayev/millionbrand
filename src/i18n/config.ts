@@ -65,3 +65,25 @@ export function duration(ms: number, lang: Locale) {
   if (min < 48 * 60) return `${nf(Math.floor(min / 60), "hour")} ${nf(min % 60, "minute")}`;
   return nf(Math.round(min / 1440), "day");
 }
+
+// Owners type their country in English ("Germany"); show it in the reader's language.
+let countryCodes: Map<string, string> | undefined;
+export function countryName(name: string, lang: string): string {
+  if (!name || lang === "en") return name;
+  try {
+    if (!countryCodes) {
+      countryCodes = new Map();
+      const en = new Intl.DisplayNames(["en"], { type: "region" });
+      for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+        const code = String.fromCharCode(a, b);
+        const n = en.of(code);
+        if (n && n !== code) countryCodes.set(n.toLowerCase(), code);
+      }
+      countryCodes.set("usa", "US").set("uk", "GB").set("uae", "AE").set("turkey", "TR").set("south korea", "KR");
+    }
+    const code = countryCodes.get(name.trim().toLowerCase());
+    return code ? new Intl.DisplayNames([lang], { type: "region" }).of(code) ?? name : name;
+  } catch {
+    return name;
+  }
+}

@@ -93,7 +93,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
               <div className="flex flex-wrap items-center gap-4 border-b border-line p-5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={logoUrl(b)} alt="" className="h-14 w-14 rounded-xl border border-line object-contain" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[10rem] flex-1">
                   <h2 className="truncate font-display text-xl font-bold">{b.name}</h2>
                   <p className="text-sm text-muted">{b.status === "live" ? d.live : d.private}{b.my_role === "editor" ? ` · ${t.owner.sharedWithYou}` : ""}</p>
                 </div>

@@ -11,5 +11,5 @@ export async function generateMetadata(props: PageProps<"/[lang]/login">) {
 }
 
 export default function Login() {
-  return <Suspense><AuthForm mode="login" telegram={telegramEnabled()} demoHint={process.env.DEMO_MODE !== "false"} /></Suspense>;
+  return <Suspense><AuthForm mode="login" telegram={telegramEnabled()} demoHint={process.env.DEMO_MODE !== "false" && process.env.SEED !== "empty"} /></Suspense>;
 }

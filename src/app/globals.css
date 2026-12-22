@@ -19,6 +19,9 @@
 
 html { color-scheme: light; scroll-padding-top: 80px; }
 body { background: #fff; color: var(--color-ink); }
+/* Long words (Russian headings, e-mail addresses, web links) wrap instead of pushing the page sideways on phones. */
+h1, h2, h3 { overflow-wrap: break-word; hyphens: auto; }
+p, li, dd, td { overflow-wrap: break-word; }
 :focus-visible { outline: 3px solid var(--color-brand-500); outline-offset: 2px; }
 
 /* In the components layer so Tailwind utilities (hidden, px-6, bg-*) can override them. */
