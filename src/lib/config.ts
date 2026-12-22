@@ -69,6 +69,9 @@ export const SPONSOR_WEEK_CENTS = 9900;
 export const LAUNCH_BOOST_CENTS = 2900;
 /** One day as "Brand of the day" on the home page, booked by date. */
 export const SPOTLIGHT_DAY_CENTS = 1900;
+/** Page Plus: a year of the bigger brand page (more photos and sections, cover on directory cards). */
+export const PAGE_PLUS_YEAR_CENTS = 2400;
+export const PAGE_LIMITS = { free: { photos: 4, sections: 2 }, plus: { photos: 24, sections: 12 } } as const;
 /** How far ahead a Brand of the day can be booked. */
 export const SPOTLIGHT_MAX_DAYS = 60;
 /** Discount in the one-time "your spot is waiting" email after an unpaid checkout. */

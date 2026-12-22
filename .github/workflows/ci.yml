@@ -43,6 +43,7 @@ jobs:
           npm run test:security
           npm run test:revenue
           npm run test:launch
+          npm run test:pages
       - name: Server log
         if: failure()
         run: cat server.log

@@ -23,8 +23,9 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const q = one(sp.q), category = one(sp.category), country = one(sp.country), city = one(sp.city);
   const sort = (one(sp.sort) || "size") as "size" | "new" | "name";
+  const verified = one(sp.verified) === "1", photos = one(sp.photos) === "1";
   const page = Math.max(1, Number(one(sp.page)) || 1);
-  const { rows, total } = searchBrands({ q, category, country, city, sort, limit: PER, offset: (page - 1) * PER });
+  const { rows, total } = searchBrands({ q, category, country, city, sort, verified, photos, limit: PER, offset: (page - 1) * PER });
   const cats = categoryCounts();
   const offers = brandsWithOffers();
   // The category sponsor leads its category, on the first page only.
@@ -33,7 +34,7 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
   const list = sponsorBrand ? [sponsorBrand, ...rows.filter((r) => r.id !== sponsorBrand.id)] : rows;
   const pages = Math.ceil(total / PER);
   const link = (o: Record<string, string | number>) => {
-    const p = new URLSearchParams(Object.entries({ q, category, country, city, sort, page: 1, ...o }).filter(([, v]) => v !== "" && v !== 1 && v !== "size").map(([k, v]) => [k, String(v)]));
+    const p = new URLSearchParams(Object.entries({ q, category, country, city, sort, verified: verified ? "1" : "", photos: photos ? "1" : "", page: 1, ...o }).filter(([, v]) => v !== "" && v !== 1 && v !== "size").map(([k, v]) => [k, String(v)]));
     return href(lang, `/brands${p.size ? `?${p}` : ""}`);
   };
 
@@ -44,8 +45,15 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
       </h1>
       <p className="mt-2 text-muted">{total === 1 ? d.countOne : fill(d.count, { n: num(total, lang) })}</p>
 
-      <form action={href(lang, "/brands")} className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_170px_170px_180px_auto]">
-        <div><label htmlFor="dq" className="sr-only">{d.searchLabel}</label><input id="dq" name="q" defaultValue={q} placeholder={d.search} className="input" /></div>
+      <form action={href(lang, "/brands")} className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_190px_160px_160px_170px_auto]">
+        <div><label htmlFor="dq" className="sr-only">{d.searchLabel}</label><input id="dq" name="q" type="search" defaultValue={q} placeholder={d.search} className="input" /></div>
+        <div>
+          <label htmlFor="dtype" className="sr-only">{d.type}</label>
+          <select id="dtype" name="category" defaultValue={category} className="input">
+            <option value="">{d.allTypes}</option>
+            {cats.map((c) => <option key={c.slug} value={c.slug}>{cat[c.slug]}{c.n ? ` (${c.n})` : ""}</option>)}
+          </select>
+        </div>
         <div>
           <label htmlFor="dc" className="sr-only">{d.country}</label>
           <select id="dc" name="country" defaultValue={country} className="input">
@@ -68,8 +76,11 @@ export default async function Directory(props: PageProps<"/[lang]/brands">) {
             <option value="name">{d.sortName}</option>
           </select>
         </div>
-        {category && <input type="hidden" name="category" value={category} />}
         <button className="btn btn-primary">{d.go}</button>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] sm:col-span-2 lg:col-span-6">
+          <label className="inline-flex items-center gap-2"><input type="checkbox" name="verified" value="1" defaultChecked={verified} className="h-4 w-4 accent-brand-600" /> {d.onlyVerified}</label>
+          <label className="inline-flex items-center gap-2"><input type="checkbox" name="photos" value="1" defaultChecked={photos} className="h-4 w-4 accent-brand-600" /> {d.withPhotos}</label>
+        </div>
       </form>
 
       <div className="mt-5 flex gap-2 overflow-x-auto pb-2">

@@ -11,6 +11,8 @@ import { SaveShare } from "@/components/SaveShare";
 import { CopyCode, PrizeFound, ReplyForm, ReviewForm, Stars } from "@/components/Community";
 import { activeOffers, approvedReviews, myReview, prizeOn, reviewSummary } from "@/lib/community";
 import { canManage } from "@/lib/team";
+import { limitsFor, photosOf, photoUrl, sectionsOf } from "@/lib/pages";
+import { Gallery } from "@/components/Gallery";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +25,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/b/[slug]">): Pr
     title: b.name,
     description: l.tagline || l.description.slice(0, 150),
     alternates: alternates(lang, `/b/${b.slug}`),
-    openGraph: { title: b.name, description: l.tagline, images: [logoUrl(b)] },
+    openGraph: { title: b.name, description: l.tagline, images: [b.cover_file ? photoUrl(b.cover_file) : logoUrl(b)] },
   };
 }
 
@@ -50,6 +52,12 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
   const mine = user ? myReview(b.id, user.id) : undefined;
   const prize = b.status === "live" ? prizeOn(b.id) : undefined;
   const g = t.growth;
+  const pg = t.page;
+  // After Page Plus ends, the page shows what a free page holds; the rest comes back on renewal.
+  const lim = limitsFor(b);
+  const photos = photosOf(b.id).slice(0, lim.photos);
+  const sections = sectionsOf(b.id).slice(0, lim.sections);
+  const place = [b.address, b.city, b.country].filter(Boolean).join(", ");
 
   // Structured data so search engines can show the business properly.
   const jsonLd = {
@@ -63,6 +71,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
     telephone: b.phone || undefined,
     address: b.city || b.country ? { "@type": "PostalAddress", addressLocality: b.city || undefined, addressCountry: b.country || undefined, streetAddress: b.address || undefined } : undefined,
     sameAs: socials.map(([, url]) => url),
+    photo: photos.length ? photos.slice(0, 6).map((p) => photoUrl(p.file)) : undefined,
     aggregateRating: rating.count ? { "@type": "AggregateRating", ratingValue: rating.avg, reviewCount: rating.count, bestRating: 5, worstRating: 1 } : undefined,
   };
 
@@ -72,9 +81,11 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
       {b.status !== "live" && (
         <div className="bg-sun/30 py-3 text-center text-[15px]">{tb.preview}</div>
       )}
-      <section style={{ background: b.color }} className="relative">
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-black/45" />
-        <div className="wrap relative flex flex-wrap items-end gap-6 pb-8 pt-14 text-white">
+      <section style={{ background: b.color }} className="relative overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {b.cover_file && <img src={photoUrl(b.cover_file)} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+        <div className={`absolute inset-0 bg-gradient-to-b ${b.cover_file ? "from-black/20 via-black/30 to-black/70" : "from-black/10 to-black/45"}`} />
+        <div className={`wrap relative flex flex-wrap items-end gap-6 pb-8 text-white ${b.cover_file ? "pt-40 sm:pt-56" : "pt-14"}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logoUrl(b)} alt="" width={144} height={144} className="h-28 w-28 rounded-2xl bg-white object-contain shadow-xl ring-4 ring-white sm:h-36 sm:w-36" />
           <div className="min-w-0 flex-1">
@@ -99,6 +110,14 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
         </div>
       </section>
 
+      {manager && (photos.length === 0 || sections.length === 0 || !b.cover_file) && (
+        <div className="border-b border-line bg-brand-50">
+          <div className="wrap flex flex-wrap items-center gap-3 py-3 text-[15px]">
+            <span className="mr-auto">{pg.ownerNudge}</span>
+            <Link href={href(lang, `/dashboard/brand/${b.id}/site`)} className="btn btn-primary !min-h-10">{pg.ownerNudgeBtn}</Link>
+          </div>
+        </div>
+      )}
       <div className="wrap grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {prize && <div className="mb-8"><PrizeFound huntId={prize.hunt_id} spotId={prize.id} hunt={prize.hunt} prize={prize.prize} code={prize.code} /></div>}
@@ -122,6 +141,20 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
           <h2 className="font-display text-2xl font-bold">{fill(tb.about, { name: b.name })}</h2>
           {l.fallback && <p className="mt-2 text-sm text-muted">{fill(tb.otherLang, { lang: LOCALE_NAMES[l.fallback] })}</p>}
           <p className="mt-3 whitespace-pre-line text-[17px] leading-relaxed text-ink/85" lang={l.fallback ?? lang}>{l.description || l.tagline}</p>
+
+          {photos.length > 0 && (
+            <section className="mt-10" aria-labelledby="photos-title">
+              <h2 id="photos-title" className="font-display text-2xl font-bold">{pg.photos}</h2>
+              <Gallery name={b.name} photos={photos.map((p) => ({ url: photoUrl(p.file), caption: p.caption, w: p.w, h: p.h }))} />
+            </section>
+          )}
+
+          {sections.map((s) => (
+            <section key={s.id} className="mt-10">
+              <h2 className="font-display text-2xl font-bold">{s.title}</h2>
+              <p className="mt-3 whitespace-pre-line text-[17px] leading-relaxed text-ink/85">{s.body}</p>
+            </section>
+          ))}
 
           {items.length > 0 && (
             <>
@@ -185,6 +218,18 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
               {b.phone && <div><dt className="text-muted">{tb.phone}</dt><dd>{b.phone}</dd></div>}
               {b.address && <div><dt className="text-muted">{tb.address}</dt><dd>{b.address}</dd></div>}
             </dl>
+            {(b.whatsapp || place) && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {b.whatsapp && (
+                  <a href={`https://wa.me/${b.whatsapp}`} target="_blank" rel="noopener noreferrer nofollow" data-testid="whatsapp"
+                    className="btn !min-h-10 bg-[#1f9d55] text-white hover:bg-[#188046]">{pg.whatsappBtn}</a>
+                )}
+                {(b.address || b.city) && (
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`} target="_blank" rel="noopener noreferrer nofollow"
+                    className="btn btn-ghost !min-h-10">{pg.map}</a>
+                )}
+              </div>
+            )}
             {socials.length > 0 && (
               <div className="mt-5 flex flex-wrap gap-2">
                 {socials.map(([k, url]) => (
@@ -193,6 +238,12 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
               </div>
             )}
           </div>
+          {b.hours && (
+            <div className="card p-5">
+              <h2 className="font-display text-lg font-bold">{pg.hours}</h2>
+              <p className="mt-2 whitespace-pre-line text-[15px]" data-testid="hours">{b.hours}</p>
+            </div>
+          )}
           {b.is_sample ? <p className="text-sm text-muted">{tb.sample}</p> : null}
         </aside>
       </div>
