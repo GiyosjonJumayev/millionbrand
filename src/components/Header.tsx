@@ -5,6 +5,7 @@ import type { Dict } from "@/i18n/dict";
 import { Mark } from "./Mark";
 import { AccountNav } from "./AccountNav";
 import { LangSwitch } from "./LangSwitch";
+import { MobileMenu } from "./MobileMenu";
 
 export function Header({ lang, t }: { lang: Locale; t: Dict }) {
   const h = (p: string) => href(lang, p);
@@ -21,8 +22,8 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
         </form>
         <nav className="ml-auto hidden items-center gap-5 text-[15px] font-medium text-muted xl:flex">
           <Link href={h("/brands")} className="hover:text-ink">{t.nav.directory}</Link>
+          <Link href={h("/business")} className="hover:text-ink">{t.nav.business}</Link>
           <Link href={h("/#pricing")} className="hover:text-ink">{t.nav.pricing}</Link>
-          <Link href={h("/#how")} className="hover:text-ink">{t.nav.how}</Link>
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0">
           <Link href={h("/saved")} aria-label={t.nav.saved} title={t.nav.saved} className="hidden h-10 w-10 place-items-center rounded-full text-muted hover:bg-paper hover:text-ink sm:grid">
@@ -31,6 +32,7 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
           <Suspense><LangSwitch /></Suspense>
           <AccountNav />
           <Link href={h("/advertise")} className="btn btn-primary">{t.nav.getSpot}</Link>
+          <MobileMenu />
         </div>
       </div>
     </header>
