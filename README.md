@@ -34,6 +34,7 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Area | Details |
 |---|---|
 | Logo wall | One `<canvas>` (no DOM node per logo). Spatial index draws only what's on screen; small blocks draw as colour, larger ones load the logo on demand. Drag, wheel, pinch, keyboard, minimap, "find on the wall" search that flies to a brand. |
+| Telegram | "Continue with Telegram" on sign-in and sign-up: the page opens the bot, the person presses Start, and the page signs in by itself (no script from telegram.org; a cookie ties the request to the browser that started it). A Telegram Mini App at `/uz/tg` signs in with Telegram's signed launch data and can open a brand (`startapp=b_<slug>`). New Telegram accounts get alerts at once and can add an email and password later. Admin and two-step accounts must use their password. After deploying, run `npm run telegram:setup` once to set the webhook, the /start command and the Mini App menu button. |
 | Brand pages | Logo, verified badge, category, story, products and services, website, contact form, socials, report button. Save, share, and "show on the wall". Structured data for search engines. |
 | Visitors | Category and city lenses that light up matching brands on the wall, a one-time hint for first visitors, brand of the day, newest brands, saved brands (kept on the device, no account), skip link. |
 | Wall finder | Zoom with buttons, a slider, the mouse wheel, pinch or keys; full-screen wall; a bigger hover card with the logo, type and city. Search by brand name inside a business type, with a link to all results; the directory also filters by type, verified brands and brands with photos. |
@@ -72,6 +73,7 @@ npm run test:growth          # price steps, centre zone, credit, referrals, prom
 npm run test:scale           # wall tiles and caching, installable app, cached home page, countries
 npm run test:security        # security headers, cross-site lock, password rules, sessions, sign-in alerts
 npm run test:launch          # health check, launch checklist, backups and their downloads
+npm run test:telegram        # Telegram sign-in through the bot, Mini App, Telegram-only accounts
 npm run test:pages           # page builder, Page Plus, brand page, directory filters, wall zoom and search
 npm run test:revenue         # launch week, Brand of the day, win-back emails, revenue page and CSV, business page, phone menu
 npm run loadtest             # full million-unit wall, 10,000 visitors (after npm run build; takes a few minutes)

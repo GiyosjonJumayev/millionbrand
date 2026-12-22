@@ -6,8 +6,8 @@ import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { analyticsFor, logoUrl, placementsFor } from "@/lib/brands";
 import { managedBrands } from "@/lib/team";
-import { telegramEnabled } from "@/lib/telegram";
 import { TelegramConnect } from "@/components/TelegramConnect";
+import { hasRealEmail, telegramEnabled } from "@/lib/telegram";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
 import { langOf } from "@/i18n/server";
@@ -57,7 +57,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{d.brands}</h1>
-          <p className="mt-1 text-muted">{fill(d.signedIn, { email: user.email })}</p>
+          <p className="mt-1 text-muted">{hasRealEmail(user.email) ? fill(d.signedIn, { email: user.email }) : fill(t.tgAuth.signedInTg, { name: user.name })}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={href(lang, "/dashboard/inbox")} className="btn btn-ghost">

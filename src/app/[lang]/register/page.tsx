@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { AuthForm } from "@/components/AuthForm";
 import { langOf } from "@/i18n/server";
+import { telegramEnabled } from "@/lib/telegram";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(props: PageProps<"/[lang]/register">) {
   const { t } = await langOf(props.params);
@@ -8,5 +11,5 @@ export async function generateMetadata(props: PageProps<"/[lang]/register">) {
 }
 
 export default function Register() {
-  return <Suspense><AuthForm mode="register" /></Suspense>;
+  return <Suspense><AuthForm mode="register" telegram={telegramEnabled()} /></Suspense>;
 }

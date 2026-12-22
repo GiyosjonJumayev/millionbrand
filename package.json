@@ -18,7 +18,9 @@
     "test:security": "node tests/security.mjs",
     "test:revenue": "node tests/revenue.mjs",
     "test:launch": "node tests/launch.mjs",
-    "test:pages": "node tests/pages.mjs"
+    "test:pages": "node tests/pages.mjs",
+    "test:telegram": "node tests/telegram.mjs",
+    "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
