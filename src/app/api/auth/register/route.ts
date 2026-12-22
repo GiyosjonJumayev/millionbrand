@@ -1,7 +1,9 @@
 import { db, audit } from "@/lib/db";
-import { createSession, handle, hashPassword, HttpError } from "@/lib/auth";
+import { claimInvites } from "@/lib/team";
+import { createSession, langFrom, handle, hashPassword, HttpError } from "@/lib/auth";
 
 export const POST = handle(async (req: Request) => {
+  const lang = langFrom(req);
   const { name, email, password } = await req.json();
   const e = String(email ?? "").trim().toLowerCase();
   const n = String(name ?? "").trim().slice(0, 80);
@@ -11,6 +13,8 @@ export const POST = handle(async (req: Request) => {
   if (db().prepare("SELECT 1 FROM users WHERE email = ?").get(e)) throw new HttpError(409, "An account with this email already exists. Try signing in.");
   const id = Number(db().prepare("INSERT INTO users (email, name, password_hash) VALUES (?,?,?)").run(e, n, hashPassword(password)).lastInsertRowid);
   audit(id, "register", "user", id);
+  db().prepare("UPDATE users SET lang = ? WHERE id = ?").run(lang, id);
+  claimInvites(id, e);
   await createSession(id);
   return Response.json({ ok: true });
 });

@@ -43,6 +43,7 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Payments | Provider interface. `demo` (default) is a test checkout. `stripe` creates a Stripe Checkout session; only a signed webhook marks an order paid. Payme, Click or Uzum plug in the same way. |
 | Moderation | Paid placements wait in the admin review queue. Approve publishes; reject refunds and frees the space. Verified and featured badges, report handling, audit log. |
 | Advertiser dashboard | Brands, placement status, 30-day impressions, wall clicks, profile views, website visits, click rate, orders and receipts, profile editing and logo replacement. |
+| Business tools | Message inbox with unread count, reply by email or call. Statistics for 7, 30 or 90 days with a funnel from wall to message, change against the previous period, CSV download. QR code (per language) and a "Find us on Million Brands" website badge. Team access: invite people by email as editors. Telegram alerts for new messages and review results (set the `TELEGRAM_*` variables in `.env.example`). |
 | Uploads | PNG, JPG, WebP, GIF up to 3 MB, at least 64 × 64. Re-encoded to a 512 px WebP (strips hidden payloads); SVG refused. Brand colour taken from the logo. |
 | Accounts | Email and password (scrypt), http-only session cookies, advertiser and admin roles. |
 

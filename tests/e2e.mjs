@@ -81,7 +81,52 @@ try {
   await v.goto(B + "/en/b/" + spot.slug);
   ok(await v.isVisible("text=This brand wrote its page in"), "English visitors get the original with a note");
 
+  // Business owner tools (phase 3)
+  await v.goto(B + "/en/b/" + spot.slug);
+  await v.click("button:has-text('Contact business')");
+  await v.fill("#enq-name", "Aziza"); await v.fill("#enq-email", "aziza@example.com"); await v.fill("#enq-phone", "+998 90 123 45 67");
+  await v.fill("#enq-msg", "Do you cater weddings for 200 guests?");
+  await v.click("form button.btn-primary"); await v.waitForSelector("p[role=status]");
+  await p.goto(B + "/en/dashboard");
+  ok(await p.isVisible("text=1 new"), "owner sees an unread message count");
+  ok(await p.isVisible("text=Telegram alerts"), "dashboard offers Telegram alerts");
+  await p.goto(B + "/en/dashboard/inbox");
+  await p.click("button:has-text('Aziza')");
+  ok(await p.isVisible("a[href^='tel:+998901234567']") && await p.isVisible("a[href^='mailto:aziza@example.com']"), "inbox shows the message with reply and call buttons");
+  await p.goto(B + "/en/dashboard");
+  ok(!(await p.isVisible("text=1 new")), "opening a message marks it read");
+  const brandId = spot.brandId;
+  await p.goto(B + `/en/dashboard/brand/${brandId}/stats?days=7`);
+  ok(await p.isVisible("text=From the wall to your door"), "statistics page shows the funnel");
+  const csv = await p.request.get(B + `/api/brands/${brandId}/stats?days=7`);
+  ok(csv.headers()["content-type"].startsWith("text/csv") && (await csv.text()).startsWith("date,impression"), "statistics download as CSV");
+  await p.goto(B + `/en/dashboard/brand/${brandId}/promote`);
+  const qr = await p.request.get(B + `/api/qr/${spot.slug}?lang=ru`);
+  const badge = await p.request.get(B + `/api/badge/${spot.slug}?lang=en`);
+  ok(qr.status() === 200 && (await qr.text()).includes("<svg") && (await badge.text()).includes("Find us on Million Brands"), "QR code and website badge are generated");
+  const teammate = `team${Date.now()}@example.com`;
+  await p.goto(B + `/en/dashboard/brand/${brandId}/team`);
+  await p.fill("#invite-email", teammate); await p.click("form button.btn-primary");
+  await p.waitForSelector("text=Invitation saved");
+  ok(true, "owner invites a teammate by email");
+  const tm = await page("en-US");
+  await tm.goto(B + "/en/register");
+  await tm.fill("#name", "Teammate"); await tm.fill("#email", teammate); await tm.fill("#password", "password123");
+  await tm.click("form button.btn-primary"); await tm.waitForURL("**/en/dashboard**");
+  ok(await tm.isVisible(`text=${name}`) && await tm.isVisible("text=Shared with you"), "the teammate sees the brand after signing up");
+  const edit = await tm.goto(B + `/en/dashboard/brand/${brandId}`);
+  ok(edit.status() === 200, "the teammate can edit the brand page");
+  await tm.goto(B + `/en/dashboard/brand/${brandId}/team`);
+  ok(await tm.isVisible("text=Only the owner can change the team."), "only the owner can change the team");
+  const outsider = await page("en-US");
+  await outsider.request.post(B + "/api/auth/register", { data: { name: "Outsider", email: `o${Date.now()}@example.com`, password: "password123" } });
+  const codes = await Promise.all([1, 2, 3].map(async (n) => (await outsider.request.patch(B + `/api/enquiries/${n}`, { data: { read: true } })).status()));
+  ok(codes.every((c) => c === 404), "people outside a brand can't touch its messages");
+  const hook = await v.request.post(B + "/api/telegram/webhook", { data: { message: { text: "/start x", chat: { id: 1 } } } });
+  ok(hook.status() === 403, "Telegram webhook refuses calls without the secret");
+
   // No double-selling, error in the buyer's language
+  await p.goto(B + "/uz/dashboard");
   const res = await p.request.post(B + "/api/orders", { data: { brandId: spot.brandId, x: spot.x, y: spot.y, w: 2, h: 2, lang: "uz" } });
   const body = await res.json();
   ok(res.status() === 409 && !body.error.startsWith("Part of"), "sold units can't be bought again; error is in Uzbek");

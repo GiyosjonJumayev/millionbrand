@@ -1,9 +1,9 @@
-import { notFound, redirect } from "next/navigation";
-import { currentUser } from "@/lib/auth";
-import { brandById, itemsFor, logoUrl } from "@/lib/brands";
+import { itemsFor, logoUrl } from "@/lib/brands";
 import { EditBrand } from "@/components/EditBrand";
+import { BrandTabs } from "@/components/BrandTabs";
 import { langOf } from "@/i18n/server";
-import { href, isLocale } from "@/i18n/config";
+import { isLocale } from "@/i18n/config";
+import { brandPage } from "./guard";
 
 const tr = (s: string) => { try { return JSON.parse(s || "{}"); } catch { return {}; } };
 
@@ -14,12 +14,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/dashboard/brand
 }
 
 export default async function EditPage(props: PageProps<"/[lang]/dashboard/brand/[id]">) {
-  const { lang } = await langOf(props.params);
-  const user = await currentUser();
-  const id = Number((await props.params).id);
-  if (!user) redirect(href(lang, `/login?next=${href(lang, `/dashboard/brand/${id}`)}`));
-  const b = brandById(id);
-  if (!b || (b.user_id !== user.id && user.role !== "admin")) notFound();
+  const { lang, t, brand: b } = await brandPage(props.params);
   const s = JSON.parse(b.socials || "{}");
   const initial = {
     name: b.name, tagline: b.tagline, description: b.description, category: b.category, country: b.country, city: b.city,
@@ -30,5 +25,10 @@ export default async function EditPage(props: PageProps<"/[lang]/dashboard/brand
     i18n: tr(b.i18n),
     rights_confirmed: true,
   };
-  return <EditBrand id={b.id} slug={b.slug} initial={initial} logo={logoUrl(b)} />;
+  return (
+    <>
+      <BrandTabs lang={lang} t={t} id={b.id} active="edit" />
+      <EditBrand id={b.id} slug={b.slug} initial={initial} logo={logoUrl(b)} />
+    </>
+  );
 }

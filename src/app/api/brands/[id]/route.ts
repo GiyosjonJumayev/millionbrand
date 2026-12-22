@@ -2,12 +2,13 @@ import { db, audit } from "@/lib/db";
 import { handle, requireUser, HttpError } from "@/lib/auth";
 import { brandById, saveItems, sanitizeBrand } from "@/lib/brands";
 import { processLogoUpload } from "@/lib/logo";
+import { canManage } from "@/lib/team";
 
 export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/brands/[id]">) => {
   const user = await requireUser();
   const id = Number((await ctx.params).id);
   const brand = brandById(id);
-  if (!brand || (brand.user_id !== user.id && user.role !== "admin")) throw new HttpError(404, "Brand not found.");
+  if (!canManage(user, brand)) throw new HttpError(404, "Brand not found.");
   const form = await req.formData();
   const b = sanitizeBrand(JSON.parse(String(form.get("data") ?? "{}")));
   const d = db();
