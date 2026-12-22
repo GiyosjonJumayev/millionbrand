@@ -52,7 +52,7 @@ export function placementsFor(brandId: number) {
     .all(brandId) as { id: number; x: number; y: number; w: number; h: number; status: string; created_at: string; published_at: string | null }[];
 }
 
-export type SearchOpts = { q?: string; category?: string; country?: string; limit?: number; offset?: number; sort?: "size" | "new" | "name" };
+export type SearchOpts = { q?: string; category?: string; country?: string; city?: string; limit?: number; offset?: number; sort?: "size" | "new" | "name" };
 
 /** Directory search across name, tagline, description, location and products/services. */
 export function searchBrands(o: SearchOpts) {
@@ -69,6 +69,7 @@ export function searchBrands(o: SearchOpts) {
   }
   if (o.category) { where.push("b.category = ?"); args.push(o.category); }
   if (o.country) { where.push("b.country = ?"); args.push(o.country); }
+  if (o.city) { where.push("ulower(b.city) = ?"); args.push(o.city.toLowerCase()); }
   const order = o.sort === "new" ? "b.created_at DESC, b.id DESC" : o.sort === "name" ? "b.name" : "size DESC, b.verified DESC, b.name";
   const sql = `SELECT b.*, COALESCE((SELECT SUM(w*h) FROM placements p WHERE p.brand_id = b.id AND p.status = 'live'),0) size
     FROM brands b WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ? OFFSET ?`;
@@ -88,6 +89,32 @@ export function categoryCounts() {
   return CATEGORIES.map((c) => ({ ...c, n: rows.find((r) => r.category === c.slug)?.n ?? 0 }));
 }
 
+/** Cities with the most live brands, for the wall's city lens and the directory filter. */
+export function topCities(limit = 8) {
+  return db()
+    .prepare("SELECT city, COUNT(*) n FROM brands WHERE status = 'live' AND city != '' GROUP BY ulower(city) ORDER BY n DESC, city LIMIT ?")
+    .all(limit) as { city: string; n: number }[];
+}
+
+export function newestBrands(limit = 6) {
+  return db().prepare("SELECT * FROM brands WHERE status = 'live' ORDER BY created_at DESC, id DESC LIMIT ?").all(limit) as Brand[];
+}
+
+/** One live brand per calendar day, the same for every visitor, rotating through all brands. */
+export function brandOfDay(date = new Date()) {
+  const ids = (db().prepare("SELECT id FROM brands WHERE status = 'live' AND description != '' ORDER BY id").all() as { id: number }[]).map((r) => r.id);
+  if (!ids.length) return null;
+  const day = Math.floor(date.getTime() / 86_400_000);
+  // Multiply by a large prime so neighbouring days are far apart in the list.
+  return brandById(ids[(day * 7919) % ids.length]) ?? null;
+}
+
+export function brandsBySlugs(slugs: string[]) {
+  const list = slugs.filter((x) => /^[a-z0-9-]{1,100}$/.test(x)).slice(0, 100);
+  if (!list.length) return [];
+  return db().prepare(`SELECT * FROM brands WHERE status = 'live' AND slug IN (${list.map(() => "?").join(",")})`).all(...list) as Brand[];
+}
+
 export function countries() {
   return (db().prepare("SELECT DISTINCT country FROM brands WHERE status = 'live' AND country != '' ORDER BY country").all() as { country: string }[]).map((r) => r.country);
 }
@@ -96,7 +123,7 @@ export function countries() {
 export function wallData() {
   const live = db()
     .prepare(
-      `SELECT p.id, p.x, p.y, p.w, p.h, b.id brandId, b.slug, b.name, b.color, b.logo_version v, b.category
+      `SELECT p.id, p.x, p.y, p.w, p.h, b.id brandId, b.slug, b.name, b.color, b.logo_version v, b.category, b.city
        FROM placements p JOIN brands b ON b.id = p.brand_id WHERE p.status = 'live' AND b.status = 'live'`
     )
     .all();

@@ -86,6 +86,36 @@ try {
   const body = await res.json();
   ok(res.status() === 409 && !body.error.startsWith("Part of"), "sold units can't be bought again; error is in Uzbek");
 
+  // Visitor features (phase 2)
+  const w = await page("en-US");
+  await w.goto(B + "/en");
+  ok(await w.waitForSelector("text=Welcome to the wall", { timeout: 5000 }).then(() => true, () => false), "first visit shows a short hint on the wall");
+  await w.click("button:has-text('Got it')");
+  await w.reload(); await w.waitForTimeout(800);
+  ok(!(await w.isVisible("text=Welcome to the wall")), "the hint stays closed after that");
+  ok(await w.isVisible("text=Brand of the day"), "home page shows a brand of the day");
+  const lensBtn = w.locator("[role=toolbar] button", { hasText: "Food & drink" });
+  await lensBtn.click();
+  ok((await lensBtn.getAttribute("aria-pressed")) === "true", "category lens highlights one category on the wall");
+  await w.goto(B + "/en/b/silk-road-coffee");
+  await w.click("button:has-text('Save')");
+  ok((await w.getAttribute("button[aria-pressed]", "aria-pressed")) === "true", "a brand can be saved");
+  await w.goto(B + "/en/saved");
+  await w.waitForSelector("text=Silk Road Coffee");
+  ok(true, "saved brands are listed on the Saved page");
+  await w.goto(B + "/en/b/silk-road-coffee");
+  const ld = await w.locator("script[type='application/ld+json']").textContent();
+  ok(JSON.parse(ld)["@type"] === "LocalBusiness", "brand pages carry structured data for search engines");
+  await w.click("a:has-text('Show on the wall')");
+  await w.waitForURL("**/en?at=silk-road-coffee**");
+  ok(true, "'Show on the wall' opens the wall at the brand");
+  const sm = await w.request.get(B + "/sitemap.xml");
+  const smText = await sm.text();
+  ok(sm.status() === 200 && smText.includes("/ru/b/silk-road-coffee"), "sitemap lists brand pages in every language");
+  await w.goto(B + "/en/brands?city=Samarkand");
+  const cities = await w.locator("a.card").allTextContents();
+  ok(cities.length > 0 && cities.every((c) => c.includes("Samarkand")), "directory filters by city");
+
   ok(errors.length === 0, "no errors in the browser" + (errors.length ? `: ${errors.join("; ")}` : ""));
 } finally {
   await browser.close();

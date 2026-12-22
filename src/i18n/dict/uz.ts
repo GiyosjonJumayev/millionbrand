@@ -7,6 +7,7 @@ const uz: Dict = {
     tagline: "Kashf eting. Bog‘laning. O‘sing.",
   },
   nav: {
+    saved: "Saqlanganlar",
     search: "Brendlar, mahsulotlar, shaharlarni qidirish",
     searchLabel: "Brendlarni qidirish",
     directory: "Katalog",
@@ -37,6 +38,12 @@ const uz: Dict = {
     sample: "Ushbu demodagi brendlar to‘qima namunalardir.",
   },
   wall: {
+    lens: "Devorda ajratib ko‘rsatish",
+    everything: "Hammasi",
+    cityLens: "Shahar",
+    hintTitle: "Devorga xush kelibsiz",
+    hint: "Siljitish uchun torting, kattalashtirish uchun g‘ildirakni aylantiring yoki ikki barmoq bilan cho‘zing. Sahifasini ochish uchun istalgan logotipni bosing.",
+    hintOk: "Tushunarli",
     aria: "Interaktiv logotiplar devori. Surish uchun torting, kattalashtirish uchun aylantiring yoki ikki barmoq bilan cho‘zing, siljitish uchun strelkalar, plyus va minus bilan masshtab.",
     loading: "Devor yuklanmoqda…",
     units: "{n} birlik · ochish uchun bosing",
@@ -48,6 +55,9 @@ const uz: Dict = {
     show: "Ko‘rsatish",
   },
   home: {
+    brandOfDay: "Kun brendi",
+    newest: "Devorda yangi",
+    seeAll: "Barchasini ko‘rish",
     title: "Bitta devor. Million brend.",
     lead: "Kattalashtiring, suring va istalgan logotipni bosib, uning ortidagi biznes bilan tanishing. Devordan joy — {price} dan.",
     brandsLive: "Devordagi brendlar",
@@ -103,6 +113,11 @@ const uz: Dict = {
     media: "Media va ko‘ngilochar",
   },
   brand: {
+    save: "Saqlash",
+    saved: "Saqlangan",
+    share: "Ulashish",
+    copied: "Havola nusxalandi",
+    showOnWall: "Devorda ko‘rsatish",
     preview: "Bu oldindan ko‘rish. Joylashuv tasdiqlangach, sahifangiz hammaga ochiladi.",
     verified: "Tasdiqlangan biznes",
     edit: "Tahrirlash",
@@ -135,6 +150,8 @@ const uz: Dict = {
     reported: "Rahmat. Jamoamiz bu brendni tekshiradi.",
   },
   directory: {
+    city: "Shahar",
+    allCities: "Barcha shaharlar",
     title: "Brendlar katalogi",
     results: "«{q}» bo‘yicha natijalar",
     count: "{n} ta brend",
@@ -374,6 +391,17 @@ const uz: Dict = {
     title: "Bu sahifa devorda yo‘q",
     text: "Brend ko‘chgan yoki havola noto‘g‘ri bo‘lishi mumkin.",
     back: "Devorga qaytish",
+  },
+  saved: {
+    title: "Saqlangan brendlar",
+    lead: "Saqlagan brendlaringiz shu qurilmada turadi.",
+    emptyTitle: "Hali hech narsa saqlanmagan",
+    emptyText: "Istalgan brend sahifasida “Saqlash”ni bosing, u shu yerda paydo bo‘ladi.",
+    browse: "Katalogni ochish",
+    remove: "Olib tashlash",
+  },
+  a11y: {
+    skip: "Asosiy mazmunga o‘tish",
   },
   errors: {
     "Please sign in first.": "Avval hisobingizga kiring.",

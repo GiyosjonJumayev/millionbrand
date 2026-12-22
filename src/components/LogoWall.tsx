@@ -5,7 +5,9 @@ import { GRID } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { fill, num } from "@/i18n/config";
 
-export type WallItem = { id: number; x: number; y: number; w: number; h: number; brandId: number; slug: string; name: string; color: string; v: number; category: string };
+export type WallItem = { id: number; x: number; y: number; w: number; h: number; brandId: number; slug: string; name: string; color: string; v: number; category: string; city?: string };
+/** Highlights brands of one category and/or city; the rest fade. */
+export type Lens = { category?: string; city?: string } | null;
 export type Rect = { x: number; y: number; w: number; h: number };
 export type WallHandle = { flyTo: (r: Rect, pulse?: boolean) => void; reload: () => void };
 
@@ -22,6 +24,7 @@ type Props = {
   initialSpan?: number;
   /** Centre the first view on this area. */
   focus?: Rect | null;
+  lens?: Lens;
 };
 
 const BUCKET = 25; // spatial index cell, in units
@@ -33,7 +36,7 @@ const MIN_SCALE = 0.25, MAX_SCALE = 48;
  * - Level of detail: tiny placements draw as colour, larger ones load their logo image on demand.
  */
 export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
-  { mode = "browse", size = { w: 10, h: 10 }, selection, onSelect, onOpen, previewLogo, className, initialSpan = 200, focus },
+  { mode = "browse", size = { w: 10, h: 10 }, selection, onSelect, onOpen, previewLogo, className, initialSpan = 200, focus, lens },
   ref
 ) {
   const { lang, t } = useI18n();
@@ -52,8 +55,8 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
   const [hover, setHover] = useState<{ item: WallItem; x: number; y: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [zoomPct, setZoomPct] = useState(100);
-  const props = useRef({ mode, size, selection, onSelect, onOpen });
-  props.current = { mode, size, selection, onSelect, onOpen };
+  const props = useRef({ mode, size, selection, onSelect, onOpen, lens });
+  props.current = { mode, size, selection, onSelect, onOpen, lens };
 
   const draw = useCallback(() => {
     cancelAnimationFrame(raf.current);
@@ -140,7 +143,10 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
     for (const r of data.current.held) if (r.x < vis.x1 && r.x + r.w > vis.x0 && r.y < vis.y1 && r.y + r.h > vis.y0) ctx.fillRect(sx(r.x), sy(r.y), r.w * s, r.h * s);
 
     // Live brands
+    const ln = props.current.lens;
+    const inLens = (it: WallItem) => !ln || ((!ln.category || it.category === ln.category) && (!ln.city || (it.city ?? "").toLowerCase() === ln.city.toLowerCase()));
     for (const it of itemsIn(vis.x0, vis.y0, vis.x1, vis.y1)) {
+      ctx.globalAlpha = inLens(it) ? 1 : 0.12;
       const X = sx(it.x), Y = sy(it.y), w = it.w * s, h = it.h * s;
       const img = w >= 7 ? image(it) : null;
       if (img) {
@@ -155,6 +161,7 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
       }
       if (w >= 14) { ctx.strokeStyle = "rgba(11,18,32,.08)"; ctx.strokeRect(X + 0.5, Y + 0.5, w - 1, h - 1); }
     }
+    ctx.globalAlpha = 1;
 
     // Board border
     ctx.strokeStyle = "#b9c3d6";
@@ -326,7 +333,7 @@ export const LogoWall = forwardRef<WallHandle, Props>(function LogoWall(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => { draw(); }, [selection, mode, size, draw]);
+  useEffect(() => { draw(); }, [selection, mode, size, lens, draw]);
   useEffect(() => {
     if (!previewLogo) { preview.current = null; draw(); return; }
     const img = new Image();
