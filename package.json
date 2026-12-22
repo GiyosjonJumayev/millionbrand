@@ -26,6 +26,7 @@
     "test:translate": "node tests/translate.mjs",
     "test:assist": "node tests/assist.mjs",
     "test:ads": "node tests/ads.mjs",
+    "test:digest": "node tests/digest.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {

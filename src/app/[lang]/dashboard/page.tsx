@@ -66,6 +66,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
             {t.growth.inviteTitle}
             {credit > 0 && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">{money(credit, INTL[lang])}</span>}
           </Link>
+          <Link href={href(lang, "/dashboard/digest")} className="btn btn-ghost">{t.digest.link}</Link>
           <Link href={href(lang, "/dashboard/security")} className="btn btn-ghost">{t.security.link}</Link>
           <Link href={href(lang, "/advertise")} className="btn btn-primary">{d.buyMore}</Link>
         </div>

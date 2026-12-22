@@ -570,6 +570,10 @@ function migrate(db: Database.Database) {
     views INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0)`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_ad_target ON ad_slots(kind, target, status, ends_at)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_ad_brand ON ad_slots(brand_id)");
+  // Weekly summary for owners: on by default, with a private link to switch it off.
+  if (!has("users", "digest")) addCol("ALTER TABLE users ADD COLUMN digest TEXT NOT NULL DEFAULT 'weekly'");
+  if (!has("users", "digest_sent_at")) addCol("ALTER TABLE users ADD COLUMN digest_sent_at TEXT");
+  if (!has("users", "digest_token")) addCol("ALTER TABLE users ADD COLUMN digest_token TEXT");
   if (!has("brands", "auto_translate")) addCol("ALTER TABLE brands ADD COLUMN auto_translate INTEGER NOT NULL DEFAULT 1");
 
   // Messages sent before leads existed become leads too, once.
