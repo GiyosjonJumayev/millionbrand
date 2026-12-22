@@ -40,14 +40,14 @@ export function connectChat(token: string, chatId: string) {
 }
 
 /** Sends a message to everyone who manages a brand and has Telegram connected, in their language. */
-export async function notifyBrandTeam(brandId: number, message: (lang: string) => string) {
+export async function notifyBrandTeam(brandId: number, message: (lang: string) => string, only?: (u: { lead_alerts: string }) => boolean) {
   const people = db()
     .prepare(
-      `SELECT DISTINCT u.telegram_chat_id chat, u.lang FROM users u
+      `SELECT DISTINCT u.telegram_chat_id chat, u.lang, u.lead_alerts FROM users u
        WHERE u.telegram_chat_id IS NOT NULL AND (u.id = (SELECT user_id FROM brands WHERE id = ?) OR u.id IN (SELECT user_id FROM brand_members WHERE brand_id = ?))`
     )
-    .all(brandId, brandId) as { chat: string; lang: string }[];
-  await Promise.all(people.map((p) => sendTelegram(p.chat, message(p.lang))));
+    .all(brandId, brandId) as { chat: string; lang: string; lead_alerts: string }[];
+  await Promise.all(people.filter((p) => !only || only(p)).map((p) => sendTelegram(p.chat, message(p.lang))));
 }
 
 // ---------- Sign in with Telegram ----------

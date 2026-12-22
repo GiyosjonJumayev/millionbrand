@@ -143,7 +143,7 @@ export function countries() {
 }
 
 /** Everything the wall needs: live placements with brand info, plus held areas drawn as taken. */
-const EVENT_TYPES = new Set(["impression", "wall_click", "profile_view", "website_click", "contact_click"]);
+const EVENT_TYPES = new Set(["impression", "wall_click", "profile_view", "website_click", "contact_click", "whatsapp_click", "call_click", "map_click"]);
 
 export function track(brandIds: number[], type: string) {
   if (!EVENT_TYPES.has(type)) throw new HttpError(400, "Unknown event.");

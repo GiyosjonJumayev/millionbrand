@@ -8,6 +8,7 @@ import { analyticsFor, logoUrl, placementsFor } from "@/lib/brands";
 import { managedBrands } from "@/lib/team";
 import { TelegramConnect } from "@/components/TelegramConnect";
 import { hasRealEmail, telegramEnabled } from "@/lib/telegram";
+import { newLeadCount } from "@/lib/leads";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
 import { langOf } from "@/i18n/server";
@@ -35,10 +36,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
   releaseExpired();
   const sp = await props.searchParams;
   const brands = managedBrands(user.id);
-  const unread = (db().prepare(
-    `SELECT COUNT(*) n FROM enquiries e JOIN brands b ON b.id = e.brand_id
-     WHERE e.read_at IS NULL AND (b.user_id = ? OR b.id IN (SELECT brand_id FROM brand_members WHERE user_id = ?))`
-  ).get(user.id, user.id) as { n: number }).n;
+  const unread = newLeadCount(user.id);
   const tg = db().prepare("SELECT telegram_chat_id FROM users WHERE id = ?").get(user.id) as { telegram_chat_id: string | null };
   const orders = db().prepare(
     `SELECT o.*, b.name brand, p.w, p.h FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
@@ -61,8 +59,8 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={href(lang, "/dashboard/inbox")} className="btn btn-ghost">
-            {t.owner.inbox}
-            {unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">{fill(t.owner.unread, { n: unread })}</span>}
+            {t.leads.title}
+            {unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white" data-testid="new-leads">{fill(t.leads.newN, { n: unread })}</span>}
           </Link>
           <Link href={href(lang, "/dashboard/invite")} className="btn btn-ghost">
             {t.growth.inviteTitle}
