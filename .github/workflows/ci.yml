@@ -50,6 +50,7 @@ jobs:
           npm run test:revenue
           npm run test:launch
           npm run test:pages
+          npm run test:builder
           npm run test:telegram
           npm run test:leads
           npm run test:map

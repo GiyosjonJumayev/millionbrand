@@ -14,6 +14,7 @@ export type Brand = {
   verified: number; featured: number; featured_until?: string | null; status: string; is_sample: number; created_at: string;
   main_lang: string; i18n: string;
   cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null; lat?: number | null; lng?: number | null; orders_on?: number; auto_translate?: number;
+  pro_until?: string | null; page_design?: string;
   /** 0: made by its owner. 1: a free starter page nobody has claimed yet. 2: a starter page its owner claimed. */
   listing?: number; claimed_at?: string | null;
 };
@@ -87,7 +88,7 @@ export function searchBrands(o: SearchOpts) {
   if (o.verified) where.push("b.verified = 1");
   if (o.photos) where.push("EXISTS (SELECT 1 FROM brand_photos ph WHERE ph.brand_id = b.id)");
   if (o.city) { where.push("ulower(b.city) = ?"); args.push(o.city.toLowerCase()); }
-  const order = o.sort === "new" ? "(b.listing = 1), COALESCE(b.claimed_at, b.created_at) DESC, b.id DESC" : o.sort === "name" ? "b.name" : "(b.listing = 1), (COALESCE(b.plus_until, '') > datetime('now')) DESC, size DESC, b.verified DESC, b.name";
+  const order = o.sort === "new" ? "(b.listing = 1), COALESCE(b.claimed_at, b.created_at) DESC, b.id DESC" : o.sort === "name" ? "b.name" : "(b.listing = 1), (MAX(COALESCE(b.plus_until, ''), COALESCE(b.pro_until, '')) > datetime('now')) DESC, size DESC, b.verified DESC, b.name";
   const sql = `SELECT b.*, COALESCE((SELECT SUM(w*h) FROM placements p WHERE p.brand_id = b.id AND p.status = 'live'),0) size
     FROM brands b WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ? OFFSET ?`;
   const rows = db().prepare(sql).all(...args, o.limit ?? 24, o.offset ?? 0) as (Brand & { size: number })[];
@@ -102,6 +103,13 @@ export function featuredBrands(limit = 8) {
        ORDER BY (featured_until > datetime('now')) DESC, verified DESC, id LIMIT ?`
     )
     .all(limit) as Brand[];
+}
+
+/** Up to three brands with a featured week running, for the foot of free pages. Never a competitor of the page's owner. */
+export function promotedBeside(b: Pick<Brand, "id" | "category">, limit = 3) {
+  return db().prepare(
+    `SELECT * FROM brands WHERE status = 'live' AND listing != 1 AND featured_until > datetime('now') AND category != ? AND id != ? ORDER BY RANDOM() LIMIT ?`
+  ).all(b.category, b.id, limit) as Brand[];
 }
 
 /** Live brands per business type. `joined` leaves out unclaimed starter pages, which are never on the wall. */
@@ -156,7 +164,7 @@ export function countries() {
 }
 
 /** Everything the wall needs: live placements with brand info, plus held areas drawn as taken. */
-const EVENT_TYPES = new Set(["impression", "wall_click", "profile_view", "website_click", "contact_click", "whatsapp_click", "call_click", "map_click"]);
+const EVENT_TYPES = new Set(["impression", "wall_click", "profile_view", "website_click", "contact_click", "whatsapp_click", "call_click", "map_click", "telegram_click", "link_click"]);
 
 export function track(brandIds: number[], type: string) {
   if (!EVENT_TYPES.has(type)) throw new HttpError(400, "Unknown event.");

@@ -19,6 +19,7 @@
     "test:revenue": "node tests/revenue.mjs",
     "test:launch": "node tests/launch.mjs",
     "test:pages": "node tests/pages.mjs",
+    "test:builder": "node tests/builder.mjs",
     "test:telegram": "node tests/telegram.mjs",
     "test:leads": "node tests/leads.mjs",
     "test:map": "node tests/map.mjs",

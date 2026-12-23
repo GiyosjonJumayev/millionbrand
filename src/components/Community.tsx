@@ -22,7 +22,7 @@ export function CopyCode({ code }: { code: string }) {
   const { t } = useI18n();
   const [done, setDone] = useState(false);
   return (
-    <button type="button" className="rounded-lg border border-dashed border-brand-600 bg-white px-3 py-1.5 font-mono text-sm font-bold text-brand-700"
+    <button type="button" className="rounded-lg border border-dashed border-brand-600 surface px-3 py-1.5 font-mono text-sm font-bold text-brand-700"
       onClick={() => { navigator.clipboard?.writeText(code); setDone(true); setTimeout(() => setDone(false), 1500); }}>
       {code} <span className="ml-1 font-sans text-xs font-medium text-muted">{done ? t.growth.copied : t.growth.copy}</span>
     </button>

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { activateAd, cancelAd, hasHeldAd, holdAd, releaseAd, type AdKind } from "./ads";
 import { db, audit } from "./db";
 import { HttpError } from "./auth";
-import { LAUNCH_BOOST_CENTS, REFERRAL_CREDIT_CENTS, SPOTLIGHT_MAX_DAYS, centsToUzs } from "./config";
+import { LAUNCH_BOOST_CENTS, PLAN_DAYS, type PlanPeriod, REFERRAL_CREDIT_CENTS, SPOTLIGHT_MAX_DAYS, centsToUzs } from "./config";
 
 /*
  * Growth: account credit (from referrals), partner promo codes, and upgrades
@@ -11,7 +11,7 @@ import { LAUNCH_BOOST_CENTS, REFERRAL_CREDIT_CENTS, SPOTLIGHT_MAX_DAYS, centsToU
 
 export type OrderRow = {
   id: number; user_id: number; placement_id: number; units: number; amount_cents: number; amount_uzs: number;
-  status: string; kind: "placement" | "featured" | "sponsor" | "spotlight" | "plus" | "ad"; meta: string; list_cents: number | null;
+  status: string; kind: "placement" | "featured" | "sponsor" | "spotlight" | "plus" | "pro" | "ad"; meta: string; list_cents: number | null;
   promo_code: string | null; discount_cents: number; credit_cents: number; expires_at: string | null;
 };
 
@@ -241,6 +241,9 @@ export function undoLaunchBoost(o: OrderRow, brandId: number) {
     db().prepare("UPDATE brands SET featured_until = datetime(featured_until, '-7 days') WHERE id = ? AND featured_until IS NOT NULL").run(brandId);
 }
 
+/** Days a page plan order paid for. Orders from before monthly plans were all for a year. */
+const planDays = (meta: string) => PLAN_DAYS[(JSON.parse(meta || "{}") as { period?: PlanPeriod }).period ?? "year"] ?? PLAN_DAYS.year;
+
 /** Gives the buyer what the upgrade order paid for. */
 export function activateUpgrade(o: OrderRow) {
   const d = db();
@@ -268,9 +271,20 @@ export function activateUpgrade(o: OrderRow) {
       try { holdAd(o.id, m.brandId, m.adKind, m.target, m.weeks); } catch { audit(o.user_id, "ad_taken_needs_refund", "order", o.id, { target: m.target }); return; }
     }
     activateAd(o.id);
-  } else if (o.kind === "plus") {
-    // A year of Page Plus per order, added on top of any time left.
-    d.prepare(`UPDATE brands SET plus_until = datetime(MAX(COALESCE(plus_until, datetime('now')), datetime('now')), '+365 days') WHERE id = ?`).run(meta.brandId);
+  } else if (o.kind === "plus" || o.kind === "pro") {
+    // The paid time goes on top of any time left. While Page Pro runs, unused Page Plus time waits for it to end.
+    const days = `+${planDays(o.meta)} days`;
+    const add = (col: "plus_until" | "pro_until") =>
+      d.prepare(`UPDATE brands SET ${col} = datetime(MAX(COALESCE(${col}, datetime('now')), datetime('now')), ?), plan_reminded = NULL WHERE id = ?`).run(days, meta.brandId);
+    if (o.kind === "pro") {
+      const waits = d.prepare("UPDATE brands SET plus_until = datetime(plus_until, ?) WHERE id = ? AND plus_until > datetime('now')").run(days, meta.brandId).changes > 0;
+      d.prepare("UPDATE orders SET meta = ? WHERE id = ?").run(JSON.stringify({ ...meta, plusWaits: waits }), o.id);
+      add("pro_until");
+    } else {
+      // Page Plus bought while Page Pro runs starts when Page Pro ends.
+      d.prepare("UPDATE brands SET plus_until = pro_until WHERE id = ? AND pro_until > datetime('now') AND COALESCE(plus_until, '') < pro_until").run(meta.brandId);
+      add("plus_until");
+    }
   }
 }
 
@@ -283,7 +297,12 @@ export function undoUpgrade(o: OrderRow) {
   else if (o.kind === "sponsor") d.prepare("UPDATE sponsorships SET status = 'cancelled' WHERE order_id = ?").run(o.id);
   else if (o.kind === "spotlight") d.prepare("UPDATE spotlights SET status = 'cancelled' WHERE order_id = ?").run(o.id);
   else if (o.kind === "ad") cancelAd(o.id);
-  else if (o.kind === "plus") d.prepare("UPDATE brands SET plus_until = datetime(plus_until, '-365 days') WHERE id = ? AND plus_until IS NOT NULL").run(meta.brandId);
+  else if (o.kind === "plus" || o.kind === "pro") {
+    const days = `-${planDays(o.meta)} days`;
+    const back = (col: "plus_until" | "pro_until") => d.prepare(`UPDATE brands SET ${col} = datetime(${col}, ?) WHERE id = ? AND ${col} IS NOT NULL`).run(days, meta.brandId);
+    back(o.kind === "pro" ? "pro_until" : "plus_until");
+    if (o.kind === "pro" && (meta as { plusWaits?: boolean }).plusWaits) back("plus_until");
+  }
 }
 
 /** The current sponsor of each category. */

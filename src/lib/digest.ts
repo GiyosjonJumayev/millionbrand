@@ -14,7 +14,7 @@ import { fill, isLocale, num, type Locale } from "@/i18n/config";
  * at the bottom of every summary.
  */
 
-const CONTACTS = ["website_click", "contact_click", "whatsapp_click", "call_click", "map_click"];
+const CONTACTS = ["website_click", "contact_click", "whatsapp_click", "call_click", "map_click", "telegram_click", "link_click"];
 
 export type BrandWeek = {
   id: number; name: string; slug: string;

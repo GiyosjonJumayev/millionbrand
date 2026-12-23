@@ -94,7 +94,7 @@ export async function translateTexts(from: string, texts: string[], to: Locale):
   return stored;
 }
 
-type Row = { id: number; main_lang: string; tagline: string; description: string; i18n: string; auto_translate: number };
+type Row = { id: number; main_lang: string; tagline: string; description: string; i18n: string; auto_translate: number; page_design: string };
 const own = (i18n: string, lang: string, field: string) => {
   try { return !!(JSON.parse(i18n || "{}")[lang]?.[field]); } catch { return false; }
 };
@@ -104,8 +104,15 @@ function textsFor(b: Row, lang: Locale) {
   const out: string[] = [];
   if (b.tagline && !own(b.i18n, lang, "tagline")) out.push(b.tagline);
   if (b.description && !own(b.i18n, lang, "description")) out.push(b.description);
-  const sections = db().prepare("SELECT title, body FROM brand_sections WHERE brand_id = ?").all(b.id) as { title: string; body: string }[];
-  for (const s of sections) out.push(s.title, s.body);
+  const sections = db().prepare("SELECT kind, title, body, data FROM brand_sections WHERE brand_id = ?").all(b.id) as { kind: string; title: string; body: string; data: string }[];
+  for (const s of sections) {
+    const d = JSON.parse(s.data || "{}") as { label?: string; items?: { title: string; text: string }[] };
+    out.push(s.title, s.body, d.label ?? "");
+    // People's names in a team stay as they are.
+    for (const i of d.items ?? []) out.push(s.kind === "team" ? "" : i.title, i.text);
+  }
+  const design = JSON.parse(b.page_design || "{}") as { buttons?: { label: string }[]; notice?: { text: string; label: string } };
+  out.push(...(design.buttons ?? []).map((x) => x.label), design.notice?.text ?? "", design.notice?.label ?? "");
   const items = db().prepare("SELECT name, description, grp, i18n FROM products_services WHERE brand_id = ?").all(b.id) as { name: string; description: string; grp: string; i18n: string }[];
   for (const i of items) {
     if (!own(i.i18n, lang, "name")) out.push(i.name);
@@ -125,7 +132,7 @@ export function autoTranslateBrand(id: number): Promise<number> {
   const prev = locks.get(id) ?? Promise.resolve();
   const run = prev.catch(() => undefined).then(async () => {
     if (!aiOn()) return 0;
-    const b = db().prepare("SELECT id, main_lang, tagline, description, i18n, auto_translate FROM brands WHERE id = ?").get(id) as Row | undefined;
+    const b = db().prepare("SELECT id, main_lang, tagline, description, i18n, auto_translate, page_design FROM brands WHERE id = ?").get(id) as Row | undefined;
     if (!b || !b.auto_translate) return 0;
     let n = 0;
     for (const lang of LOCALES) {
