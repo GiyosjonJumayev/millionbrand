@@ -55,8 +55,10 @@ CREATE TABLE placements (
   w INT NOT NULL CHECK (w BETWEEN 1 AND 200), h INT NOT NULL CHECK (h BETWEEN 1 AND 200),
   CHECK (x + w <= 1000 AND y + h <= 1000),
   status TEXT NOT NULL CHECK (status IN ('reserved','in_review','live','rejected','expired','cancelled')),
-  expires_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), published_at TIMESTAMPTZ
+  expires_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), published_at TIMESTAMPTZ,
+  free BOOLEAN NOT NULL DEFAULT false, free_note TEXT NOT NULL DEFAULT '', given_by BIGINT  -- a spot an admin gave away: no order
 );
+CREATE UNIQUE INDEX placements_one_free ON placements(brand_id) WHERE free AND status = 'live';
 
 -- Belt and braces: Postgres can also forbid overlapping active rectangles directly.
 -- CREATE EXTENSION btree_gist;
@@ -123,4 +125,10 @@ CREATE TABLE enquiries (
 CREATE TABLE audit_log (
   id BIGSERIAL PRIMARY KEY, actor_id BIGINT, action TEXT NOT NULL, entity TEXT NOT NULL, entity_id BIGINT,
   data JSONB NOT NULL DEFAULT '{}', created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Private links that pass a brand an admin entered to its real owner
+CREATE TABLE brand_handovers (
+  token_hash TEXT PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, from_user BIGINT NOT NULL REFERENCES users(id),
+  expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

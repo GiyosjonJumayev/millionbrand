@@ -29,6 +29,7 @@
     "test:digest": "node tests/digest.mjs",
     "test:places": "node tests/places.mjs",
     "test:account": "node tests/account.mjs",
+    "test:gifts": "node tests/gifts.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {
