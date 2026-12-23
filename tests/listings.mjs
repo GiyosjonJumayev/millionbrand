@@ -103,12 +103,13 @@ try {
   ok((await up({ text: "Foo;Bar\n1;2" })).error?.match(/column names|ustun nomlari/), "a list without a name column gets a clear message");
   ok((await up({})).status === 400, "an empty form is refused");
   for (const l of ["uz", "ru", "en"]) {
-    const c = await ctx({ cookie: "" });
-    await c.post("/api/auth/login", { data: { email: "admin@millionbrands.test", password: process.env.ADMIN_PASSWORD ?? "admin1234" } });
-    const st = await c.storageState();
-    const lc = await request.newContext({ baseURL: B, storageState: { ...st, cookies: [...st.cookies.filter((x) => x.name !== "lang"), { name: "lang", value: l, domain: "localhost", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }] } });
+    const { cookies, origins } = await admin.storageState();
+    const lc = await request.newContext({ baseURL: B, storageState: { origins, cookies: [...cookies.filter((x) => x.name !== "mb_lang"), { name: "mb_lang", value: l, domain: "localhost", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }] } });
     const tpl = await lc.get("/api/admin/listings/template");
-    const r = await up({ file: file("t.csv", await tpl.body()) });
+    const body = await tpl.text();
+    ok(body.includes({ uz: "Nomi", ru: "Название", en: "Name" }[l]), `the empty list is in the reader's language (${l})`);
+    // Other suites on the same server may hold brands with the example's phone or website.
+    const r = await up({ file: file("t.csv", Buffer.from(body.replace("+998 90 000 00 00", "+998 90 765 43 21").replace(/example\.com/g, `tpl-${u}.uz`))) });
     ok(tpl.ok() && r.total === 1 && r.add === 1 && r.issues.length === 0, `the empty list (${l}) can be uploaded as it is`, r);
   }
 
