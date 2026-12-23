@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { localize, logoUrl, type Brand } from "@/lib/brands";
+import { isUnclaimed, localize, logoUrl, type Brand } from "@/lib/brands";
 import { href, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict/en";
 import { Verified } from "./Verified";
@@ -23,14 +23,15 @@ export function BrandCard({ b, lang, t, offer, sponsor, adHref }: { b: Brand; la
           {b.verified ? <Verified label={t.brand.verified} /> : null}
         </div>
         <div className="text-sm text-muted">{(t.categories as Record<string, string>)[b.category] ?? b.category}{b.city ? ` · ${b.city}` : ""}</div>
-        {(offer || sponsor || adHref) && (
+        {(offer || sponsor || adHref || isUnclaimed(b)) && (
           <div className="mt-1 flex gap-1.5">
+            {isUnclaimed(b) && <span className="rounded-full bg-paper px-2 py-0.5 text-xs font-semibold text-muted" data-testid="unclaimed-tag">{t.listings.badge}</span>}
             {adHref && <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-bold text-white">{t.ads.label}</span>}
             {sponsor && <span className="rounded-full bg-sun px-2 py-0.5 text-xs font-bold text-ink">{t.growth.sponsored}</span>}
             {offer && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{t.growth.offerBadge}</span>}
           </div>
         )}
-        <p className="mt-1 line-clamp-2 text-[15px] text-ink/80">{tagline}</p>
+        <p className="mt-1 line-clamp-2 text-[15px] text-ink/80">{tagline || (isUnclaimed(b) ? b.address : "")}</p>
       </div>
     </Go>
   );

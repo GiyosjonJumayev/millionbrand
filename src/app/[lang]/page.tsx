@@ -31,7 +31,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
   const newest = newestBrands(6);
   const today = brandOfDay();
   const todayText = today ? localize(today, lang) : null;
-  const cities = topCities(6);
+  const cities = topCities(6, true);
   const cats = categoryCounts();
   const soldPct = (s.sold / s.total) * 100;
   const step = priceStep(s.sold);
@@ -58,7 +58,7 @@ export default async function Home(props: PageProps<"/[lang]">) {
       </section>
 
       <section id="wall" aria-label={h.wallLabel} className="border-b border-line">
-        <Suspense><WallExplorer categories={cats} cities={cities} /></Suspense>
+        <Suspense><WallExplorer categories={categoryCounts(true)} cities={cities} /></Suspense>
       </section>
 
       {hunt && <HuntBanner huntId={hunt.id} name={hunt.name} hints={hunt.hints} ends={hunt.ends_at} />}

@@ -27,8 +27,9 @@ function reach() {
   const d = db();
   const views = (d.prepare("SELECT COALESCE(SUM(count),0) n FROM analytics_events WHERE type = 'impression' AND day >= date('now','-30 days')").get() as { n: number }).n;
   const messages = (d.prepare("SELECT COUNT(*) n FROM enquiries").get() as { n: number }).n;
-  const brands = (d.prepare("SELECT COUNT(*) n FROM brands WHERE status = 'live'").get() as { n: number }).n;
-  return { views, messages, brands };
+  const brands = (d.prepare("SELECT COUNT(*) n FROM brands WHERE status = 'live' AND listing != 1").get() as { n: number }).n;
+  const starters = (d.prepare("SELECT COUNT(*) n FROM brands WHERE status = 'live' AND listing = 1").get() as { n: number }).n;
+  return { views, messages, brands, starters };
 }
 
 export default async function Business(props: PageProps<"/[lang]/business">) {
@@ -101,6 +102,18 @@ export default async function Business(props: PageProps<"/[lang]/business">) {
           </div>
         </div>
       </section>
+
+      {r.starters > 0 && (
+        <section className="wrap pt-16" data-testid="find-yours">
+          <div className="card flex flex-wrap items-center gap-x-8 gap-y-4 p-6">
+            <div className="min-w-0 flex-1 basis-80">
+              <h2 className="font-display text-2xl font-bold">{t.listings.bizTitle}</h2>
+              <p className="mt-1 text-muted">{t.listings.bizText}</p>
+            </div>
+            <Link href={href(lang, "/brands")} className="btn btn-ghost">{t.listings.bizBtn}</Link>
+          </div>
+        </section>
+      )}
 
       <section className="wrap grid gap-12 py-16 lg:grid-cols-2">
         <div>

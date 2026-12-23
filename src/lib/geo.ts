@@ -41,14 +41,15 @@ function spread(id: number): [number, number] {
   return [Math.sin(a) * r, Math.cos(a) * r];
 }
 
-export type Point = { id: number; slug: string; name: string; category: string; city: string; lat: number; lng: number; exact: boolean; logo: string; km?: number };
+export type Point = { id: number; slug: string; name: string; category: string; city: string; lat: number; lng: number; exact: boolean; logo: string; km?: number; unclaimed?: boolean };
 
-export function brandPoint(b: Pick<Brand, "id" | "slug" | "name" | "category" | "city" | "logo_version"> & { lat?: number | null; lng?: number | null }): Point | null {
-  if (b.lat != null && b.lng != null) return { id: b.id, slug: b.slug, name: b.name, category: b.category, city: b.city, lat: b.lat, lng: b.lng, exact: true, logo: logoUrl(b) };
+export function brandPoint(b: Pick<Brand, "id" | "slug" | "name" | "category" | "city" | "logo_version"> & { lat?: number | null; lng?: number | null; listing?: number }): Point | null {
+  const unclaimed = b.listing === 1 || undefined;
+  if (b.lat != null && b.lng != null) return { id: b.id, slug: b.slug, name: b.name, category: b.category, city: b.city, lat: b.lat, lng: b.lng, exact: true, logo: logoUrl(b), unclaimed };
   const c = cityPoint(b.city || "");
   if (!c) return null;
   const [dy, dx] = spread(b.id);
-  return { id: b.id, slug: b.slug, name: b.name, category: b.category, city: b.city, lat: c[0] + dy, lng: c[1] + dx, exact: false, logo: logoUrl(b) };
+  return { id: b.id, slug: b.slug, name: b.name, category: b.category, city: b.city, lat: c[0] + dy, lng: c[1] + dx, exact: false, logo: logoUrl(b), unclaimed };
 }
 
 export function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -74,13 +75,13 @@ export function mapPoints(o: { category?: string; q?: string; near?: { lat: numb
     where.push(`(${forms.map(() => "(ulower(name) LIKE ? OR ulower(tagline) LIKE ? OR ulower(city) LIKE ?)").join(" OR ")})`);
     for (const f of forms) args.push(`%${f}%`, `%${f}%`, `%${f}%`);
   }
-  const rows = db().prepare(`SELECT id, slug, name, category, city, logo_version, lat, lng FROM brands WHERE ${where.join(" AND ")}`).all(...args) as
-    (Pick<Brand, "id" | "slug" | "name" | "category" | "city" | "logo_version"> & { lat: number | null; lng: number | null })[];
+  const rows = db().prepare(`SELECT id, slug, name, category, city, logo_version, lat, lng, listing FROM brands WHERE ${where.join(" AND ")}`).all(...args) as
+    (Pick<Brand, "id" | "slug" | "name" | "category" | "city" | "logo_version"> & { lat: number | null; lng: number | null; listing: number })[];
   let pts = rows.map(brandPoint).filter((p): p is Point => !!p);
   if (o.near) {
     for (const p of pts) p.km = Math.round(km(o.near, p) * 10) / 10;
     pts.sort((a, b) => a.km! - b.km!);
-  } else pts.sort((a, b) => Number(b.exact) - Number(a.exact) || a.name.localeCompare(b.name));
+  } else pts.sort((a, b) => Number(!!a.unclaimed) - Number(!!b.unclaimed) || Number(b.exact) - Number(a.exact) || a.name.localeCompare(b.name));
   return { points: pts.slice(0, o.limit ?? 2000), total: pts.length };
 }
 

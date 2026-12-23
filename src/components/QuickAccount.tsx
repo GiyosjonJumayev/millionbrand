@@ -10,7 +10,7 @@ import { TelegramSignIn } from "./TelegramSignIn";
  * Sign-up (or sign-in) inside the checkout, so a visitor who has already picked a spot and filled in the brand
  * doesn't lose it to a page change. Calls onDone once the session cookie is set.
  */
-export function QuickAccount({ onDone, telegram, next }: { onDone: () => void; telegram?: boolean; next: string }) {
+export function QuickAccount({ onDone, telegram, next, title, lead }: { onDone: () => void; telegram?: boolean; next: string; title?: string; lead?: string }) {
   const { t, href } = useI18n();
   const a = t.auth;
   const [mode, setMode] = useState<"register" | "login">("register");
@@ -40,8 +40,8 @@ export function QuickAccount({ onDone, telegram, next }: { onDone: () => void; t
 
   return (
     <div className="card p-5" data-testid="quick-account">
-      <h2 className="font-display text-xl font-bold">{t.advertise.accountTitle}</h2>
-      <p className="mt-1 text-[15px] text-muted">{t.advertise.accountLead}</p>
+      <h2 className="font-display text-xl font-bold">{title ?? t.advertise.accountTitle}</h2>
+      <p className="mt-1 text-[15px] text-muted">{lead ?? t.advertise.accountLead}</p>
       <form onSubmit={submit} className="relative mt-4 space-y-3">
         {mode === "register" && <Honeypot />}
         {mode === "register" && (

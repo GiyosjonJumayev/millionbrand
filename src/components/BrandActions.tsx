@@ -8,7 +8,7 @@ import { tapLead } from "./LeadLink";
 
 
 /** Visit website, contact form and report form for a brand page. */
-export function BrandActions({ brandId, name, website, email, phone }: { brandId: number; name: string; website: string; email: string; phone: string }) {
+export function BrandActions({ brandId, name, website, email, phone, unclaimed }: { brandId: number; name: string; website: string; email: string; phone: string; unclaimed?: boolean }) {
   const { t } = useI18n();
   const b = t.brand;
   const [panel, setPanel] = useState<"none" | "contact" | "report">("none");
@@ -38,9 +38,10 @@ export function BrandActions({ brandId, name, website, email, phone }: { brandId
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M7 17 17 7M8 7h9v9" /></svg>
           </a>
         )}
-        <button className="btn btn-ghost w-full" onClick={() => { setPanel(panel === "contact" ? "none" : "contact"); setStatus(null); }} aria-expanded={panel === "contact"}>
+        {/* Nobody would read messages sent to an unclaimed starter page. */}
+        {!unclaimed && <button className="btn btn-ghost w-full" onClick={() => { setPanel(panel === "contact" ? "none" : "contact"); setStatus(null); }} aria-expanded={panel === "contact"}>
           {b.contact}
-        </button>
+        </button>}
         {phone && (
           <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} onClick={() => tapLead(brandId, "call")} data-testid="call" className="btn btn-ghost w-full">
             {fill(b.callBtn, { phone })}

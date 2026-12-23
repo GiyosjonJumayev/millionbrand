@@ -4,6 +4,7 @@ import { AdminNav } from "@/components/AdminNav";
 import { UserStatusButton } from "@/components/AdminTrust";
 import { langOf } from "@/i18n/server";
 import { fill, href, num } from "@/i18n/config";
+import { LISTINGS_EMAIL } from "@/lib/listings";
 import { adminPage } from "../guard";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,8 @@ export default async function Users(props: PageProps<"/[lang]/admin/users">) {
   const q = String(sp.q ?? "").trim().toLowerCase();
   const status = sp.status === "suspended" ? "suspended" : "";
   const page = Math.max(1, Number(sp.page) || 1);
-  const where = `WHERE (? = '' OR ulower(u.email) LIKE ? OR ulower(u.name) LIKE ?) AND (? = '' OR u.status = ?)`;
+  // The account that holds unclaimed starter pages isn't a person.
+  const where = `WHERE u.email != '${LISTINGS_EMAIL}' AND (? = '' OR ulower(u.email) LIKE ? OR ulower(u.name) LIKE ?) AND (? = '' OR u.status = ?)`;
   const args = [q, `%${q}%`, `%${q}%`, status, status];
   const total = (db().prepare(`SELECT COUNT(*) n FROM users u ${where}`).get(...args) as { n: number }).n;
   const rows = db().prepare(

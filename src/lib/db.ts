@@ -576,6 +576,58 @@ function migrate(db: Database.Database) {
   if (!has("users", "digest_token")) addCol("ALTER TABLE users ADD COLUMN digest_token TEXT");
   if (!has("brands", "auto_translate")) addCol("ALTER TABLE brands ADD COLUMN auto_translate INTEGER NOT NULL DEFAULT 1");
 
+  // Free starter pages: an admin uploads a list of local businesses, each gets a page nobody owns yet (listing = 1),
+  // and the real owner can claim it (listing = 2) or have it removed. 0 is a brand its owner made.
+  if (!has("brands", "listing")) addCol("ALTER TABLE brands ADD COLUMN listing INTEGER NOT NULL DEFAULT 0");
+  if (!has("brands", "listing_batch")) addCol("ALTER TABLE brands ADD COLUMN listing_batch INTEGER");
+  if (!has("brands", "claimed_at")) addCol("ALTER TABLE brands ADD COLUMN claimed_at TEXT");
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS brands_listing ON brands(listing, listing_batch);
+    CREATE TABLE IF NOT EXISTS listing_batches (
+      id INTEGER PRIMARY KEY,
+      admin_id INTEGER NOT NULL REFERENCES users(id),
+      source TEXT NOT NULL DEFAULT '',
+      added INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS brand_claims (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      method TEXT NOT NULL CHECK (method IN ('email','review')),
+      name TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+      file TEXT, file_type TEXT,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','undone')),
+      reason TEXT NOT NULL DEFAULT '',
+      snapshot TEXT NOT NULL DEFAULT '{}',
+      reviewer_id INTEGER REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      decided_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS brand_claims_brand ON brand_claims(brand_id, id);
+    CREATE INDEX IF NOT EXISTS brand_claims_status ON brand_claims(status);
+    -- Six-digit codes sent to the address on the page, to claim it or to have it removed.
+    CREATE TABLE IF NOT EXISTS listing_codes (
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      purpose TEXT NOT NULL CHECK (purpose IN ('claim','remove')),
+      user_id INTEGER NOT NULL DEFAULT 0,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      PRIMARY KEY (brand_id, purpose, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS listing_removals (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      contact TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','kept')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    -- Businesses that asked not to be listed: only hashes, so a later upload skips them and nothing about them is kept.
+    CREATE TABLE IF NOT EXISTS listing_blocks (key TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  `);
+
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
     SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e

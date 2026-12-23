@@ -1,5 +1,7 @@
 import { audit, db } from "./db";
+import fs from "node:fs";
 import { HttpError, verifyPassword } from "./auth";
+import { documentPath } from "./verification";
 
 /** Everything the site keeps about one person, as plain JSON they can download. */
 export function exportAccount(userId: number) {
@@ -21,6 +23,7 @@ export function exportAccount(userId: number) {
     leads: many("SELECT * FROM leads WHERE brand_id IN (:ids)"),
     messages: many("SELECT * FROM enquiries WHERE brand_id IN (:ids)"),
     offers: many("SELECT * FROM brand_offers WHERE brand_id IN (:ids)"),
+    page_claims: d.prepare("SELECT brand_id, method, name, role, phone, note, status, reason, created_at, decided_at FROM brand_claims WHERE user_id = ?").all(userId),
     sign_ins: d.prepare("SELECT ip, ua, created_at, last_seen FROM sessions WHERE user_id = ?").all(userId),
   };
 }
@@ -56,6 +59,12 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
     }
     d.prepare("UPDATE orders SET status = 'cancelled' WHERE user_id = ? AND status = 'pending'").run(userId);
     d.prepare("DELETE FROM brand_members WHERE user_id = ?").run(userId);
+    // Requests to claim a starter page: waiting ones go, decided ones keep no personal details.
+    const claims = d.prepare("SELECT file FROM brand_claims WHERE user_id = ? AND file IS NOT NULL").all(userId) as { file: string }[];
+    for (const c of claims) fs.rmSync(documentPath(c), { force: true });
+    d.prepare("DELETE FROM brand_claims WHERE user_id = ? AND status = 'pending'").run(userId);
+    d.prepare("UPDATE brand_claims SET name = '', role = '', phone = '', note = '', file = NULL WHERE user_id = ?").run(userId);
+    d.prepare("DELETE FROM listing_codes WHERE user_id = ?").run(userId);
     d.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
     d.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
     d.prepare("DELETE FROM mfa_challenges WHERE user_id = ?").run(userId);
