@@ -112,7 +112,8 @@ try {
   ok((await page.textContent("[data-testid=hours]")).includes("Mon–Fri"), "opening hours are shown");
   ok(await page.isVisible("a:has-text('Open in maps')"), "address has a maps link");
   await page.click("#photos-title + ul button >> nth=0");
-  ok(await page.isVisible("dialog[open] img"), "a photo opens full size");
+  // The dialog opens a moment after the click, and the picture has no size until it is decoded.
+  ok(await page.waitForSelector("dialog[open] img", { timeout: 5000 }).then(() => true, () => false), "a photo opens full size");
   await page.keyboard.press("ArrowRight");
   ok((await page.textContent("dialog[open]")).includes("2 / 3"), "arrow keys move between photos");
   await page.keyboard.press("Escape");
