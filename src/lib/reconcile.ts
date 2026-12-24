@@ -56,7 +56,7 @@ export function refundsDue(): RefundDue[] {
   const late = d.prepare(
     `SELECT DISTINCT o.id order_id, o.amount_cents, b.name brand, COALESCE((SELECT provider FROM payments y WHERE y.order_id = o.id AND y.status = 'succeeded' LIMIT 1), '') provider
      FROM audit_log a JOIN orders o ON o.id = a.entity_id JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
-     WHERE a.entity = 'order' AND a.action IN ('paid_after_expiry_needs_refund','spotlight_taken_needs_refund','ad_taken_needs_refund') AND o.status = 'paid'`
+     WHERE a.entity = 'order' AND a.action IN ('paid_after_expiry_needs_refund','spotlight_taken_needs_refund','ad_taken_needs_refund','setup_gone_needs_refund') AND o.status = 'paid'`
   ).all() as { order_id: number; amount_cents: number; brand: string; provider: string }[];
   return [
     ...late.map((r) => ({ order_id: r.order_id, brand: r.brand, provider: r.provider, amount: `$${(r.amount_cents / 100).toFixed(2)}`, step: "refund" as const })),

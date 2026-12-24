@@ -2,6 +2,7 @@ import { handle, HttpError, requireUser } from "@/lib/auth";
 import { brandById } from "@/lib/brands";
 import { canManage } from "@/lib/team";
 import { limit } from "@/lib/ratelimit";
+import { touchSetup } from "@/lib/setups";
 import { addPhoto, captionPhoto, deletePhoto, orderPhotos, removeCover, setCover } from "@/lib/pages";
 
 async function owned(req: Request, ctx: RouteContext<"/api/brands/[id]/photos">) {
@@ -14,8 +15,9 @@ async function owned(req: Request, ctx: RouteContext<"/api/brands/[id]/photos">)
 // Multipart upload: "photo" file and optional "caption", or "cover" file for the page banner.
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/brands/[id]/photos">) => {
   const { user, brand } = await owned(req, ctx);
-  limit(req, "photo", 60, 60 * 60, String(user.id));
+  limit(req, "photo", user.role === "admin" ? 600 : 60, 60 * 60, String(user.id));
   const form = await req.formData();
+  touchSetup(user, brand.id);
   const cover = form.get("cover"), photo = form.get("photo");
   if (cover instanceof File && cover.size) return Response.json({ cover: await setCover(brand, user.id, cover) });
   if (photo instanceof File && photo.size) return Response.json({ id: await addPhoto(brand, user.id, photo, form.get("caption")) });

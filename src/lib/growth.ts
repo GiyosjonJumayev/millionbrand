@@ -3,6 +3,7 @@ import { activateAd, cancelAd, hasHeldAd, holdAd, releaseAd, type AdKind } from 
 import { db, audit } from "./db";
 import { HttpError } from "./auth";
 import { agentByCode, joinAgent } from "./agents";
+import { activateSetup, undoSetup } from "./setups";
 import { LAUNCH_BOOST_CENTS, PLAN_DAYS, type PlanPeriod, REFERRAL_CREDIT_CENTS, REFERRAL_MIN_CENTS, SPOTLIGHT_MAX_DAYS, centsToUzs } from "./config";
 
 /*
@@ -12,7 +13,7 @@ import { LAUNCH_BOOST_CENTS, PLAN_DAYS, type PlanPeriod, REFERRAL_CREDIT_CENTS, 
 
 export type OrderRow = {
   id: number; user_id: number; placement_id: number; units: number; amount_cents: number; amount_uzs: number;
-  status: string; kind: "placement" | "featured" | "sponsor" | "spotlight" | "plus" | "pro" | "ad"; meta: string; list_cents: number | null;
+  status: string; kind: "placement" | "featured" | "sponsor" | "spotlight" | "plus" | "pro" | "ad" | "setup"; meta: string; list_cents: number | null;
   promo_code: string | null; discount_cents: number; credit_cents: number; expires_at: string | null;
 };
 
@@ -297,6 +298,8 @@ export function activateUpgrade(o: OrderRow) {
       try { holdAd(o.id, m.brandId, m.adKind, m.target, m.weeks); } catch { audit(o.user_id, "ad_taken_needs_refund", "order", o.id, { target: m.target }); return; }
     }
     activateAd(o.id);
+  } else if (o.kind === "setup") {
+    activateSetup(o);
   } else if (o.kind === "plus" || o.kind === "pro") {
     // The paid time goes on top of any time left. While Page Pro runs, unused Page Plus time waits for it to end.
     const days = `+${planDays(o.meta)} days`;
@@ -323,6 +326,7 @@ export function undoUpgrade(o: OrderRow) {
   else if (o.kind === "sponsor") d.prepare("UPDATE sponsorships SET status = 'cancelled' WHERE order_id = ?").run(o.id);
   else if (o.kind === "spotlight") d.prepare("UPDATE spotlights SET status = 'cancelled' WHERE order_id = ?").run(o.id);
   else if (o.kind === "ad") cancelAd(o.id);
+  else if (o.kind === "setup") undoSetup(o);
   else if (o.kind === "plus" || o.kind === "pro") {
     const days = `-${planDays(o.meta)} days`;
     const back = (col: "plus_until" | "pro_until") => d.prepare(`UPDATE brands SET ${col} = datetime(${col}, ?) WHERE id = ? AND ${col} IS NOT NULL`).run(days, meta.brandId);

@@ -40,7 +40,7 @@ export default async function EditPage(props: PageProps<"/[lang]/dashboard/brand
     <>
       <BrandTabs lang={lang} t={t} id={b.id} active="edit" />
       <PendingChange brand={brand} lang={lang} t={t} />
-      <EditBrand id={b.id} slug={b.slug} initial={initial} logo={change?.data.logo ? `/api/brands/${b.id}/logo?v=${change.id}-${change.version}` : logoUrl(b)} ai={ai} autoTr={autoTr} />
+      <EditBrand id={b.id} rev={brand.profile_rev ?? 0} slug={b.slug} initial={initial} logo={change?.data.logo ? `/api/brands/${b.id}/logo?v=${change.id}-${change.version}` : logoUrl(b)} ai={ai} autoTr={autoTr} />
     </>
   );
 }

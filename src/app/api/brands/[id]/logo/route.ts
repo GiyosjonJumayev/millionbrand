@@ -21,7 +21,7 @@ export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/brands/[
 // Sets only the logo: the checkout asks for it when a claimed starter page doesn't have one yet.
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/brands/[id]/logo">) => {
   const user = await requireUser();
-  limit(req, "logo", 20, 60 * 60, String(user.id));
+  limit(req, "logo", user.role === "admin" ? 200 : 20, 60 * 60, String(user.id));
   const brand = brandById(Number((await ctx.params).id));
   if (!brand || !canManage(user, brand)) throw new HttpError(404, "Brand not found.");
   const form = await req.formData();

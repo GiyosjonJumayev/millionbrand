@@ -17,7 +17,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/dashboard/brand
 }
 
 export default async function CatalogPage(props: PageProps<"/[lang]/dashboard/brand/[id]/catalog">) {
-  const { lang, t, brand: b } = await brandPage(props.params, "/catalog");
+  const { lang, t, brand: b, helper } = await brandPage(props.params, "/catalog");
   const items = catalogOf(b.id).map((i) => ({
     id: i.id, kind: i.kind, name: i.name, description: i.description, price: i.price, currency: i.currency || marketOf(b.country).currency,
     price_text: i.price_text, grp: i.grp, available: i.available, photo: i.photo ? photoUrl(i.photo) : null, i18n: tr(i.i18n),
@@ -26,7 +26,7 @@ export default async function CatalogPage(props: PageProps<"/[lang]/dashboard/br
     <>
       <BrandTabs lang={lang} t={t} id={b.id} active="catalog" />
       <CatalogEditor
-        brandId={b.id} slug={b.slug} mainLang={isLocale(b.main_lang) ? b.main_lang : lang} items={items}
+        brandId={b.id} helper={helper} slug={b.slug} mainLang={isLocale(b.main_lang) ? b.main_lang : lang} items={items}
         limit={catalogLimit(b)} free={CATALOG_LIMITS.free} plusMax={CATALOG_LIMITS.plus} plus={isPlus(b)}
         ordersOn={b.orders_on !== 0} currency={marketOf(b.country).currency} currencies={CURRENCIES}
       />

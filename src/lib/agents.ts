@@ -133,7 +133,7 @@ export function earnCommission(orderId: number) {
   const inTime = d.prepare("SELECT 1 FROM users WHERE id = ? AND datetime(agent_at, ?) > datetime('now')").get(o.shop_id, `+${rules.months} months`);
   if (!a?.active || a.status !== "active" || !inTime) return;
   // Paid after the date or ad place was gone: that money goes back to the buyer.
-  if (d.prepare("SELECT 1 FROM audit_log WHERE entity = 'order' AND entity_id = ? AND action IN ('spotlight_taken_needs_refund','ad_taken_needs_refund')").get(orderId)) return;
+  if (d.prepare("SELECT 1 FROM audit_log WHERE entity = 'order' AND entity_id = ? AND action IN ('spotlight_taken_needs_refund','ad_taken_needs_refund','setup_gone_needs_refund')").get(orderId)) return;
   const percent = a.percent ?? rules.percent;
   const cents = Math.floor((o.amount_cents * percent) / 100);
   if (cents <= 0) return;

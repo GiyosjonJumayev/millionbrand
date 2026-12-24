@@ -726,6 +726,49 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS brand_handovers_brand ON brand_handovers(brand_id);
   `);
 
+  // Page set-up done by an admin for an owner who doesn't want to do it alone (lib/setups.ts).
+  if (!has("brands", "page_rev")) addCol("ALTER TABLE brands ADD COLUMN page_rev INTEGER NOT NULL DEFAULT 0");
+  if (!has("brands", "profile_rev")) addCol("ALTER TABLE brands ADD COLUMN profile_rev INTEGER NOT NULL DEFAULT 0");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS page_setups (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      status TEXT NOT NULL CHECK (status IN ('asked','unpaid','todo','working','ready','done','cancelled')),
+      price_cents INTEGER NOT NULL DEFAULT 0,
+      order_id INTEGER REFERENCES orders(id),
+      note TEXT NOT NULL DEFAULT '',
+      contact TEXT NOT NULL DEFAULT '',
+      admin_id INTEGER REFERENCES users(id),
+      busy_at TEXT,
+      ready_at TEXT,
+      closed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS page_setups_one ON page_setups(brand_id) WHERE status NOT IN ('done','cancelled');
+    CREATE INDEX IF NOT EXISTS page_setups_brand ON page_setups(brand_id, id);
+    CREATE INDEX IF NOT EXISTS page_setups_status ON page_setups(status);
+    CREATE TABLE IF NOT EXISTS page_setup_messages (
+      id INTEGER PRIMARY KEY,
+      setup_id INTEGER NOT NULL REFERENCES page_setups(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      from_admin INTEGER NOT NULL DEFAULT 0,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS page_setup_messages_setup ON page_setup_messages(setup_id, id);
+    CREATE TABLE IF NOT EXISTS page_setup_files (
+      id INTEGER PRIMARY KEY,
+      setup_id INTEGER NOT NULL REFERENCES page_setups(id) ON DELETE CASCADE,
+      file TEXT NOT NULL,
+      type TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      used INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS page_setup_files_setup ON page_setup_files(setup_id, id);
+  `);
+
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
     SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e

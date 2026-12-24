@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { href, type Locale } from "@/i18n/config";
+import { SetupBar } from "./SetupBar";
 import { ShowActiveTab } from "./ShowActiveTab";
 import type { Dict } from "@/i18n/dict/en";
 
 /** Tabs across the brand management pages. */
-export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "site" | "catalog" | "stats" | "promote" | "offers" | "team" | "verify" }) {
+export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "site" | "setup" | "catalog" | "stats" | "promote" | "offers" | "team" | "verify" }) {
   const tabs = [
     ["edit", t.dashboard.edit, ""],
     ["site", t.page.tab, "/site"],
+    ["setup", t.setup.tab, "/setup"],
     ["catalog", t.catalog.tab, "/catalog"],
     ["stats", t.owner.stats, "/stats"],
     ["promote", t.owner.promote, "/promote"],
@@ -16,6 +18,8 @@ export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: 
     ["verify", t.trust.verifyTab, "/verify"],
   ] as const;
   return (
+    <>
+    {active !== "setup" && <SetupBar lang={lang} t={t} id={id} />}
     <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pt-6" aria-label={t.dashboard.title}>
       <Link href={href(lang, "/dashboard")} className="mr-2 shrink-0 rounded-full px-3 py-2 text-sm font-medium text-muted hover:bg-paper">← {t.dashboard.title}</Link>
       {tabs.map(([k, label, path]) => (
@@ -24,5 +28,6 @@ export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: 
       ))}
       <ShowActiveTab active={active} />
     </nav>
+    </>
   );
 }

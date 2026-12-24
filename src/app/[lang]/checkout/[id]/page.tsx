@@ -36,6 +36,8 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
   const market = marketOf(o.country);
   const methods = providersFor(market);
   const local = methods.includes("payme") || methods.includes("click");
+  const setupBrand = o.kind === "setup" ? (JSON.parse(o.meta) as { brandId: number }).brandId : 0;
+  const again = setupBrand ? `/dashboard/brand/${setupBrand}/setup` : "/advertise";
   const boost = o.kind === "placement" && !!(JSON.parse(o.meta || "{}") as { launchBoost?: boolean }).launchBoost;
 
   return (
@@ -74,21 +76,21 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
           <PayMethods orderId={o.id} amount={m(o.amount_cents)} amountUzs={num(o.amount_uzs, lang)} methods={methods} expiresAt={o.hold_until} />
         </>
       )}
-      {o.status === "paid" && <Done lang={lang} t={t} text={c.paid} />}
-      {o.status === "expired" && <Done lang={lang} t={t} text={c.expired} cta />}
-      {o.status === "cancelled" && <Done lang={lang} t={t} text={c.cancelled} cta />}
+      {o.status === "paid" && <Done lang={lang} t={t} text={setupBrand ? t.setup.paidText : c.paid} to={setupBrand ? again : undefined} />}
+      {o.status === "expired" && <Done lang={lang} t={t} text={c.expired} cta={again} />}
+      {o.status === "cancelled" && <Done lang={lang} t={t} text={c.cancelled} cta={again} />}
       {o.status === "refunded" && <Done lang={lang} t={t} text={c.refunded} />}
     </div>
   );
 }
 
-function Done({ text, cta, lang, t }: { text: string; cta?: boolean; lang: Locale; t: Dict }) {
+function Done({ text, cta, to, lang, t }: { text: string; cta?: string; to?: string; lang: Locale; t: Dict }) {
   return (
     <div className="mt-6 rounded-2xl bg-paper p-5">
       <p className="text-[17px]">{text}</p>
       <div className="mt-4 flex gap-2">
-        <Link href={href(lang, "/dashboard")} className="btn btn-primary">{t.checkout.toDashboard}</Link>
-        {cta && <Link href={href(lang, "/advertise")} className="btn btn-ghost">{t.checkout.again}</Link>}
+        <Link href={href(lang, to ?? "/dashboard")} className="btn btn-primary">{to ? t.setup.open : t.checkout.toDashboard}</Link>
+        {cta && <Link href={href(lang, cta)} className="btn btn-ghost">{t.checkout.again}</Link>}
       </div>
     </div>
   );

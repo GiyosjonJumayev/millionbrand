@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { HttpError, verifyPassword } from "./auth";
 import { documentPath } from "./verification";
 import { dropChanges } from "./changes";
+import { dropSetups, exportSetups, paidSetupOpen } from "./setups";
 import { cancelUnpaid } from "./inventory";
 import { agentOf, agentTotals, commissionsOf, payoutsOf } from "./agents";
 
@@ -26,6 +27,7 @@ export function exportAccount(userId: number) {
     leads: many("SELECT * FROM leads WHERE brand_id IN (:ids)"),
     messages: many("SELECT * FROM enquiries WHERE brand_id IN (:ids)"),
     offers: many("SELECT * FROM brand_offers WHERE brand_id IN (:ids)"),
+    page_setups: ids.flatMap(exportSetups),
     page_claims: d.prepare("SELECT brand_id, method, name, role, phone, note, status, reason, created_at, decided_at FROM brand_claims WHERE user_id = ?").all(userId),
     sales_agent: agentOf(userId) ? { code: agentOf(userId)!.code, commissions: commissionsOf(userId, 100_000).map((c) => ({ order_id: c.order_id, percent: c.percent, amount_cents: c.amount_cents, state: c.state, created_at: c.created_at })), payouts: payoutsOf(userId) } : null,
     sign_ins: d.prepare("SELECT ip, ua, created_at, last_seen FROM sessions WHERE user_id = ?").all(userId),
@@ -51,6 +53,9 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
   ).get(userId) as { n: number };
   if (waiting.n > 0) throw new HttpError(409, "A paid placement is still in review. Delete your account after the review finishes.");
 
+  if ((d.prepare("SELECT id FROM brands WHERE user_id = ?").all(userId) as { id: number }[]).some((b) => paidSetupOpen(b.id)))
+    throw new HttpError(409, "A page set-up you paid for isn't finished. Wait until it is done, or ask us to cancel it, then delete your account.");
+
   const agent = agentTotals(userId);
   if (agent.owed + agent.waiting > 0) throw new HttpError(409, "You have agent commission that hasn't been paid yet. Get it paid first, then delete your account.");
 
@@ -63,6 +68,7 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
     for (const id of ids) {
       d.prepare("UPDATE brands SET status = 'hidden', email = '', phone = '', whatsapp = '', updated_at = datetime('now') WHERE id = ?").run(id);
       dropChanges(id);
+      dropSetups(id);
       d.prepare("DELETE FROM leads WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM enquiries WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM brand_members WHERE brand_id = ?").run(id);

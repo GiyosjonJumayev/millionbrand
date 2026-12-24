@@ -11,6 +11,7 @@ import { bannedWords } from "./screening";
 import { documentPath, readDocument, storeDocument } from "./verification";
 import { photosOf, removeFile } from "./pages";
 import { dropChanges } from "./changes";
+import { dropSetups, paidSetupOpen } from "./setups";
 import { getDict } from "@/i18n/dict";
 import { ALL_LOCALES, LOCALES, type Locale } from "@/i18n/config";
 
@@ -406,6 +407,7 @@ export function undoClaim(adminId: number, brandId: number) {
     if (!b || b.listing !== 2 || !c) throw new HttpError(404, "Not available.");
     const busy = d.prepare("SELECT 1 FROM placements WHERE brand_id = ? AND status IN ('reserved','in_review','live')").get(brandId);
     if (busy) throw new HttpError(409, "This brand has a place on the wall. Refund it first, then undo the claim.");
+    if (paidSetupOpen(brandId)) throw new HttpError(409, "This page has a paid set-up that isn't finished. Refund it first, then undo the claim.");
     files.push(b.cover_file, ...photosOf(brandId).map((p) => p.file),
       ...(d.prepare("SELECT photo FROM products_services WHERE brand_id = ? AND photo IS NOT NULL").all(brandId) as { photo: string }[]).map((p) => p.photo));
     const old = JSON.parse(c.snapshot) as Record<string, unknown>;
@@ -417,6 +419,7 @@ export function undoClaim(adminId: number, brandId: number) {
       d.prepare(`DELETE FROM ${t} WHERE brand_id = ?`).run(brandId);
     d.prepare("UPDATE brand_verifications SET status = 'rejected', reviewer_id = ?, decided_at = datetime('now') WHERE brand_id = ? AND status = 'pending'").run(adminId, brandId);
     dropChanges(brandId);
+    dropSetups(brandId);
     d.prepare("UPDATE brand_claims SET status = 'undone' WHERE id = ?").run(c.id);
     audit(adminId, "claim_undone", "brand", brandId, { claim: c.id, user: c.user_id });
     refreshCounts();

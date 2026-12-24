@@ -92,6 +92,9 @@ export type PlanPeriod = keyof typeof PLAN_DAYS;
 export const PAGE_LIMITS = { free: { photos: 4, sections: 2 }, plus: { photos: 24, sections: 12 }, pro: { photos: 60, sections: 30 } } as const;
 /** Products and services a brand can list on each page plan. */
 export const CATALOG_LIMITS = { free: 12, plus: 120, pro: 500 } as const;
+/** Setting up a page for its owner: the starting price and the working days we promise. Admins change both in Admin → Page set-up. */
+export const SETUP_CENTS = 1900;
+export const SETUP_DAYS = 3;
 /** Currencies an owner can price in. */
 export const CURRENCIES = ["UZS", "USD", "EUR", "RUB", "KZT", "KGS", "TRY"] as const;
 /** How far ahead a Brand of the day can be booked. */
