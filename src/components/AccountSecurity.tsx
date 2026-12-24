@@ -99,7 +99,7 @@ export function SessionList({ sessions }: { sessions: SessionView[] }) {
       </ul>
       {others.length === 0
         ? <p className="mt-2 text-sm text-muted">{s.noOthers}</p>
-        : <button disabled={busy} className="btn btn-ghost mt-3 !text-red-700" onClick={() => end({ others: true })}>{s.revokeOthers}</button>}
+        : <button disabled={busy} className="btn btn-ghost mt-3 max-w-full !whitespace-normal !text-red-700" onClick={() => end({ others: true })}>{s.revokeOthers}</button>}
       {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
     </div>
   );

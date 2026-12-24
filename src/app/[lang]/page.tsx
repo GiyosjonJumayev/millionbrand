@@ -158,8 +158,8 @@ export default async function Home(props: PageProps<"/[lang]">) {
                     <h3 className="min-w-0 font-display text-lg font-bold [overflow-wrap:anywhere] hyphens-auto sm:text-xl">{pk[p.id]?.[0] ?? p.name}</h3>
                     <span className="font-display text-xl font-extrabold sm:text-2xl">{m(priceCents(p.w, p.h, step.unitCents))}</span>
                   </div>
-                  <p className="text-sm text-white/60">{fill(t.pay.approx, { amount: fmt(centsToUzs(priceCents(p.w, p.h, step.unitCents))) })}</p>
-                  <p className="text-sm text-white/70">{fill(h.unitsSize, { n: fmt(units(p.w, p.h)), w: p.w, h: p.h })}</p>
+                  <p className="text-sm text-white/85">{fill(t.pay.approx, { amount: fmt(centsToUzs(priceCents(p.w, p.h, step.unitCents))) })}</p>
+                  <p className="text-sm text-white/85">{fill(h.unitsSize, { n: fmt(units(p.w, p.h)), w: p.w, h: p.h })}</p>
                   <p className="mt-2 flex-1 text-sm text-white/85 sm:text-[15px]">{pk[p.id]?.[1] ?? p.blurb}</p>
                   <Link href={href(lang, `/advertise?pkg=${p.id}`)} className={`btn mt-4 !px-3 whitespace-normal text-center text-sm leading-tight sm:text-base ${p.id === "business" ? "btn-sun" : "bg-white text-ink hover:bg-white/90"}`}>{fill(h.choose, { name: pk[p.id]?.[0] ?? p.name })}</Link>
                 </div>

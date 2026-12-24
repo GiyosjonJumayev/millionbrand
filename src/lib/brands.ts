@@ -66,8 +66,8 @@ export function itemsFor(brandId: number) {
 }
 export function placementsFor(brandId: number) {
   return db()
-    .prepare("SELECT id, x, y, w, h, status, created_at, published_at FROM placements WHERE brand_id = ? AND status NOT IN ('expired','cancelled') ORDER BY id")
-    .all(brandId) as { id: number; x: number; y: number; w: number; h: number; status: string; created_at: string; published_at: string | null }[];
+    .prepare("SELECT id, x, y, w, h, status, created_at, published_at, (SELECT notes FROM moderation_reviews m WHERE m.placement_id = placements.id ORDER BY m.id DESC LIMIT 1) notes FROM placements WHERE brand_id = ? AND status NOT IN ('expired','cancelled') ORDER BY id")
+    .all(brandId) as { id: number; x: number; y: number; w: number; h: number; status: string; created_at: string; published_at: string | null; notes: string | null }[];
 }
 
 export type SearchOpts = { q?: string; category?: string; verified?: boolean; photos?: boolean; country?: string; city?: string; limit?: number; offset?: number; sort?: "size" | "new" | "name" };

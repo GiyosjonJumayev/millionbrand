@@ -8,8 +8,13 @@ type Bucket = { n: number; reset: number };
 type G = typeof globalThis & { __mbrl?: Map<string, Bucket> };
 const buckets = () => ((globalThis as G).__mbrl ??= new Map());
 
-/** The client's address. Behind a proxy, the proxy appends it to X-Forwarded-For, so read from the right. */
+/**
+ * The client's address. CLIENT_IP_HEADER names a header your host always sets itself, such as Railway's
+ * x-real-ip. Otherwise, behind a proxy, the proxy appends it to X-Forwarded-For, so read from the right.
+ */
 export function clientIp(req: Request): string {
+  const own = process.env.CLIENT_IP_HEADER && req.headers.get(process.env.CLIENT_IP_HEADER)?.trim();
+  if (own) return own;
   const hops = Number(process.env.TRUSTED_PROXY_HOPS ?? 1);
   if (hops <= 0) return req.headers.get("x-real-ip") ?? "local";
   const xff = (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);

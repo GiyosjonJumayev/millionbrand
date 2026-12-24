@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(props: PageProps<"/[lang]/b/[slug]">): Promise<Metadata> {
   const { lang, t } = await langOf(props.params);
   const b = brandBySlug((await props.params).slug);
-  if (!b || b.status !== "live") return {};
+  if (!b || b.status !== "live") return { title: t.notFound.title, robots: { index: false } };
   const l = localize(b, lang);
   const auto = isUnclaimed(b) ? fill(t.listings.auto, { name: b.name, category: (t.categories as Record<string, string>)[b.category], city: b.city }) : "";
   return {

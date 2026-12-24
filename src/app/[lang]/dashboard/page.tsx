@@ -11,6 +11,7 @@ import { hasRealEmail, telegramEnabled } from "@/lib/telegram";
 import { newLeadCount } from "@/lib/leads";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
+import { RefreshUntilPaid } from "@/components/RefreshUntilPaid";
 import { SpotNudge } from "@/components/SpotNudge";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
@@ -43,17 +44,26 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
     `SELECT o.*, b.name brand, p.w, p.h FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
      WHERE o.user_id = ? ORDER BY o.id DESC LIMIT 50`
   ).all(user.id) as { id: number; status: string; amount_cents: number; units: number; created_at: string; brand: string; w: number; h: number; kind: string; meta: string }[];
+  // Payme and Click send people back here whether they paid or not, so the order itself says what happened.
+  const back = sp.paid ? orders.find((o) => o.id === Number(sp.paid)) : undefined;
   const credit = creditBalance(user.id);
   const claimed = brands.find((b) => b.id === Number(sp.claimed) && b.listing === 2);
 
   return (
     <div className="wrap py-10">
-      {sp.paid && (
-        <div role="status" className="mb-6 rounded-2xl bg-emerald-50 p-5 text-emerald-900">
+      {back && (back.status === "paid" ? (
+        <div role="status" className="mb-6 rounded-2xl bg-emerald-50 p-5 text-emerald-900" data-testid="paid">
           <p className="font-semibold">{d.paidTitle}</p>
-          <p className="text-[15px]">{d.paidText}</p>
+          <p className="text-[15px]">{back.kind === "placement" ? d.paidText : d.paidUpgradeText}</p>
         </div>
-      )}
+      ) : back.status === "pending" && (
+        <div role="status" className="mb-6 rounded-2xl bg-sun/20 p-5" data-testid="paying">
+          <p className="font-semibold">{d.payingTitle}</p>
+          <p className="text-[15px]">{d.payingText}</p>
+          <Link href={href(lang, `/checkout/${back.id}`)} className="btn btn-ghost mt-3">{d.finish}</Link>
+          <RefreshUntilPaid />
+        </div>
+      ))}
       {claimed && (
         <div role="status" className="mb-6 rounded-2xl bg-emerald-50 p-5 text-emerald-900" data-testid="claimed">
           <p className="font-semibold">{fill(t.listings.welcomeTitle, { name: claimed.name })}</p>
@@ -97,7 +107,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
         </div>
       )}
 
-      {brands.length > 0 && <div className="mt-6"><TelegramConnect enabled={telegramEnabled()} connected={!!tg.telegram_chat_id} /></div>}
+      {brands.length > 0 && telegramEnabled() && <div className="mt-6"><TelegramConnect enabled connected={!!tg.telegram_chat_id} /></div>}
 
       <div className="mt-8 space-y-6">
         {brands.map((b) => {
@@ -146,9 +156,10 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                     {spots.map((p) => {
                       const label = d.status[p.status] ?? p.status, cls = STATUS_CLASS[p.status] ?? "bg-paper";
                       return (
-                        <li key={p.id} className="flex items-center justify-between gap-2 rounded-xl bg-paper px-3 py-2 text-[15px]">
+                        <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-paper px-3 py-2 text-[15px]">
                           <span>{fill(t.checkout.placementVal, { w: p.w, h: p.h, x: p.x, y: p.y })}</span>
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{label}</span>
+                          {p.status === "rejected" && p.notes && <p className="w-full text-sm text-muted" data-testid="declined-reason">{fill(d.declinedReason, { notes: p.notes })}</p>}
                         </li>
                       );
                     })}

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { HttpError, verifyPassword } from "./auth";
 import { documentPath } from "./verification";
 import { dropChanges } from "./changes";
+import { cancelUnpaid } from "./inventory";
 
 /** Everything the site keeps about one person, as plain JSON they can download. */
 export function exportAccount(userId: number) {
@@ -50,16 +51,17 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
 
   d.transaction(() => {
     const ids = (d.prepare("SELECT id FROM brands WHERE user_id = ?").all(userId) as { id: number }[]).map((b) => b.id);
+    // Unpaid orders by this person or for their brands give back the wall space, dates and ad places they hold.
+    const open = d.prepare("SELECT o.id FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id WHERE o.status = 'pending' AND (o.user_id = ? OR b.user_id = ?)").all(userId, userId) as { id: number }[];
+    for (const o of open) cancelUnpaid(o.id);
     for (const id of ids) {
       d.prepare("UPDATE brands SET status = 'hidden', email = '', phone = '', whatsapp = '', updated_at = datetime('now') WHERE id = ?").run(id);
-      d.prepare("UPDATE placements SET status = 'cancelled' WHERE brand_id = ? AND status = 'reserved'").run(id);
       dropChanges(id);
       d.prepare("DELETE FROM leads WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM enquiries WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM brand_members WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM brand_invites WHERE brand_id = ?").run(id);
     }
-    d.prepare("UPDATE orders SET status = 'cancelled' WHERE user_id = ? AND status = 'pending'").run(userId);
     d.prepare("DELETE FROM brand_members WHERE user_id = ?").run(userId);
     // Requests to claim a starter page: waiting ones go, decided ones keep no personal details.
     const claims = d.prepare("SELECT file FROM brand_claims WHERE user_id = ? AND file IS NOT NULL").all(userId) as { file: string }[];

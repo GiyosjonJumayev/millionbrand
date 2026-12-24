@@ -1,4 +1,5 @@
 import { AdminNav } from "@/components/AdminNav";
+import { MailTest } from "@/components/MailTest";
 import { BackupButton } from "@/components/BackupButton";
 import { launchChecks, listBackups } from "@/lib/ops";
 import { adminPage } from "../guard";
@@ -40,6 +41,7 @@ export default async function Launch(props: PageProps<"/[lang]/admin/launch">) {
                 <p className="font-semibold">{texts[c.id]?.[0] ?? c.id} <span className="ml-1 text-sm font-normal text-muted">· {status[c.status]}</span></p>
                 {c.status !== "ok" && <p className="mt-1 text-[15px] text-muted">{texts[c.id]?.[1]}</p>}
                 {c.detail && <p className="mt-1 break-all font-mono text-xs text-muted">{c.detail}</p>}
+                {c.id === "mail" && <MailTest />}
               </div>
             </li>
           ))}
