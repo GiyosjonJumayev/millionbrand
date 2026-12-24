@@ -1,3 +1,4 @@
+import { PendingChange } from "@/components/PendingChange";
 import { BrandTabs } from "@/components/BrandTabs";
 import { PageBuilder } from "@/components/PageBuilder";
 import { TABS, type Tab } from "@/components/builder/tabs";
@@ -33,6 +34,7 @@ export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand
   return (
     <>
       <BrandTabs lang={lang} t={t} id={b.id} active="site" />
+      <PendingChange brand={b} lang={lang} t={t} />
       <PageBuilder
         tab={TABS.includes(tab as Tab) ? (tab as Tab) : "type"}
         page={pageData(b, lang, t)} draft={{ design: designOf(b), blocks, hours: b.hours ?? "", whatsapp: b.whatsapp ? `+${b.whatsapp}` : "" }}

@@ -43,7 +43,7 @@ export function EditBrand({ id, slug, initial, logo, ai, autoTr }: { id: number;
     if (file.file) fd.set("logo", file.file);
     const res = await fetch(`/api/brands/${id}`, { method: "PATCH", body: fd });
     setBusy(false);
-    if (res.ok) { setMsg({ ok: true, text: t.edit.saved }); router.refresh(); if (ai && v.auto_translate !== false) void translate(); }
+    if (res.ok) { const j = await res.json().catch(() => ({})); setMsg({ ok: true, text: j.waiting ? t.safety.savedWaiting : t.edit.saved }); setFile((x) => ({ ...x, file: null })); router.refresh(); if (ai && v.auto_translate !== false) void translate(); }
     else setMsg({ ok: false, text: (await res.json()).error });
   }
 
@@ -54,7 +54,7 @@ export function EditBrand({ id, slug, initial, logo, ai, autoTr }: { id: number;
         <Link href={href(`/b/${slug}`)} className="font-semibold text-brand-600 hover:underline">{t.edit.view}</Link>
       </div>
       <div className="mt-8">
-        <BrandForm value={v} onChange={setV} logoPreview={file.url} onLogo={(f, url) => setFile({ file: f, url })} showRights={false} catalogHref={href(`/dashboard/brand/${id}/catalog`)} ai={ai} autoTr={autoTr}
+        <BrandForm value={v} onChange={setV} logoPreview={file.url} onLogo={(f, url) => setFile({ file: f, url })} showRights={false} savedName={initial.name} catalogHref={href(`/dashboard/brand/${id}/catalog`)} ai={ai} autoTr={autoTr}
           logoExtra={ai ? <LogoCheck key={file.file ? "new" : "old"} brandId={id} file={file.file} /> : undefined} />
       </div>
       <div className="sticky bottom-0 mt-8 flex items-center gap-4 border-t border-line bg-white py-4">

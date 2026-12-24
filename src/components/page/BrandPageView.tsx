@@ -69,7 +69,7 @@ export function BrandPageView({ page: p, design: d, blocks, slots, t, lang, prev
           <Gallery name={p.name} photos={p.photos} view={d.photos} />
         </section>
       ) : null;
-      case "catalog": return p.items.length ? <Catalog brandId={p.id} brand={p.name} orders={p.orders} items={p.items} view={d.catalog} title={b.title} /> : null;
+      case "catalog": return p.items.length ? <Catalog brandId={p.id} brand={p.name} orders={p.orders} verified={p.verified} items={p.items} view={d.catalog} title={b.title} /> : null;
       case "reviews": return slots?.reviews ? <div className="mt-10">{slots.reviews}</div> : null;
       case "contact": return contactBox(b.title);
       case "text": return (
@@ -143,7 +143,7 @@ export function BrandPageView({ page: p, design: d, blocks, slots, t, lang, prev
       case "form": return p.unclaimed ? null : (
         <section id="request" className="card mt-10 scroll-mt-24 p-5 @3xl:p-8">
           <H>{b.title || t.builder.request.title}</H>{body}
-          <RequestForm brandId={p.id} name={p.name} title={b.title || t.builder.request.title} label={b.data.label ?? ""}
+          <RequestForm brandId={p.id} name={p.name} verified={p.verified} title={b.title || t.builder.request.title} label={b.data.label ?? ""}
             options={items.length ? items.map((i) => i.title) : p.items.filter((i) => i.kind === "service").map((i) => i.name).slice(0, 30)} />
         </section>
       );
@@ -207,7 +207,7 @@ export function BrandPageView({ page: p, design: d, blocks, slots, t, lang, prev
           </div>
         )}
       </div>
-      {!preview && !p.unclaimed && <ContactDialog brandId={p.id} name={p.name} />}
+      {!preview && !p.unclaimed && <ContactDialog brandId={p.id} name={p.name} verified={p.verified} />}
     </div>
   );
 

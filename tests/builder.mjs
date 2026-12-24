@@ -55,7 +55,12 @@ try {
   const a = await liveOwner("food-drink");
   const stranger = await ctx();
   await stranger.post("/api/auth/register", { data: { name: "Stranger", email: `st-${uniq()}@example.com`, password: "blue tea at noon 7" } });
-  const save = (data) => a.c.put(`${a.api}/page`, { data });
+  // New links wait for an admin (tests/safety.mjs checks that); here they are approved right away.
+  const approve = async () => {
+    const c = db.prepare("SELECT id, version FROM brand_changes WHERE brand_id = ? AND status = 'pending'").get(a.brandId);
+    return !!c && (await admin.post(`/api/admin/changes/${c.id}`, { data: { decision: "approved", version: c.version } })).ok();
+  };
+  const save = async (data) => { const res = await a.c.put(`${a.api}/page`, { data }); await approve(); return res; };
   const btn = (kind, v = {}) => ({ id: kind, kind, label: "", value: "", ...v });
 
   // The editor
@@ -99,6 +104,7 @@ try {
   ok((await e.locator("[data-testid=block-item][data-kind=faq]").count()) === 1, "the section is still there after a reload");
 
   // What visitors get
+  ok(await approve(), "the new Telegram link waits for an admin");
   const v = await tab(null);
   await v.goto(`${B}/en/b/${a.slug}`);
   ok(await v.isVisible("text=Do you deliver?"), "visitors see the section");

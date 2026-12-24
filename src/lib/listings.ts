@@ -10,6 +10,7 @@ import { validLatLng } from "./geo";
 import { bannedWords } from "./screening";
 import { documentPath, readDocument, storeDocument } from "./verification";
 import { photosOf, removeFile } from "./pages";
+import { dropChanges } from "./changes";
 import { getDict } from "@/i18n/dict";
 import { ALL_LOCALES, LOCALES, type Locale } from "@/i18n/config";
 
@@ -415,6 +416,7 @@ export function undoClaim(adminId: number, brandId: number) {
     for (const t of ["brand_photos", "brand_sections", "page_campaigns", "products_services", "brand_offers", "brand_members", "brand_invites", "leads", "enquiries", "reviews"])
       d.prepare(`DELETE FROM ${t} WHERE brand_id = ?`).run(brandId);
     d.prepare("UPDATE brand_verifications SET status = 'rejected', reviewer_id = ?, decided_at = datetime('now') WHERE brand_id = ? AND status = 'pending'").run(adminId, brandId);
+    dropChanges(brandId);
     d.prepare("UPDATE brand_claims SET status = 'undone' WHERE id = ?").run(c.id);
     audit(adminId, "claim_undone", "brand", brandId, { claim: c.id, user: c.user_id });
     refreshCounts();

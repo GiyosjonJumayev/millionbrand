@@ -4,12 +4,13 @@ import sharp from "sharp";
 import { db, UPLOAD_DIR } from "./db";
 import { isUnclaimed, type Brand } from "./brands";
 import { listingTwin } from "./listings";
+import { famousLike, sameLook, siteWords } from "./lookalike";
 
 /**
  * Automatic checks run before a person reviews a placement. They never reject on their
  * own: they put flags in front of the reviewer so a review takes under two minutes.
  */
-export type Flag = { kind: "banned" | "trademark" | "duplicate" | "blankLogo" | "noContact" | "listing"; detail: string };
+export type Flag = { kind: "banned" | "trademark" | "lookalike" | "duplicate" | "blankLogo" | "noContact" | "listing"; detail: string };
 
 // Words that mean the business is prohibited on the wall (gambling, drugs, adult, weapons,
 // fake documents, pyramid schemes), in Uzbek (Latin and Cyrillic), Russian and English.
@@ -23,14 +24,6 @@ const BANNED = [
   "piramida", "пирамид", "forex signal", "obnal", "обнал",
 ];
 
-// Well-known marks a small business is unlikely to own. A verified brand is not flagged.
-const MARKS = [
-  "coca-cola", "coca cola", "pepsi", "apple", "samsung", "nike", "adidas", "mcdonald", "kfc", "google", "microsoft",
-  "amazon", "facebook", "instagram", "telegram", "whatsapp", "youtube", "tiktok", "visa", "mastercard", "louis vuitton",
-  "gucci", "chanel", "zara", "ikea", "toyota", "chevrolet", "uzauto", "uzum", "payme", "click", "uzcard", "humo",
-  "beeline", "ucell", "mobiuz", "uzmobile", "artel", "korzinka", "makro", "havas", "yandex", "wildberries", "ozon",
-];
-
 const words = (s: string) => s.toLowerCase().normalize("NFKC");
 
 function matchList(text: string, list: string[]) {
@@ -39,6 +32,12 @@ function matchList(text: string, list: string[]) {
 }
 
 export const bannedWords = (text: string) => [...new Set(matchList(text, BANNED))];
+
+/** A verified brand on this site that the name looks like, other than the person's own. */
+export function verifiedLike(name: string, userId = 0, brandId = 0): string | null {
+  const all = db().prepare("SELECT name FROM brands WHERE verified = 1 AND status = 'live' AND listing != 1 AND id != ? AND user_id != ?").all(brandId, userId) as { name: string }[];
+  return all.find((b) => sameLook(name, b.name))?.name ?? null;
+}
 
 /** Returns the reasons a reviewer should look twice at this brand. */
 export async function screenBrand(b: Brand): Promise<Flag[]> {
@@ -49,8 +48,10 @@ export async function screenBrand(b: Brand): Promise<Flag[]> {
   if (banned.length) flags.push({ kind: "banned", detail: [...new Set(banned)].join(", ") });
 
   if (!b.verified) {
-    const marks = matchList(`${b.name} ${b.website.replace(/https?:\/\//, "").replace(/\./g, " ")}`, MARKS);
-    if (marks.length) flags.push({ kind: "trademark", detail: [...new Set(marks)].join(", ") });
+    const marks = [...new Set([...famousLike(b.name), ...famousLike(siteWords(b.website))])];
+    if (marks.length) flags.push({ kind: "trademark", detail: marks.join(", ") });
+    const twin = verifiedLike(b.name, b.user_id, b.id);
+    if (twin) flags.push({ kind: "lookalike", detail: twin });
   }
 
   // Same name, or the same website address (host and path, so pages on shared hosts such

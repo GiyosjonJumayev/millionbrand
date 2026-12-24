@@ -168,3 +168,17 @@ CREATE TABLE page_campaigns (
   code TEXT NOT NULL, name TEXT NOT NULL, visits INT NOT NULL DEFAULT 0, leads INT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (brand_id, code)
 );
+
+-- New names, logos and links on public pages, waiting for an admin; ok_links holds a page's checked links
+ALTER TABLE brands ADD COLUMN ok_links JSONB;
+
+CREATE TABLE brand_changes (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, user_id BIGINT NOT NULL REFERENCES users(id),
+  data JSONB NOT NULL, version INT NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','withdrawn')),
+  notes TEXT NOT NULL DEFAULT '', reviewer_id BIGINT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), decided_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX brand_changes_one ON brand_changes(brand_id) WHERE status = 'pending';
+CREATE INDEX brand_changes_brand ON brand_changes(brand_id, id);
+CREATE INDEX brand_changes_status ON brand_changes(status);
