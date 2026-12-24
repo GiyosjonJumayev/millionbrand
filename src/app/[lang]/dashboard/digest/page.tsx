@@ -51,7 +51,7 @@ export default async function DigestPage(props: PageProps<"/[lang]/dashboard/dig
       </div>
     );
   };
-  const tipPath: Record<NonNullable<BrandWeek["tip"]>, string> = { photos: "/site", about: "", catalog: "/catalog", verify: "/verify", featured: "/promote" };
+  const tipPath: Record<NonNullable<BrandWeek["tip"]>, string> = { photos: "/site", about: "", catalog: "/catalog", verify: "/verify", featured: "/promote", spot: "/promote" };
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">

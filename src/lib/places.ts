@@ -73,7 +73,7 @@ export const cityName = (c: Pick<City, "slug" | "name">, lang: Locale) => {
   return k ? k.names[lang] ?? k.names.en : c.name;
 };
 
-const ORDER = "(COALESCE(b.plus_until, '') > datetime('now')) DESC, size DESC, b.verified DESC, b.name";
+const ORDER = "(b.listing = 1), (MAX(COALESCE(b.plus_until, ''), COALESCE(b.pro_until, '')) > datetime('now')) DESC, size DESC, b.verified DESC, b.name";
 const SIZE = "COALESCE((SELECT SUM(w*h) FROM placements p WHERE p.brand_id = b.id AND p.status = 'live'),0) size";
 
 /** Live brands in a city, optionally of one business type, in the directory's order. */

@@ -7,7 +7,7 @@ import type * as Leaflet from "leaflet";
 import { useI18n } from "@/i18n/client";
 import { fill, num } from "@/i18n/config";
 
-type Point = { id: number; slug: string; name: string; category: string; city: string; lat: number; lng: number; exact: boolean; logo: string; km?: number };
+type Point = { id: number; slug: string; name: string; category: string; city: string; lat: number; lng: number; exact: boolean; logo: string; unclaimed?: boolean; km?: number };
 const TILES = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -69,13 +69,13 @@ export function MapView({ categories, focus }: { categories: { slug: string; n: 
       const mk = Lf.marker([p.lat, p.lng], { icon, title: p.name, keyboard: true }).addTo(lay);
       mk.bindPopup(
         `<div class="mb-pop"><strong>${esc(p.name)}</strong><span>${esc([cat[p.category], p.city].filter(Boolean).join(" · "))}</span>` +
-        `${p.km != null ? `<span>${esc(fill(g.away, { km: num(p.km, lang) }))}</span>` : ""}${p.exact ? "" : `<em>${esc(g.approx)}</em>`}` +
+        `${p.km != null ? `<span>${esc(fill(g.away, { km: num(p.km, lang) }))}</span>` : ""}${p.exact ? "" : `<em>${esc(g.approx)}</em>`}${p.unclaimed ? `<em>${esc(t.listings.badge)}</em>` : ""}` +
         `<a href="${esc(href(`/b/${p.slug}`))}">${esc(g.open)}</a></div>`
       );
       mk.on("click", () => setActive(p.slug));
       markers.current.set(p.slug, mk);
     }
-  }, [cat, g, href, lang]);
+  }, [cat, g, href, lang, t]);
   // The loader below reads the latest draw through a ref, so a new draw (on every render) never refetches.
   const drawRef = useRef(draw);
   useEffect(() => { drawRef.current = draw; }, [draw]);
@@ -159,7 +159,7 @@ export function MapView({ categories, focus }: { categories: { slug: string; n: 
                   <img src={p.logo} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-lg border border-line object-contain" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{p.name}</span>
-                    <span className="block truncate text-sm text-muted">{[cat[p.category], p.city].filter(Boolean).join(" · ")}{p.exact ? "" : ` · ${g.approxShort}`}</span>
+                    <span className="block truncate text-sm text-muted">{[cat[p.category], p.city].filter(Boolean).join(" · ")}{p.exact ? "" : ` · ${g.approxShort}`}{p.unclaimed ? ` · ${t.listings.badge}` : ""}</span>
                   </span>
                   {p.km != null && <span className="shrink-0 text-sm font-semibold text-brand-700" data-testid="km">{fill(g.km, { km: num(p.km, lang) })}</span>}
                 </button>

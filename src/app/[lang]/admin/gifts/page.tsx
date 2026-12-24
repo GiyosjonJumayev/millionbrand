@@ -18,7 +18,7 @@ export default async function Gifts(props: PageProps<"/[lang]/admin/gifts">) {
   const { lang, t, user } = await adminPage(props.params);
   const g = t.gifts;
   const gifts = giftList();
-  const brands = giftableBrands().map((b) => ({ id: b.id, name: b.name, owner: b.owner, logo: logoUrl(b) }));
+  const brands = giftableBrands().map((b) => ({ id: b.id, name: b.name, slug: b.slug, owner: b.owner, logo: logoUrl(b) }));
   const day = (s: string) => new Date(s.replace(" ", "T") + "Z").toLocaleDateString(INTL[lang], { timeZone: "Asia/Tashkent" });
 
   return (

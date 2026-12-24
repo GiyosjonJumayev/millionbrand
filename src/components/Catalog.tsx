@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/config";
+import { campaign } from "./LeadLink";
+import { PayLater } from "./PayLater";
 import { formatPrice } from "@/lib/price";
 
 export type ShopItem = {
@@ -14,7 +16,7 @@ export type ShopItem = {
  * The brand's products and prices for visitors. When the owner takes order requests, visitors add items,
  * leave a name and phone, and send; the request reaches the owner at once. The choice is kept on this device.
  */
-export function Catalog({ brandId, brand, items, orders }: { brandId: number; brand: string; items: ShopItem[]; orders: boolean }) {
+export function Catalog({ brandId, brand, items, orders, verified, view = "cards", title }: { brandId: number; brand: string; items: ShopItem[]; orders: boolean; verified: boolean; view?: "cards" | "grid" | "menu"; title?: string }) {
   const { t, lang } = useI18n();
   const g = t.catalog;
   const key = `mb_cart_${brandId}`;
@@ -60,7 +62,7 @@ export function Catalog({ brandId, brand, items, orders }: { brandId: number; br
     setState("sending");
     const res = await fetch(`/api/brands/${brandId}/order`, {
       method: "POST",
-      body: JSON.stringify({ ...form, lang, items: lines.map((l) => ({ id: l.id, qty: l.qty })) }),
+      body: JSON.stringify({ ...form, lang, campaign: campaign(), items: lines.map((l) => ({ id: l.id, qty: l.qty })) }),
     });
     if (res.ok) { setState("sent"); save({}); return; }
     setState("idle");
@@ -69,57 +71,97 @@ export function Catalog({ brandId, brand, items, orders }: { brandId: number; br
 
   const stepper = (i: ShopItem, big = false) => (
     <div className={`flex items-center gap-1 ${big ? "" : "rounded-full bg-paper p-0.5"}`}>
-      <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-white text-lg font-bold shadow-sm hover:bg-brand-50" aria-label={`${g.less}: ${i.name}`} onClick={() => add(i.id, -1)}>−</button>
+      <button type="button" className="grid h-9 w-9 place-items-center rounded-full surface text-lg font-bold shadow-sm hover:bg-brand-50" aria-label={`${g.less}: ${i.name}`} onClick={() => add(i.id, -1)}>−</button>
       <span className="w-7 text-center font-semibold tabular-nums" aria-label={fill(g.qty, { name: i.name })}>{cart[i.id]}</span>
-      <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-white text-lg font-bold shadow-sm hover:bg-brand-50" aria-label={`${g.more}: ${i.name}`} onClick={() => add(i.id, 1)}>+</button>
+      <button type="button" className="grid h-9 w-9 place-items-center rounded-full surface text-lg font-bold shadow-sm hover:bg-brand-50" aria-label={`${g.more}: ${i.name}`} onClick={() => add(i.id, 1)}>+</button>
     </div>
+  );
+
+  const buy = (i: ShopItem) => !i.available ? <span className="rounded-full bg-paper px-2.5 py-1 text-xs font-semibold text-muted">{g.soldOut}</span>
+    : orders && (cart[i.id] ? stepper(i) : (
+      <button type="button" className="btn btn-primary !min-h-9 !px-4 text-sm" onClick={() => add(i.id, 1)} data-testid="shop-add">{g.addToOrder}</button>
+    ));
+  const cost = (i: ShopItem) => (
+    <span>
+      <span className="font-bold text-brand-700" data-testid="shop-price">{price(i)}</span>
+      {i.price_text && <span className="ml-1 text-sm text-muted">{i.price_text}</span>}
+    </span>
+  );
+  const letter = (i: ShopItem, cls: string) => <span aria-hidden="true" className={`grid shrink-0 place-items-center bg-paper font-display text-4xl font-bold text-ink/30 ${cls}`}>{i.name.trim().charAt(0).toUpperCase() || "•"}</span>;
+
+  /** A menu line: name, dots, price. */
+  const row = (i: ShopItem) => (
+    <li key={i.id} className={`flex items-center gap-3 py-3 ${i.available ? "" : "opacity-75"}`} data-testid="shop-item">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {i.photo && <img src={i.photo} alt="" loading="lazy" width={64} height={64} className="h-16 w-16 shrink-0 rounded-xl object-cover" />}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-2"><h4 className="text-[17px] font-semibold">{i.name}</h4><span aria-hidden="true" className="min-w-4 flex-1 border-b-2 border-dotted border-line" />{cost(i)}</div>
+        {i.description && <p className="mt-0.5 text-sm text-muted">{i.description}</p>}
+      </div>
+      {buy(i)}
+    </li>
+  );
+  /** A shop tile: a big photo with the name and price under it. */
+  const tile = (i: ShopItem) => (
+    <li key={i.id} className={`card flex flex-col overflow-hidden ${i.available ? "" : "opacity-75"}`} data-testid="shop-item">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {i.photo ? <img src={i.photo} alt="" loading="lazy" width={400} height={400} className="aspect-square w-full object-cover" /> : letter(i, "aspect-square w-full")}
+      <div className="flex flex-1 flex-col p-3 @3xl:p-4">
+        <h3 className="font-semibold leading-snug">{i.name}</h3>
+        {i.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{i.description}</p>}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">{cost(i)}{buy(i)}</div>
+      </div>
+    </li>
+  );
+  const cardOf = (i: ShopItem) => (
+    <li key={i.id} className={`card flex gap-3 p-3 ${i.available ? "" : "opacity-75"}`} data-testid="shop-item">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {i.photo ? <img src={i.photo} alt="" loading="lazy" width={96} height={96} className="h-24 w-24 shrink-0 rounded-xl object-cover" /> : letter(i, "h-24 w-24 rounded-xl")}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h3 className="font-semibold leading-snug">{i.name}</h3>
+        {i.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{i.description}</p>}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">{cost(i)}{buy(i)}</div>
+      </div>
+    </li>
   );
 
   return (
     <section id="catalog" className="mt-10 scroll-mt-24" aria-labelledby="catalog-title" data-testid="catalog">
-      <h2 id="catalog-title" className="font-display text-2xl font-bold">{g.heading}</h2>
+      <h2 id="catalog-title" className="font-display text-2xl font-bold @3xl:text-3xl">{title || g.heading}</h2>
       {groups.length > 1 && (
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="toolbar" aria-label={g.group}>
           {["", ...groups].map((x) => (
             <button key={x || "all"} type="button" aria-pressed={grp === x} onClick={() => setGrp(x)}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium ${grp === x ? "border-ink bg-ink text-white" : "border-line bg-white hover:bg-paper"}`}>
+              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium ${grp === x ? "border-ink bg-ink text-[var(--on-ink,#fff)]" : "border-line surface hover:bg-paper"}`}>
               {x || g.all}
             </button>
           ))}
         </div>
       )}
-      <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="shop-list">
-        {shown.map((i) => (
-          <li key={i.id} className={`card flex gap-3 p-3 ${i.available ? "" : "opacity-75"}`} data-testid="shop-item">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {i.photo ? <img src={i.photo} alt="" loading="lazy" width={96} height={96} className="h-24 w-24 shrink-0 rounded-xl object-cover" />
-              : <span aria-hidden="true" className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-paper font-display text-4xl font-bold text-ink/30">{i.name.trim().charAt(0).toUpperCase() || "•"}</span>}
-            <div className="flex min-w-0 flex-1 flex-col">
-              <h3 className="font-semibold leading-snug">{i.name}</h3>
-              {i.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{i.description}</p>}
-              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
-                <span>
-                  <span className="font-bold text-brand-700" data-testid="shop-price">{price(i)}</span>
-                  {i.price_text && <span className="ml-1 text-sm text-muted">{i.price_text}</span>}
-                </span>
-                {!i.available ? <span className="rounded-full bg-paper px-2.5 py-1 text-xs font-semibold text-muted">{g.soldOut}</span>
-                  : orders && (cart[i.id] ? stepper(i) : (
-                    <button type="button" className="btn btn-primary !min-h-9 !px-4 text-sm" onClick={() => add(i.id, 1)} data-testid="shop-add">{g.addToOrder}</button>
-                  ))}
-              </div>
+      {view === "menu" ? (
+        (grp || !groups.length ? [grp] : ["", ...groups]).map((x) => {
+          const list = shown.filter((i) => (grp || !groups.length ? true : i.grp === x));
+          return list.length > 0 && (
+            <div key={x || "all"} className="mt-6">
+              {x && !grp && <h3 className="font-display text-xl font-bold text-brand-600">{x}</h3>}
+              <ul className="mt-2 divide-y divide-line" data-testid="shop-list">{list.map(row)}</ul>
             </div>
-          </li>
-        ))}
-      </ul>
+          );
+        })
+      ) : (
+        <ul className={`mt-4 grid gap-3 ${view === "grid" ? "grid-cols-2 @3xl:grid-cols-3 @3xl:gap-5" : "grid-cols-1 @xl:grid-cols-2"}`} data-testid="shop-list">
+          {shown.map(view === "grid" ? tile : cardOf)}
+        </ul>
+      )}
 
       {orders && count > 0 && state !== "sent" && (
-        <div className="sticky bottom-3 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-white shadow-xl" data-testid="order-bar">
+        <div className="sticky bottom-20 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0b1220] px-4 py-3 text-white shadow-xl @3xl:bottom-3" data-testid="order-bar">
           <span className="font-semibold">{fill(g.bar, { n: count })}{total && <span className="ml-2 text-sun">{total}</span>}</span>
           <button type="button" className="btn btn-sun !min-h-10" onClick={() => { setErr(""); setShow(true); }} data-testid="order-review">{g.review}</button>
         </div>
       )}
 
-      {orders && <dialog ref={dialog} onClose={() => setShow(false)} className="m-auto w-[min(560px,calc(100vw-24px))] rounded-2xl p-0 backdrop:bg-ink/60" aria-labelledby="order-title" data-testid="order-dialog">
+      {orders && <dialog ref={dialog} onClose={() => setShow(false)} className="surface m-auto text-ink w-[min(560px,calc(100vw-24px))] rounded-2xl p-0 backdrop:bg-ink/60" aria-labelledby="order-title" data-testid="order-dialog">
         {!show ? null : state === "sent" ? (
           <div className="p-6 text-center" role="status">
             <p className="text-4xl" aria-hidden="true">✓</p>
@@ -159,6 +201,7 @@ export function Catalog({ brandId, brand, items, orders }: { brandId: number; br
             </div>
             {/* Left empty by people; bots fill it in. */}
             <input type="text" name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={form.company_site} onChange={(e) => setForm({ ...form, company_site: e.target.value })} />
+            {!verified && <PayLater className="mt-4" />}
             {err && <p role="alert" className="mt-3 text-red-700">{err}</p>}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <button type="button" className="text-sm font-semibold text-muted hover:underline" onClick={() => { save({}); dialog.current?.close(); }}>{g.clear}</button>

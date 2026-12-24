@@ -86,8 +86,9 @@ try {
 
   // Sections, hours, WhatsApp
   const three = [1, 2, 3].map((n) => ({ title: `Section ${n}`, body: `Body ${n}` }));
-  const tooMany = await a.c.put(`${api}/page`, { data: { sections: three } });
-  ok(tooMany.status() === 400 && /Page Plus/.test(await err(tooMany)), "a free page holds 2 sections");
+  await a.c.put(`${api}/page`, { data: { sections: three } });
+  const free3 = await (await (await ctx()).get(`/en/b/${a.slug}`)).text();
+  ok(free3.includes("Body 2") && !free3.includes("Body 3"), "a free page shows 2 sections; a 3rd is saved but hidden");
   ok((await a.c.put(`${api}/page`, { data: { sections: [{ title: "", body: "x" }] } })).status() === 400, "a section needs a title");
   // Sending a cookie header replaces the context's cookies, so keep the session cookie alongside the language.
   const jar = (await a.c.storageState()).cookies.map((k) => `${k.name}=${k.value}`).join("; ");
@@ -112,7 +113,8 @@ try {
   ok((await page.textContent("[data-testid=hours]")).includes("Mon–Fri"), "opening hours are shown");
   ok(await page.isVisible("a:has-text('Open in maps')"), "address has a maps link");
   await page.click("#photos-title + ul button >> nth=0");
-  ok(await page.isVisible("dialog[open] img"), "a photo opens full size");
+  // The dialog opens a moment after the click, and the picture has no size until it is decoded.
+  ok(await page.waitForSelector("dialog[open] img", { timeout: 5000 }).then(() => true, () => false), "a photo opens full size");
   await page.keyboard.press("ArrowRight");
   ok((await page.textContent("dialog[open]")).includes("2 / 3"), "arrow keys move between photos");
   await page.keyboard.press("Escape");
@@ -125,14 +127,16 @@ try {
   // Builder in the dashboard
   const own = await (await browser.newContext({ storageState: await a.c.storageState() })).newPage();
   own.on("pageerror", (e) => errors.push(e.message));
-  await own.goto(`${B}/en/dashboard/brand/${a.brandId}/site`);
+  await own.goto(`${B}/en/dashboard/brand/${a.brandId}/site?tab=photos`);
   ok(await own.isVisible("h1:has-text('Build your brand page')") && (await own.locator("[data-testid=photo-item]").count()) === 3, "page builder lists the photos");
   ok(await own.isVisible("text=Your page is"), "page builder shows how complete the page is");
-  ok((await own.locator("[data-testid=section-item]").count()) === 2, "page builder lists the sections");
+  await own.click("[data-testid=tab-sections]");
+  ok((await own.locator("[data-testid=block-item][data-kind=text]").count()) === 2, "page builder lists the sections");
+  await own.click("[data-testid=tab-photos]");
   await own.setInputFiles("[data-testid=photo-input]", { name: "new.jpg", mimeType: "image/jpeg", buffer: await photo(1000, 700, 200) });
   await own.waitForFunction(() => document.querySelectorAll("[data-testid=photo-item]").length === 4, null, { timeout: 15000 }).catch(() => {});
   ok((await own.locator("[data-testid=photo-item]").count()) === 4, "uploading in the builder adds the photo");
-  ok(await own.isVisible("text=Free pages hold 4 photos"), "the builder says when the free limit is reached");
+  ok(await own.isVisible("text=Your plan holds 4 photos"), "the builder says when the free limit is reached");
   await own.goto(`${B}/uz/dashboard/brand/${a.brandId}/site`);
   ok(await own.isVisible("h1:has-text('Brend sahifangizni yarating')"), "page builder is translated (Uzbek)");
   await own.goto(`${B}/ru/dashboard/brand/${a.brandId}/site`);
@@ -149,6 +153,7 @@ try {
   ok(until && Math.abs(Date.parse(until.replace(" ", "T") + "Z") - (Date.now() + 365 * 864e5)) < 600_000, "payment gives a year of Page Plus");
   ok((await a.c.post(`${api}/photos`, { multipart: { photo: await file() } })).ok(), "Page Plus allows a 5th photo");
   ok((await a.c.put(`${api}/page`, { data: { sections: three } })).ok(), "Page Plus allows a 3rd section");
+  ok((await (await (await ctx()).get(`/en/b/${a.slug}`)).text()).includes("Body 3"), "Page Plus shows the 3rd section");
   await own.goto(`${B}/en/receipt/${pj.orderId}`);
   ok(await own.isVisible("text=Page Plus, 1 year"), "receipt names Page Plus");
   await own.goto(`${B}/en/brands?q=${encodeURIComponent(a.name)}`);

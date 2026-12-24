@@ -4,6 +4,7 @@ import { CATEGORIES } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { fill, LOCALES, LOCALE_NAMES, type Locale } from "@/i18n/config";
 import { AiWrite } from "./AiHelper";
+import { NameCheck } from "./NameCheck";
 
 type Tr<F extends string> = Partial<Record<Locale, Partial<Record<F, string>>>>;
 export type Item = { kind: "product" | "service"; name: string; description: string; price_text: string; i18n?: Tr<"name" | "description"> };
@@ -40,10 +41,12 @@ type Props = {
   autoTr?: Tr<"tagline" | "description">;
   /** Shown under the logo picker (the AI logo check). */
   logoExtra?: React.ReactNode;
+  /** The name already checked, so editing a page doesn't ask about it again. */
+  savedName?: string;
 };
 
 /** Profile editor shared by the advertise flow and the dashboard. */
-export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequired, showRights = true, catalogHref, ai, autoTr, logoExtra }: Props) {
+export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequired, showRights = true, catalogHref, ai, autoTr, logoExtra, savedName = "" }: Props) {
   const { t, href } = useI18n();
   const f = t.form;
   const others = LOCALES.filter((l) => l !== v.main_lang);
@@ -91,7 +94,10 @@ export function BrandForm({ value: v, onChange, logoPreview, onLogo, logoRequire
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 font-display text-xl font-bold">{f.business}</legend>
-        {field("name", f.name, { required: true, maxLength: 80 })}
+        <div>
+          {field("name", f.name, { required: true, maxLength: 80 })}
+          <NameCheck name={v.name} saved={savedName} />
+        </div>
         <div>
           <label className="label" htmlFor="bf-category">{f.category}</label>
           <select id="bf-category" className="input" value={v.category} onChange={(e) => set("category", e.target.value)} required>

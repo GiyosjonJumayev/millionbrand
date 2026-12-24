@@ -10,6 +10,7 @@ import { ReviewActions, BrandToggles, ReportActions } from "@/components/AdminAc
 import { VerificationActions } from "@/components/AdminTrust";
 import { ReviewDecision } from "@/components/AdminGrowth";
 import { Stars } from "@/components/Community";
+import { ChangeQueue } from "@/components/ChangeQueue";
 import { AdminNav } from "@/components/AdminNav";
 import { screenBrand } from "@/lib/screening";
 import type { Verification } from "@/lib/verification";
@@ -52,7 +53,7 @@ export default async function Admin(props: PageProps<"/[lang]/admin">) {
   const reports = d.prepare(
     "SELECT r.*, b.name, b.slug, b.status bstatus, b.id bid FROM reports r JOIN brands b ON b.id = r.brand_id WHERE r.status = 'open' ORDER BY r.id DESC"
   ).all() as { id: number; reason: string; details: string; created_at: string; name: string; slug: string; bstatus: string; bid: number }[];
-  const recent = d.prepare("SELECT * FROM brands WHERE is_sample = 0 OR featured = 1 ORDER BY id DESC LIMIT 30").all() as Brand[];
+  const recent = d.prepare("SELECT * FROM brands WHERE (is_sample = 0 OR featured = 1) AND listing != 1 ORDER BY id DESC LIMIT 30").all() as Brand[];
 
   return (
     <div className="wrap py-10">
@@ -94,6 +95,8 @@ export default async function Admin(props: PageProps<"/[lang]/admin">) {
           ))}
         </div>
       </section>
+
+      <ChangeQueue lang={lang} t={t} />
 
       <section className="mt-12">
         <h2 className="font-display text-2xl font-bold">{tr.verifyQueue}</h2>

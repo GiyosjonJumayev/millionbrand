@@ -9,7 +9,7 @@ import { FREE_SPOT_MAX_SIDE as MAX, PACKAGES } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/config";
 
-type Choice = { id: number; name: string; owner: string; logo: string };
+type Choice = { id: number; name: string; slug: string; owner: string; logo: string };
 const SIZES = PACKAGES.filter((p) => p.w <= MAX && p.h <= MAX);
 
 async function send(url: string, method: string, body?: BodyInit) {
@@ -33,7 +33,7 @@ function HandoverLink({ id, token }: { id: string; token: string }) {
 /** Admin form: enter or pick a business, choose a spot of 10 × 10 at most, and publish it without payment. */
 export function GiveSpot({ brands }: { brands: Choice[] }) {
   const router = useRouter();
-  const { lang, t } = useI18n();
+  const { lang, t, href } = useI18n();
   const g = t.gifts, a = t.advertise;
   const wall = useRef<WallHandle>(null);
   const top = useRef<HTMLHeadingElement>(null);
@@ -113,6 +113,7 @@ export function GiveSpot({ brands }: { brands: Choice[] }) {
               <option value="new">{a.newBrand}</option>
               {brands.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.owner}</option>)}
             </select>
+            {existing && <a href={href(`/b/${existing.slug}`)} target="_blank" className="mt-2 inline-block font-semibold text-brand-600 hover:underline">{g.seePage}</a>}
           </div>
         )}
         {!existing && <BrandForm value={draft} onChange={setDraft} logoPreview={logo.url} onLogo={(file, url) => setLogo({ file, url })} logoRequired />}

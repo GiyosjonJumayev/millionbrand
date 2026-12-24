@@ -32,6 +32,7 @@ CREATE TABLE brands (
   socials JSONB NOT NULL DEFAULT '{}',
   color TEXT NOT NULL DEFAULT '#1d4ed8',
   logo_file TEXT, logo_version INT NOT NULL DEFAULT 1,
+  listing SMALLINT NOT NULL DEFAULT 0, listing_batch BIGINT, claimed_at TIMESTAMPTZ,  -- 0 made by its owner, 1 unclaimed starter page, 2 claimed
   verified BOOLEAN NOT NULL DEFAULT false, featured BOOLEAN NOT NULL DEFAULT false, rights_confirmed BOOLEAN NOT NULL DEFAULT false,
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','live','hidden')),
   is_sample BOOLEAN NOT NULL DEFAULT false,
@@ -126,6 +127,63 @@ CREATE TABLE audit_log (
   id BIGSERIAL PRIMARY KEY, actor_id BIGINT, action TEXT NOT NULL, entity TEXT NOT NULL, entity_id BIGINT,
   data JSONB NOT NULL DEFAULT '{}', created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Free starter pages: uploads, claims, emailed codes, removal requests, and hashes of businesses not to list again
+CREATE TABLE listing_batches (
+  id BIGSERIAL PRIMARY KEY, admin_id BIGINT NOT NULL REFERENCES users(id),
+  source TEXT NOT NULL DEFAULT '', added INT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE brand_claims (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, user_id BIGINT NOT NULL REFERENCES users(id),
+  method TEXT NOT NULL CHECK (method IN ('email','review')),
+  name TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+  file TEXT, file_type TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','undone')),
+  reason TEXT NOT NULL DEFAULT '', snapshot JSONB NOT NULL DEFAULT '{}', reviewer_id BIGINT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), decided_at TIMESTAMPTZ
+);
+
+CREATE TABLE listing_codes (
+  brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, purpose TEXT NOT NULL CHECK (purpose IN ('claim','remove')),
+  user_id BIGINT NOT NULL DEFAULT 0, code_hash TEXT NOT NULL, attempts INT NOT NULL DEFAULT 0, expires_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (brand_id, purpose, user_id)
+);
+
+CREATE TABLE listing_removals (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, contact TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','kept')), created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE listing_blocks (key TEXT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+-- The page builder: look and buttons of each page, its sections, page plans, and campaign links with their results
+ALTER TABLE brands ADD COLUMN page_design JSONB NOT NULL DEFAULT '{}', ADD COLUMN plus_until TIMESTAMPTZ, ADD COLUMN pro_until TIMESTAMPTZ, ADD COLUMN plan_reminded TIMESTAMPTZ;
+
+CREATE TABLE brand_sections (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'text', title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', hidden BOOLEAN NOT NULL DEFAULT false, position INT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE page_campaigns (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  code TEXT NOT NULL, name TEXT NOT NULL, visits INT NOT NULL DEFAULT 0, leads INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (brand_id, code)
+);
+
+-- New names, logos and links on public pages, waiting for an admin; ok_links holds a page's checked links
+ALTER TABLE brands ADD COLUMN ok_links JSONB;
+
+CREATE TABLE brand_changes (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, user_id BIGINT NOT NULL REFERENCES users(id),
+  data JSONB NOT NULL, version INT NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','withdrawn')),
+  notes TEXT NOT NULL DEFAULT '', reviewer_id BIGINT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), decided_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX brand_changes_one ON brand_changes(brand_id) WHERE status = 'pending';
+CREATE INDEX brand_changes_brand ON brand_changes(brand_id, id);
+CREATE INDEX brand_changes_status ON brand_changes(status);
 
 -- Private links that pass a brand an admin entered to its real owner
 CREATE TABLE brand_handovers (

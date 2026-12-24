@@ -3,6 +3,7 @@ import { brandById } from "@/lib/brands";
 import { canManage } from "@/lib/team";
 import { limit } from "@/lib/ratelimit";
 import { savePage } from "@/lib/pages";
+import { holdLinks } from "@/lib/changes";
 import { after } from "next/server";
 import { translateLater } from "@/lib/translate";
 
@@ -12,7 +13,8 @@ export const PUT = handle(async (req: Request, ctx: RouteContext<"/api/brands/[i
   limit(req, "page", 120, 60 * 60, String(user.id));
   const brand = brandById(Number((await ctx.params).id));
   if (!brand || !canManage(user, brand)) throw new HttpError(404, "Brand not found.");
-  savePage(brand, user.id, await req.json());
+  const body = await req.json();
+  const waiting = holdLinks(user, brand, () => savePage(brand, user.id, body));
   after(() => translateLater(brand.id));
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, waiting });
 });

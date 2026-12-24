@@ -26,18 +26,20 @@ p, li, dd, td { overflow-wrap: break-word; }
 
 /* In the components layer so Tailwind utilities (hidden, px-6, bg-*) can override them. */
 @layer components {
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: 0 1.1rem; border-radius: .75rem; font-weight: 600; transition: background .15s, color .15s, border-color .15s; white-space: nowrap; }
-  .btn-primary { background: var(--color-brand-600); color: #fff; }
-  .btn-primary:hover { background: var(--color-brand-700); }
+  /* A brand page sets these variables to its own colours and corners (lib/design.ts); everywhere else the fallbacks apply. */
+  .surface { background: var(--surface, #fff); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: 0 1.1rem; border-radius: var(--r-btn, .75rem); font-weight: 600; transition: background .15s, color .15s, border-color .15s; white-space: nowrap; }
+  .btn-primary { background: var(--accent, var(--color-brand-600)); color: var(--on-accent, #fff); }
+  .btn-primary:hover { background: var(--accent-hover, var(--color-brand-700)); }
   .btn-sun { background: var(--color-sun); color: var(--color-ink); }
   .btn-sun:hover { background: #f5b300; }
-  .btn-ghost { border: 1px solid var(--color-line); background: #fff; color: var(--color-ink); }
+  .btn-ghost { border: 1px solid var(--color-line); background: var(--surface, #fff); color: var(--color-ink); }
   .btn-ghost:hover { border-color: var(--color-brand-200); background: var(--color-brand-50); }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
-  .input { width: 100%; min-height: 44px; border: 1px solid var(--color-line); border-radius: .7rem; padding: .55rem .8rem; font-size: 16px; background: #fff; }
+  .input { width: 100%; min-height: 44px; border: 1px solid var(--color-line); border-radius: .7rem; padding: .55rem .8rem; font-size: 16px; background: var(--surface, #fff); }
   .input:focus { outline: 3px solid var(--color-brand-100); border-color: var(--color-brand-500); }
   .label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .35rem; }
-  .card { background: #fff; border: 1px solid var(--color-line); border-radius: 1rem; }
+  .card { background: var(--surface, #fff); border: 1px solid var(--color-line); border-radius: var(--r-card, 1rem); }
   .wrap { max-width: 1240px; margin-inline: auto; padding-inline: max(16px, 4vw); }
   @media (min-width: 1300px) { .wrap { padding-inline: 32px; } }
 }

@@ -4,11 +4,13 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
+import Database from "better-sqlite3";
 import { chromium, request } from "playwright";
 import { wallLive } from "./wall-helper.mjs";
 
 const B = process.env.BASE_URL ?? "http://localhost:3000";
 const FILE = fileURLToPath(new URL("./fixtures/logo.png", import.meta.url));
+const db = new Database(path.join(process.env.DATA_DIR ?? path.join(process.cwd(), "data"), "millionbrands.db"));
 const LOGO = fs.readFileSync(FILE);
 let failed = 0;
 const ok = (c, m) => { console.log(c ? "ok  " : "FAIL", m); if (!c) failed++; };
@@ -54,6 +56,21 @@ try {
   const o2 = await (await give(admin, { brandId: other, ...(await spot(admin, 3, 4)) })).json();
   ok(o2.placementId && o2.token === null, "a registered business gets a spot with no link needed");
   ok((await revenue()) === before, "income doesn't change");
+
+  // Starter pages: never on the wall while nobody has claimed them; a claimed one keeps its page after a spot is taken back
+  const known = `Starter Shop ${uniq()}`;
+  await admin.post("/api/brands", { multipart: { data: JSON.stringify({ name: known, category: "retail", city: "Tashkent", rights_confirmed: true, main_lang: "en", items: [] }), logo: { name: "logo.png", mimeType: "image/png", buffer: LOGO } } });
+  const st = db.prepare("SELECT id, slug FROM brands WHERE name = ?").get(known);
+  db.prepare("UPDATE brands SET listing = 1, status = 'live' WHERE id = ?").run(st.id);
+  const s2 = await spot(admin, 2, 2);
+  ok((await give(admin, { brandId: st.id, ...s2 })).status() === 404, "an unclaimed starter page can't go on the wall");
+  ok(!(await (await admin.get("/en/admin/gifts")).text()).includes(known), "and isn't offered in the list");
+  db.prepare("UPDATE brands SET listing = 2 WHERE id = ?").run(st.id);
+  const claimed = await (await give(admin, { brandId: st.id, ...s2 })).json();
+  await admin.delete(`/api/admin/gifts/${claimed.placementId}`);
+  ok(claimed.placementId && db.prepare("SELECT status FROM brands WHERE id = ?").get(st.id).status === "live", "a claimed one gets a spot, and keeps its page when the spot is taken back");
+  db.prepare("UPDATE brands SET logo_file = NULL WHERE id = ?").run(st.id);
+  ok((await give(admin, { brandId: st.id, ...s2 })).status() === 400, "a business without a logo is refused");
 
   // Handing over
   ok((await admin.post("/api/handover", { data: { token: g.token } })).status() === 400, "the admin can't use the owner's link");

@@ -14,7 +14,14 @@ export type Brand = {
   verified: number; featured: number; featured_until?: string | null; status: string; is_sample: number; created_at: string;
   main_lang: string; i18n: string;
   cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null; lat?: number | null; lng?: number | null; orders_on?: number; auto_translate?: number;
+  pro_until?: string | null; page_design?: string;
+  /** Page links an admin has checked, as JSON (lib/links.ts). */
+  ok_links?: string | null;
+  /** 0: made by its owner. 1: a free starter page nobody has claimed yet. 2: a starter page its owner claimed. */
+  listing?: number; claimed_at?: string | null;
 };
+/** A page made from a list of businesses that its owner hasn't claimed: never shown as if the business had joined. */
+export const isUnclaimed = (b: { listing?: number }) => b.listing === 1;
 export type Item = { id: number; kind: "product" | "service"; name: string; description: string; price_text: string; i18n: string };
 
 type Tr = Partial<Record<Locale, Record<string, string>>>;
@@ -83,7 +90,7 @@ export function searchBrands(o: SearchOpts) {
   if (o.verified) where.push("b.verified = 1");
   if (o.photos) where.push("EXISTS (SELECT 1 FROM brand_photos ph WHERE ph.brand_id = b.id)");
   if (o.city) { where.push("ulower(b.city) = ?"); args.push(o.city.toLowerCase()); }
-  const order = o.sort === "new" ? "b.created_at DESC, b.id DESC" : o.sort === "name" ? "b.name" : "(COALESCE(b.plus_until, '') > datetime('now')) DESC, size DESC, b.verified DESC, b.name";
+  const order = o.sort === "new" ? "(b.listing = 1), COALESCE(b.claimed_at, b.created_at) DESC, b.id DESC" : o.sort === "name" ? "b.name" : "(b.listing = 1), (MAX(COALESCE(b.plus_until, ''), COALESCE(b.pro_until, '')) > datetime('now')) DESC, size DESC, b.verified DESC, b.name";
   const sql = `SELECT b.*, COALESCE((SELECT SUM(w*h) FROM placements p WHERE p.brand_id = b.id AND p.status = 'live'),0) size
     FROM brands b WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ? OFFSET ?`;
   const rows = db().prepare(sql).all(...args, o.limit ?? 24, o.offset ?? 0) as (Brand & { size: number })[];
@@ -94,29 +101,37 @@ export function searchBrands(o: SearchOpts) {
 export function featuredBrands(limit = 8) {
   return db()
     .prepare(
-      `SELECT * FROM brands WHERE status = 'live' AND (featured = 1 OR featured_until > datetime('now'))
+      `SELECT * FROM brands WHERE status = 'live' AND listing != 1 AND (featured = 1 OR featured_until > datetime('now'))
        ORDER BY (featured_until > datetime('now')) DESC, verified DESC, id LIMIT ?`
     )
     .all(limit) as Brand[];
 }
 
-export function categoryCounts() {
-  return perWallVersion("categoryCounts", () => {
-  const rows = db().prepare("SELECT category, COUNT(*) n FROM brands WHERE status = 'live' GROUP BY category").all() as { category: string; n: number }[];
+/** Up to three brands with a featured week running, for the foot of free pages. Never a competitor of the page's owner. */
+export function promotedBeside(b: Pick<Brand, "id" | "category">, limit = 3) {
+  return db().prepare(
+    `SELECT * FROM brands WHERE status = 'live' AND listing != 1 AND featured_until > datetime('now') AND category != ? AND id != ? ORDER BY RANDOM() LIMIT ?`
+  ).all(b.category, b.id, limit) as Brand[];
+}
+
+/** Live brands per business type. `joined` leaves out unclaimed starter pages, which are never on the wall. */
+export function categoryCounts(joined = false) {
+  return perWallVersion(joined ? "categoryCountsJoined" : "categoryCounts", () => {
+  const rows = db().prepare(`SELECT category, COUNT(*) n FROM brands WHERE status = 'live' ${joined ? "AND listing != 1" : ""} GROUP BY category`).all() as { category: string; n: number }[];
   return CATEGORIES.map((c) => ({ ...c, n: rows.find((r) => r.category === c.slug)?.n ?? 0 }));
   });
 }
 
 /** Cities with the most live brands, for the wall's city lens and the directory filter. */
-export function topCities(limit = 8) {
-  return perWallVersion("topCities", () => db()
-    .prepare("SELECT city, COUNT(*) n FROM brands WHERE status = 'live' AND city != '' GROUP BY ulower(city) ORDER BY n DESC, city LIMIT ?")
+export function topCities(limit = 8, joined = false) {
+  return perWallVersion(joined ? "topCitiesJoined" : "topCities", () => db()
+    .prepare(`SELECT city, COUNT(*) n FROM brands WHERE status = 'live' AND city != '' ${joined ? "AND listing != 1" : ""} GROUP BY ulower(city) ORDER BY n DESC, city LIMIT ?`)
     .all(limit) as { city: string; n: number }[], String(limit));
 }
 
 export function newestBrands(limit = 6) {
   return perWallVersion("newestBrands", () =>
-    db().prepare("SELECT * FROM brands WHERE status = 'live' ORDER BY created_at DESC, id DESC LIMIT ?").all(limit) as Brand[], String(limit));
+    db().prepare("SELECT * FROM brands WHERE status = 'live' AND listing != 1 ORDER BY COALESCE(claimed_at, created_at) DESC, id DESC LIMIT ?").all(limit) as Brand[], String(limit));
 }
 
 /** One live brand per calendar day, the same for every visitor, rotating through all brands. */
@@ -133,7 +148,7 @@ export function brandOfDay(date = new Date()) {
 }
 
 function brandOfDayId(date: Date) {
-  const ids = (db().prepare("SELECT id FROM brands WHERE status = 'live' AND description != '' ORDER BY id").all() as { id: number }[]).map((r) => r.id);
+  const ids = (db().prepare("SELECT id FROM brands WHERE status = 'live' AND listing != 1 AND description != '' ORDER BY id").all() as { id: number }[]).map((r) => r.id);
   if (!ids.length) return null;
   const day = Math.floor(date.getTime() / 86_400_000);
   // Multiply by a large prime so neighbouring days are far apart in the list.
@@ -151,7 +166,7 @@ export function countries() {
 }
 
 /** Everything the wall needs: live placements with brand info, plus held areas drawn as taken. */
-const EVENT_TYPES = new Set(["impression", "wall_click", "profile_view", "website_click", "contact_click", "whatsapp_click", "call_click", "map_click"]);
+const EVENT_TYPES = new Set(["impression", "wall_click", "profile_view", "website_click", "contact_click", "whatsapp_click", "call_click", "map_click", "telegram_click", "link_click"]);
 
 export function track(brandIds: number[], type: string) {
   if (!EVENT_TYPES.has(type)) throw new HttpError(400, "Unknown event.");
@@ -182,7 +197,7 @@ export function analyticsFor(brandId: number, days = 30) {
 }
 
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const httpsOrEmpty = (v: unknown) => {
+export const httpsOrEmpty = (v: unknown) => {
   const s = clean(v, 300);
   if (!s) return "";
   const withProto = /^https?:\/\//i.test(s) ? s : `https://${s}`;

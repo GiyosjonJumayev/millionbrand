@@ -9,7 +9,7 @@ import { CENTRE, PACKAGES, RESERVATION_MINUTES, centreOverlap, centsToUzs, money
 import { useI18n } from "@/i18n/client";
 import { fill, INTL, num } from "@/i18n/config";
 
-type Existing = { id: number; name: string; logo: string; status: string };
+type Existing = { id: number; name: string; logo: string; status: string; hasLogo: boolean };
 
 export type PriceInfo = { unitCents: number; until: number; left: number; next: number | null };
 export type Start = { brandId?: number; zone?: "centre"; near?: { x: number; y: number } };
@@ -28,13 +28,17 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, 
   const [brandId, setBrandId] = useState<number | "new">(brands.find((b) => b.id === start.brandId)?.id ?? brands[0]?.id ?? "new");
   const [draft, setDraft] = useState<BrandDraft>(() => emptyBrand(lang));
   const [logo, setLogo] = useState<{ file: File | null; url: string | null }>({ file: null, url: null });
+  // A claimed starter page has no logo yet, and the wall is made of them.
+  const [newLogo, setNewLogo] = useState<{ file: File; url: string } | null>(null);
+  const [logoRights, setLogoRights] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const cost = sel ? quoteCents(sel.r, price.unitCents) : priceCents(size.w, size.h, price.unitCents);
   const inCentre = sel ? centreOverlap(sel.r) : 0;
   const chosenExisting = typeof brandId === "number" ? brands.find((b) => b.id === brandId) : undefined;
-  const previewLogo = chosenExisting ? chosenExisting.logo : logo.url;
+  const needsLogo = !!chosenExisting && !chosenExisting.hasLogo;
+  const previewLogo = chosenExisting ? (needsLogo && newLogo?.url) || chosenExisting.logo : logo.url;
 
   function choosePkg(id: string) {
     setPkg(id);
@@ -68,6 +72,9 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, 
       if (draft.name.trim().length < 2) return setError(a.needName);
       if (!draft.category) return setError(a.needCategory);
       if (!draft.rights_confirmed) return setError(a.needRights);
+    } else if (needsLogo) {
+      if (!newLogo) return setError(a.needLogo);
+      if (!logoRights) return setError(a.needRights);
     }
     setStep(2);
     window.scrollTo({ top: 0 });
@@ -88,6 +95,12 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, 
         if (!res.ok) throw new Error(json.error);
         id = json.id as number;
         setBrandId(id); // so a retry doesn't create the brand twice
+      } else if (needsLogo && newLogo) {
+        const fd = new FormData();
+        fd.set("logo", newLogo.file);
+        fd.set("rights", "1");
+        const res = await fetch(`/api/brands/${id}/logo`, { method: "POST", body: fd });
+        if (!res.ok) throw new Error((await res.json()).error);
       }
       const res = await fetch("/api/orders", { method: "POST", body: JSON.stringify({ brandId: id, lang, ...sel.r }) });
       const json = await res.json();
@@ -185,6 +198,22 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, 
                 {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 <option value="new">{a.newBrand}</option>
               </select>
+            </div>
+          )}
+          {needsLogo && (
+            <div className="card mt-6 flex flex-wrap items-start gap-5 p-5" data-testid="logo-needed">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={previewLogo!} alt="" className="h-24 w-24 rounded-xl border border-line object-contain" />
+              <div className="min-w-0 flex-1 basis-64 space-y-3">
+                <label className="label" htmlFor="claimed-logo">{t.listings.logoNeeded}</label>
+                <input id="claimed-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="block w-full text-[15px] file:mr-3 file:cursor-pointer file:rounded-xl file:border file:border-line file:bg-white file:px-4 file:py-2.5 file:font-semibold hover:file:bg-brand-50"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    setNewLogo(file ? { file, url: URL.createObjectURL(file) } : null);
+                    setError("");
+                  }} />
+                <label className="flex items-start gap-3 text-[15px]"><input type="checkbox" checked={logoRights} onChange={(e) => setLogoRights(e.target.checked)} className="mt-0.5 h-5 w-5 accent-brand-600" /> {t.listings.logoRights}</label>
+              </div>
             </div>
           )}
           {brandId === "new" && (

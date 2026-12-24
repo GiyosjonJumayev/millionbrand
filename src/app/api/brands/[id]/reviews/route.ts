@@ -1,6 +1,6 @@
 import { db, audit } from "@/lib/db";
 import { handle, HttpError, requireUser } from "@/lib/auth";
-import { brandById } from "@/lib/brands";
+import { brandById, isUnclaimed } from "@/lib/brands";
 import { canManage } from "@/lib/team";
 import { limit, botCheck } from "@/lib/ratelimit";
 
@@ -9,7 +9,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/brands/[
   const user = await requireUser();
   limit(req, "review", 5, 60 * 60, String(user.id));
   const brand = brandById(Number((await ctx.params).id));
-  if (!brand || brand.status !== "live") throw new HttpError(404, "Brand not found.");
+  if (!brand || brand.status !== "live" || isUnclaimed(brand)) throw new HttpError(404, "Brand not found.");
   if (canManage(user, brand) && user.role !== "admin") throw new HttpError(403, "You can't review a brand you manage.");
   const b = await req.json();
   botCheck(b);

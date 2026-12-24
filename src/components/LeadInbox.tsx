@@ -5,9 +5,9 @@ import { useI18n } from "@/i18n/client";
 import { fill, INTL } from "@/i18n/config";
 import type { Lead, LeadKind, LeadStatus } from "@/lib/leads";
 
-const KINDS: LeadKind[] = ["message", "order", "whatsapp", "call", "website", "map"];
+const KINDS: LeadKind[] = ["message", "order", "whatsapp", "call", "website", "map", "telegram", "link"];
 const STATUSES: LeadStatus[] = ["new", "contacted", "won", "lost"];
-const ICON: Record<LeadKind, string> = { message: "✉", order: "🛒", whatsapp: "◍", call: "☎", website: "↗", map: "⌖" };
+const ICON: Record<LeadKind, string> = { message: "✉", order: "🛒", whatsapp: "◍", call: "☎", website: "↗", map: "⌖", telegram: "➤", link: "🔗" };
 const TONE: Record<LeadStatus, string> = { new: "bg-brand-600 text-white", contacted: "bg-amber-100 text-amber-900", won: "bg-emerald-100 text-emerald-900", lost: "bg-paper text-muted" };
 
 type Summary = { total: number; fresh: number; won: number; by: Record<LeadKind, number> };
@@ -42,7 +42,7 @@ export function LeadInbox({ initial, summary, brands, alerts }: { initial: Lead[
 
   return (
     <div className="mt-6">
-      <section aria-labelledby="lead-sum" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <section aria-labelledby="lead-sum" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <h2 id="lead-sum" className="sr-only">{g.summary}</h2>
         <div className="card col-span-2 p-4 sm:col-span-3 lg:col-span-1" data-testid="lead-total">
           <p className="text-sm text-muted">{g.last30}</p>

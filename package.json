@@ -19,6 +19,7 @@
     "test:revenue": "node tests/revenue.mjs",
     "test:launch": "node tests/launch.mjs",
     "test:pages": "node tests/pages.mjs",
+    "test:builder": "node tests/builder.mjs",
     "test:telegram": "node tests/telegram.mjs",
     "test:leads": "node tests/leads.mjs",
     "test:map": "node tests/map.mjs",
@@ -29,6 +30,8 @@
     "test:digest": "node tests/digest.mjs",
     "test:places": "node tests/places.mjs",
     "test:account": "node tests/account.mjs",
+    "test:listings": "node tests/listings.mjs",
+    "test:safety": "node tests/safety.mjs",
     "test:gifts": "node tests/gifts.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
@@ -42,6 +45,7 @@
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "read-excel-file": "^9.3.32",
     "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },

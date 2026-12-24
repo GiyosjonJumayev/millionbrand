@@ -14,7 +14,7 @@ import { fill, isLocale } from "@/i18n/config";
  * Daily housekeeping, called by your host's scheduler with
  *   Authorization: Bearer $CRON_SECRET
  * Frees lapsed holds and reminds owners two days before a featured week or a category
- * sponsorship ends, with a link to renew. Sends one "your spot is waiting" email with a
+ * sponsorship ends, and three days before a page plan ends, with a link to renew. Sends one "your spot is waiting" email with a
  * discount code to people whose checkout lapsed unpaid, sends owners their weekly summary, and backs up the database.
  */
 export const POST = handle(async (req: Request) => {
@@ -24,11 +24,11 @@ export const POST = handle(async (req: Request) => {
   releaseExpired();
   const d = db();
   const site = siteUrl(req);
-  const remind = async (brandId: number, key: "featuredEnding" | "sponsorEnding", ends: string) => {
+  const remind = async (brandId: number, key: "featuredEnding" | "sponsorEnding" | "planEnding", ends: string, path = "promote") => {
     const b = d.prepare("SELECT b.name, u.email, u.lang FROM brands b JOIN users u ON u.id = b.user_id WHERE b.id = ?").get(brandId) as { name: string; email: string; lang: string };
     const text = (l: string) => {
       const lang = isLocale(l) ? l : "uz";
-      return fill(getDict(lang).mail[key], { brand: b.name, date: ends.slice(0, 10), url: `${site}/${lang}/dashboard/brand/${brandId}/promote` });
+      return fill(getDict(lang).mail[key], { brand: b.name, date: ends.slice(0, 10), url: `${site}/${lang}/dashboard/brand/${brandId}/${path}` });
     };
     await notifyBrandTeam(brandId, text);
     const lang = isLocale(b.lang) ? b.lang : "uz";
@@ -50,9 +50,18 @@ export const POST = handle(async (req: Request) => {
     await remind(s.brand_id, "sponsorEnding", s.ends_at);
     d.prepare("UPDATE sponsorships SET reminded = 1 WHERE id = ?").run(s.id);
   }
+  // A page plan is paid once and simply ends, so owners hear about it three days before.
+  const plans = d.prepare(
+    `SELECT id, ends FROM (SELECT id, plan_reminded, CASE WHEN pro_until > datetime('now') THEN MAX(pro_until, COALESCE(plus_until, '')) ELSE plus_until END ends FROM brands)
+     WHERE ends > datetime('now') AND ends <= datetime('now', '+3 days') AND (plan_reminded IS NULL OR plan_reminded != ends)`
+  ).all() as { id: number; ends: string }[];
+  for (const p of plans) {
+    await remind(p.id, "planEnding", p.ends, "site?tab=plan");
+    d.prepare("UPDATE brands SET plan_reminded = ? WHERE id = ?").run(p.ends, p.id);
+  }
   const recoveryEmails = await sendRecoveryEmails(site);
   const digests = await sendDigests(site);
   const backup = await backupNow().catch((e) => { console.error(JSON.stringify({ level: "error", at: "backup", message: String(e) })); return null; });
   setState("last_cron", new Date().toISOString());
-  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length, recoveryEmails, digests, backup: backup?.name ?? null });
+  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length, planReminders: plans.length, recoveryEmails, digests, backup: backup?.name ?? null });
 });

@@ -3,7 +3,7 @@ import { db, audit } from "./db";
 import { HttpError, sha256, type User } from "./auth";
 import { FREE_SPOT_MAX_SIDE } from "./config";
 import { claimUnits, releaseExpired, validateRect, type Rect } from "./inventory";
-import type { Brand } from "./brands";
+import { isUnclaimed, type Brand } from "./brands";
 
 /*
  * Free spots: an admin puts a business on the wall without payment, one spot per business and
@@ -21,7 +21,9 @@ export function giveSpot(admin: User, brandId: number, r: Rect, noteRaw: string)
   const note = noteRaw.trim().slice(0, 200);
   return d.transaction(() => {
     const brand = d.prepare("SELECT * FROM brands WHERE id = ?").get(brandId) as Brand | undefined;
-    if (!brand) throw new HttpError(404, "Brand not found.");
+    // A starter page nobody has claimed never goes on the wall, not even as a gift.
+    if (!brand || isUnclaimed(brand)) throw new HttpError(404, "Brand not found.");
+    if (!brand.logo_file) throw new HttpError(400, "Please upload your logo.");
     if (brand.status === "hidden") throw new HttpError(400, "This brand is hidden. Unhide it before giving it a spot.");
     if (d.prepare("SELECT 1 FROM placements WHERE brand_id = ? AND free = 1 AND status = 'live'").get(brandId))
       throw new HttpError(409, "This business already has a free spot.");
@@ -37,7 +39,7 @@ export function giveSpot(admin: User, brandId: number, r: Rect, noteRaw: string)
   })();
 }
 
-/** Takes a free spot off the wall. The business keeps its page, private unless it has another spot. */
+/** Takes a free spot off the wall. The page goes private unless it has another spot or began as a free starter page. */
 export function takeBackSpot(admin: User, placementId: number) {
   const d = db();
   d.transaction(() => {
@@ -46,7 +48,7 @@ export function takeBackSpot(admin: User, placementId: number) {
     d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(placementId);
     d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ?").run(placementId);
     d.prepare(
-      `UPDATE brands SET status = 'draft' WHERE id = ? AND status = 'live'
+      `UPDATE brands SET status = 'draft' WHERE id = ? AND status = 'live' AND listing = 0
        AND NOT EXISTS (SELECT 1 FROM placements WHERE brand_id = brands.id AND status = 'live')`
     ).run(p.brand_id);
     d.prepare("DELETE FROM brand_handovers WHERE brand_id = ? AND used_at IS NULL").run(p.brand_id);
@@ -108,8 +110,8 @@ export const giftList = () => db().prepare(
 
 /** Real brands that could get a free spot, newest first. */
 export const giftableBrands = () => db().prepare(
-  `SELECT b.id, b.name, b.logo_version, u.email owner FROM brands b JOIN users u ON u.id = b.user_id
-   WHERE b.is_sample = 0 AND b.status != 'hidden' AND b.logo_file IS NOT NULL
+  `SELECT b.id, b.name, b.slug, b.logo_version, u.email owner FROM brands b JOIN users u ON u.id = b.user_id
+   WHERE b.is_sample = 0 AND b.listing != 1 AND b.status != 'hidden' AND b.logo_file IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.brand_id = b.id AND p.free = 1 AND p.status = 'live')
    ORDER BY b.id DESC LIMIT 500`
-).all() as (Pick<Brand, "id" | "name" | "logo_version"> & { owner: string })[];
+).all() as (Pick<Brand, "id" | "name" | "slug" | "logo_version"> & { owner: string })[];
