@@ -4,6 +4,7 @@ import { HttpError, verifyPassword } from "./auth";
 import { documentPath } from "./verification";
 import { dropChanges } from "./changes";
 import { cancelUnpaid } from "./inventory";
+import { agentOf, agentTotals, commissionsOf, payoutsOf } from "./agents";
 
 /** Everything the site keeps about one person, as plain JSON they can download. */
 export function exportAccount(userId: number) {
@@ -26,6 +27,7 @@ export function exportAccount(userId: number) {
     messages: many("SELECT * FROM enquiries WHERE brand_id IN (:ids)"),
     offers: many("SELECT * FROM brand_offers WHERE brand_id IN (:ids)"),
     page_claims: d.prepare("SELECT brand_id, method, name, role, phone, note, status, reason, created_at, decided_at FROM brand_claims WHERE user_id = ?").all(userId),
+    sales_agent: agentOf(userId) ? { code: agentOf(userId)!.code, commissions: commissionsOf(userId, 100_000).map((c) => ({ order_id: c.order_id, percent: c.percent, amount_cents: c.amount_cents, state: c.state, created_at: c.created_at })), payouts: payoutsOf(userId) } : null,
     sign_ins: d.prepare("SELECT ip, ua, created_at, last_seen FROM sessions WHERE user_id = ?").all(userId),
   };
 }
@@ -49,7 +51,11 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
   ).get(userId) as { n: number };
   if (waiting.n > 0) throw new HttpError(409, "A paid placement is still in review. Delete your account after the review finishes.");
 
+  const agent = agentTotals(userId);
+  if (agent.owed + agent.waiting > 0) throw new HttpError(409, "You have agent commission that hasn't been paid yet. Get it paid first, then delete your account.");
+
   d.transaction(() => {
+    d.prepare("UPDATE agents SET active = 0 WHERE user_id = ?").run(userId);
     const ids = (d.prepare("SELECT id FROM brands WHERE user_id = ?").all(userId) as { id: number }[]).map((b) => b.id);
     // Unpaid orders by this person or for their brands give back the wall space, dates and ad places they hold.
     const open = d.prepare("SELECT o.id FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id WHERE o.status = 'pending' AND (o.user_id = ? OR b.user_id = ?)").all(userId, userId) as { id: number }[];

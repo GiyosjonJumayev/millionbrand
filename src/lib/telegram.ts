@@ -113,15 +113,18 @@ export function approveTelegramLogin(token: string, tg: TgUser, lang: string) {
 }
 
 /** The page asks whether its sign-in was approved. Returns the account once, to the browser that started it. */
-export function claimTelegramLogin(token: string, browser: string): { state: "pending" | "expired" } | { state: "ok"; userId: number } {
-  const row = db().prepare("SELECT browser_hash, user_id, expires_at, approved_at, used_at FROM telegram_logins WHERE token_hash = ?").get(sha(String(token))) as
-    | { browser_hash: string; user_id: number | null; expires_at: string; approved_at: string | null; used_at: string | null } | undefined;
+export function claimTelegramLogin(token: string, browser: string): { state: "pending" | "expired" } | { state: "ok"; userId: number; isNew: boolean } {
+  const row = db().prepare("SELECT browser_hash, user_id, created_at, expires_at, approved_at, used_at FROM telegram_logins WHERE token_hash = ?").get(sha(String(token))) as
+    | { browser_hash: string; user_id: number | null; created_at: string; expires_at: string; approved_at: string | null; used_at: string | null } | undefined;
   if (!row || row.used_at || row.expires_at < new Date().toISOString()) return { state: "expired" };
   const a = Buffer.from(row.browser_hash), b = Buffer.from(sha(String(browser)));
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { state: "expired" };
   if (!row.approved_at || !row.user_id) return { state: "pending" };
   const used = db().prepare("UPDATE telegram_logins SET used_at = datetime('now') WHERE token_hash = ? AND used_at IS NULL").run(sha(String(token)));
-  return used.changes ? { state: "ok", userId: row.user_id } : { state: "expired" };
+  if (!used.changes) return { state: "expired" };
+  // The account was made by this very sign-in, so a code the browser brought may still count.
+  const isNew = !!db().prepare("SELECT 1 FROM users WHERE id = ? AND created_at >= ?").get(row.user_id, row.created_at);
+  return { state: "ok", userId: row.user_id, isNew };
 }
 
 /**

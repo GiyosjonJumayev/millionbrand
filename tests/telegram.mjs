@@ -98,6 +98,22 @@ try {
   ok(/Добро пожаловать, Ivan/.test(lastTo(id2)?.text ?? ""), "the bot confirms in Russian");
   ok((await c2.get("/api/account/sessions")).ok(), "the session works");
 
+  // A sales agent's or inviter's code survives sign-up through Telegram, but can't be pinned on an older account
+  const typo = await ctx();
+  const inviter = db.prepare("SELECT id FROM users WHERE telegram_id = ?").get(id2).id;
+  const ref = `TG${id2.slice(-6)}`;
+  db.prepare("UPDATE users SET ref_code = ? WHERE id = ?").run(ref, inviter);
+  ok((await typo.post("/api/auth/telegram/start", { data: { code: "NOSUCH1" } })).status() === 400, "a mistyped code is caught before Telegram opens");
+  const viaTg = async (tid) => {
+    const c = await ctx(), tok = (await (await c.post("/api/auth/telegram/start", { data: { code: ref } })).json()).url.split("login_")[1];
+    await start(bot, tid, `/start login_${tok}`);
+    await c.post("/api/auth/telegram/poll", { data: { token: tok, ref } });
+    return db.prepare("SELECT referred_by FROM users WHERE telegram_id = ?").get(tid).referred_by;
+  };
+  ok((await viaTg(tgId())) === inviter, "a new Telegram account keeps the code it came with");
+  db.prepare("UPDATE users SET created_at = datetime('now', '-1 day') WHERE telegram_id = ?").run(id1);
+  ok((await viaTg(id1)) === null, "an older account doesn't pick up a code by signing in");
+
   // An existing account whose alerts already go to this chat signs in to that account
   const c3 = await ctx();
   const email3 = `tgowner-${uniq()}@example.com`;

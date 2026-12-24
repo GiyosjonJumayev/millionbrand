@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { Honeypot } from "./Honeypot";
-import { storedRef } from "./RefCapture";
+import { SignupCodeField, useSignupCode } from "./SignupCode";
 import { TelegramSignIn } from "./TelegramSignIn";
 
 /**
@@ -16,13 +16,14 @@ export function QuickAccount({ onDone, telegram, next, title, lead }: { onDone: 
   const [mode, setMode] = useState<"register" | "login">("register");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const signup = useSignupCode();
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setError("");
     const data: Record<string, unknown> = Object.fromEntries(new FormData(e.currentTarget));
-    if (mode === "register") data.ref = storedRef();
+    if (mode === "register") Object.assign(data, signup.fields());
     const res = await fetch(`/api/auth/${mode}`, { method: "POST", body: JSON.stringify(data) });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json.mfa) {
@@ -53,10 +54,11 @@ export function QuickAccount({ onDone, telegram, next, title, lead }: { onDone: 
           <input id="qa-password" name="password" type="password" required minLength={mode === "register" ? 8 : 1} autoComplete={mode === "login" ? "current-password" : "new-password"} className="input" />
           {mode === "register" && <p className="mt-1 text-sm text-muted">{a.passwordHint}</p>}
         </div>
+        {mode === "register" && <SignupCodeField id="qa-code" code={signup.code} setCode={signup.setCode} />}
         {error && <p role="alert" className="text-[15px] text-red-700">{error}</p>}
         <button disabled={busy} className="btn btn-primary w-full" data-testid="quick-submit">{busy ? a.wait : mode === "login" ? a.signIn : a.createBtn}</button>
       </form>
-      {telegram && <TelegramSignIn onDone={onDone} />}
+      {telegram && <TelegramSignIn onDone={onDone} code={mode === "register" ? signup.fields : undefined} />}
       <p className="mt-4 text-center text-[15px] text-muted">
         {mode === "register" ? a.haveAccount : a.newHere}{" "}
         <button type="button" className="font-semibold text-brand-600 hover:underline" onClick={() => { setMode(mode === "register" ? "login" : "register"); setError(""); }}>

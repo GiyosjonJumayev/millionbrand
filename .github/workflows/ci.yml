@@ -66,6 +66,7 @@ jobs:
           npm run test:listings
           npm run test:safety
           npm run test:gifts
+          npm run test:agents
       - name: Server log
         if: failure()
         run: cat server.log

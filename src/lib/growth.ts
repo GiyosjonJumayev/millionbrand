@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { activateAd, cancelAd, hasHeldAd, holdAd, releaseAd, type AdKind } from "./ads";
 import { db, audit } from "./db";
 import { HttpError } from "./auth";
+import { agentByCode, joinAgent } from "./agents";
 import { LAUNCH_BOOST_CENTS, PLAN_DAYS, type PlanPeriod, REFERRAL_CREDIT_CENTS, REFERRAL_MIN_CENTS, SPOTLIGHT_MAX_DAYS, centsToUzs } from "./config";
 
 /*
@@ -58,6 +59,7 @@ export function refCode(userId: number) {
   if (u.ref_code) return u.ref_code;
   for (;;) {
     const code = crypto.randomBytes(4).toString("base64url").replace(/[-_]/g, "x").slice(0, 6).toUpperCase();
+    if (d.prepare("SELECT 1 FROM agents WHERE code = ?").get(code)) continue;
     try {
       d.prepare("UPDATE users SET ref_code = ? WHERE id = ? AND ref_code IS NULL").run(code, userId);
       return (d.prepare("SELECT ref_code FROM users WHERE id = ?").get(userId) as { ref_code: string }).ref_code;
@@ -65,8 +67,23 @@ export function refCode(userId: number) {
   }
 }
 
-/** On sign-up with someone's invite code. */
-export function setReferrer(userId: number, code: unknown) {
+/** On sign-up: ties the new account to a sales agent or, failing that, to whoever's invite code it is. */
+export function applySignupCode(userId: number, code: unknown) {
+  const agent = agentByCode(code);
+  if (agent) joinAgent(userId, agent);
+  else setReferrer(userId, code);
+}
+
+/** A code the person typed at sign-up: empty, or one of a working agent or of someone who invites businesses. */
+export function needKnownCode(raw: unknown) {
+  const code = String(raw ?? "").trim().toUpperCase();
+  if (code && agentByCode(code) === null && !db().prepare("SELECT 1 FROM users WHERE ref_code = ? AND status = 'active'").get(code))
+    throw new HttpError(400, "We don't know that code. Check it with the person who gave it to you, or leave it empty.");
+  return code;
+}
+
+/** Someone's invite code. */
+function setReferrer(userId: number, code: unknown) {
   if (typeof code !== "string" || !/^[A-Z0-9]{4,12}$/i.test(code)) return;
   const r = db().prepare("SELECT id FROM users WHERE ref_code = ?").get(code.toUpperCase()) as { id: number } | undefined;
   if (!r || r.id === userId) return;
