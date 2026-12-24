@@ -4,12 +4,13 @@ import { ShowActiveTab } from "./ShowActiveTab";
 import type { Dict } from "@/i18n/dict/en";
 import { waitingListings } from "@/lib/listings";
 
-export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "home" | "listings" | "users" | "payments" | "revenue" | "growth" | "audit" | "security" | "launch" }) {
+export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "home" | "listings" | "gifts" | "users" | "payments" | "revenue" | "growth" | "audit" | "security" | "launch" }) {
   const waiting = waitingListings();
   const tabs = [
     ["home", t.admin.title, ""],
     ["launch", t.ops.tab, "/launch"],
     ["listings", t.listings.tab, "/listings"],
+    ["gifts", t.gifts.title, "/gifts"],
     ["users", t.trust.users, "/users"],
     ["revenue", t.revenue.adminTab, "/revenue"],
     ["payments", t.pay.payments, "/payments"],

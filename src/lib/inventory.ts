@@ -50,7 +50,7 @@ export function releaseExpired() {
 }
 
 /** Inserts one ad_units row per unit. Throws 409 if any unit is already taken. */
-function claimUnits(placementId: number, r: Rect) {
+export function claimUnits(placementId: number, r: Rect) {
   const ins = db().prepare("INSERT INTO ad_units (unit, placement_id) VALUES (?, ?)");
   try {
     for (let y = r.y; y < r.y + r.h; y++)
