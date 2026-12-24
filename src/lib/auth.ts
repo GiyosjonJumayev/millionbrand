@@ -180,7 +180,7 @@ export function langFrom(req: unknown) {
 /** Wraps a route handler so thrown HttpErrors become JSON responses in the visitor's language. */
 // Changes made through these APIs can show on the home page, which is cached for everyone
 // (src/app/[lang]/page.tsx): refresh it on the next visit after one succeeds.
-const HOME_INPUTS = /^\/api\/(admin|brands|orders|payments|cron)\//;
+const HOME_INPUTS = /^\/api\/(admin|brands|listings|orders|payments|cron)\//;
 
 /**
  * Refuses a state-changing request sent from another website. Cookies are SameSite=Lax, which

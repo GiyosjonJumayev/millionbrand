@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { handle, HttpError } from "@/lib/auth";
 import { limit, botCheck } from "@/lib/ratelimit";
 import { sendMail, siteUrl } from "@/lib/mail";
-import { brandById, track } from "@/lib/brands";
+import { brandById, isUnclaimed, track } from "@/lib/brands";
 import { recordMessage } from "@/lib/leads";
 import { getDict } from "@/i18n/dict";
 import { fill, isLocale } from "@/i18n/config";
@@ -13,7 +13,7 @@ export const POST = handle(async (req: Request) => {
   botCheck(body);
   const { brandId, name, email, message, phone } = body;
   const brand = brandById(Number(brandId));
-  if (!brand || brand.status !== "live") throw new HttpError(404, "Brand not found.");
+  if (!brand || brand.status !== "live" || isUnclaimed(brand)) throw new HttpError(404, "Brand not found.");
   const n = String(name ?? "").trim(), e = String(email ?? "").trim(), m = String(message ?? "").trim();
   if (!n || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || m.length < 5) throw new HttpError(400, "Please fill in your name, a valid email and a message.");
   const ph = String(phone ?? "").trim().slice(0, 40);

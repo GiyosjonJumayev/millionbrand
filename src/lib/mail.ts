@@ -18,7 +18,7 @@ function transport(): Transporter | null {
 
 export async function sendMail(to: string, subject: string, text: string) {
   // Accounts made through Telegram have a placeholder address until the owner adds a real one.
-  if (to.endsWith("@telegram.invalid")) return;
+  if (to.endsWith(".invalid")) return;
   const d = db();
   const id = Number(d.prepare("INSERT INTO mail_outbox (to_email, subject, body, status) VALUES (?,?,?, 'queued')").run(to, subject, text).lastInsertRowid);
   const t = transport();
@@ -35,6 +35,9 @@ export async function sendMail(to: string, subject: string, text: string) {
     d.prepare("UPDATE mail_outbox SET status = 'failed', body = '', error = ? WHERE id = ?").run(String((e as Error).message).slice(0, 500), id);
   }
 }
+
+/** Whether mail really reaches people: SMTP is set, or this is a demo or test server where the log stands in. */
+export const mailReady = () => !!process.env.SMTP_URL || process.env.DEMO_MODE !== "false";
 
 /** Absolute site address for links in messages. */
 export const siteUrl = (req?: Request) => process.env.SITE_URL ?? (req ? new URL(req.url).origin : "http://localhost:3000");

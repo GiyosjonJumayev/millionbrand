@@ -7,6 +7,8 @@ import { AdBuy, SpotlightBuy } from "@/components/Upgrades";
 import { adsOf } from "@/lib/ads";
 import { AD_SLOTS, CATEGORY_AD_WEEK_CENTS, SEARCH_AD_WEEK_CENTS, CENTRE, FEATURED_WEEK_CENTS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, SPOTLIGHT_MAX_DAYS, money } from "@/lib/config";
 import { db } from "@/lib/db";
+import { SpotNudge } from "@/components/SpotNudge";
+import { placementsFor } from "@/lib/brands";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, LOCALES, LOCALE_NAMES, isLocale } from "@/i18n/config";
 import { brandPage } from "../guard";
@@ -48,6 +50,7 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
           <p className="mt-6 rounded-xl bg-paper p-5">{t.dashboard.private}</p>
         ) : (
           <>
+          {brand.listing === 2 && !placementsFor(brand.id).some((p) => p.status === "live") && <div className="mt-6"><SpotNudge lang={lang} t={t} id={brand.id} /></div>}
           <h2 className="mt-8 font-display text-2xl font-bold">{g.boostTitle}</h2>
           <p className="mt-1 text-muted">{g.boostLead}</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">

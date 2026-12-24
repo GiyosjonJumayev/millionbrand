@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     lastModified: lastModified ? new Date(lastModified.replace(" ", "T") + "Z") : undefined,
     alternates: { languages: Object.fromEntries(LOCALES.map((l) => [l, `${base}/${l}${path}`])) },
   });
-  const brands = db().prepare("SELECT slug, created_at FROM brands WHERE status = 'live' ORDER BY id").all() as { slug: string; created_at: string }[];
+  const brands = db().prepare("SELECT slug, created_at FROM brands WHERE status = 'live' AND (listing != 1 OR description != '' OR (address != '' AND phone != '')) ORDER BY id").all() as { slug: string; created_at: string }[];
   return [
     entry(""),
     entry("/brands"),

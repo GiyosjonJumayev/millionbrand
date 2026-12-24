@@ -22,7 +22,7 @@ export default async function Advertise(props: PageProps<"/[lang]/advertise">) {
   const user = await currentUser();
   // Visitors plan their spot and brand first; the account is made in the last step, without leaving the page.
   const brands = (user ? managedBrands(user.id) : [])
-    .map((b) => ({ id: b.id, name: b.name, status: b.status, logo: logoUrl(b) }));
+    .map((b) => ({ id: b.id, name: b.name, status: b.status, logo: logoUrl(b), hasLogo: !!b.logo_file }));
   // ?brand=ID&grow=1 looks for space next to the brand's block; ?zone=centre looks in the centre zone.
   const start: Start = {};
   const bid = Number(sp.brand);

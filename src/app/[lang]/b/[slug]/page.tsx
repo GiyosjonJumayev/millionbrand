@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { brandBySlug, localize, logoUrl, placementsFor, track } from "@/lib/brands";
+import { brandBySlug, isUnclaimed, localize, logoUrl, placementsFor, track } from "@/lib/brands";
 import { publicCatalog } from "@/lib/catalog";
 import { Catalog } from "@/components/Catalog";
 import { currentUser } from "@/lib/auth";
@@ -18,19 +18,22 @@ import { Gallery } from "@/components/Gallery";
 import { LeadLink } from "@/components/LeadLink";
 import { tr as machine } from "@/lib/translate";
 import { citySlug } from "@/lib/places";
+import { worthIndexing } from "@/lib/listings";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(props: PageProps<"/[lang]/b/[slug]">): Promise<Metadata> {
-  const { lang } = await langOf(props.params);
+  const { lang, t } = await langOf(props.params);
   const b = brandBySlug((await props.params).slug);
   if (!b || b.status !== "live") return {};
   const l = localize(b, lang);
+  const auto = isUnclaimed(b) ? fill(t.listings.auto, { name: b.name, category: (t.categories as Record<string, string>)[b.category], city: b.city }) : "";
   return {
     title: b.name,
-    description: l.tagline || l.description.slice(0, 150),
+    description: l.tagline || l.description.slice(0, 150) || auto,
+    robots: isUnclaimed(b) && !worthIndexing(b) ? { index: false } : undefined,
     alternates: alternates(lang, `/b/${b.slug}`),
-    openGraph: { title: b.name, description: l.tagline, images: [b.cover_file ? photoUrl(b.cover_file) : logoUrl(b)] },
+    openGraph: { title: b.name, description: l.tagline || auto, images: [b.cover_file ? photoUrl(b.cover_file) : logoUrl(b)] },
   };
 }
 
@@ -46,6 +49,8 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
   if (b.status === "live") track([b.id], "profile_view");
 
   const l = localize(b, lang);
+  // A starter page nobody has claimed: it says so, and takes no messages or reviews.
+  const open = isUnclaimed(b);
   const items = publicCatalog(b, lang);
   const spots = placementsFor(b.id).filter((p) => p.status === "live");
   const socials = Object.entries(JSON.parse(b.socials || "{}") as Record<string, string>);
@@ -77,7 +82,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
     description: l.tagline || l.description.slice(0, 200),
     image: logoUrl(b),
     url: b.website || undefined,
-    email: b.email || undefined,
+    email: (!open && b.email) || undefined,
     telephone: b.phone || undefined,
     address: b.city || b.country ? { "@type": "PostalAddress", addressLocality: b.city || undefined, addressCountry: b.country || undefined, streetAddress: b.address || undefined } : undefined,
     sameAs: socials.map(([, url]) => url),
@@ -100,6 +105,20 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
       {b.status === "live" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
       {b.status !== "live" && (
         <div className="bg-sun/30 py-3 text-center text-[15px]">{tb.preview}</div>
+      )}
+      {open && b.status === "live" && (
+        <section className="border-b border-line bg-sun/20" aria-labelledby="unclaimed-title" data-testid="unclaimed">
+          <div className="wrap flex flex-wrap items-center gap-x-8 gap-y-3 py-4">
+            <div className="min-w-0 flex-1 basis-80">
+              <h2 id="unclaimed-title" className="font-semibold">{t.listings.noticeTitle}</h2>
+              <p className="text-[15px] text-ink/80">{fill(t.listings.notice, { name: b.name })}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href={href(lang, `/claim/${b.slug}`)} className="btn btn-primary">{t.listings.claimBtn}</Link>
+              <Link href={href(lang, `/remove/${b.slug}`)} rel="nofollow" className="btn !px-2 text-ink underline underline-offset-4">{t.listings.removeBtn}</Link>
+            </div>
+          </div>
+        </section>
       )}
       <section style={{ background: b.color }} className="relative overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -164,7 +183,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
           {autoShown && isLocale(b.main_lang) && (
             <p className="mt-2 text-sm text-muted" data-testid="auto-note">{fill(t.ai.autoNote, { lang: LOCALE_NAMES[b.main_lang] })}</p>
           )}
-          <p className="mt-3 whitespace-pre-line text-[17px] leading-relaxed text-ink/85" lang={l.fallback ?? lang}>{l.description || l.tagline}</p>
+          <p className="mt-3 whitespace-pre-line text-[17px] leading-relaxed text-ink/85" lang={l.fallback ?? lang}>{l.description || l.tagline || (open ? fill(t.listings.auto, { name: b.name, category: (t.categories as Record<string, string>)[b.category], city: b.city }) : "")}</p>
 
           {photos.length > 0 && (
             <section className="mt-10" aria-labelledby="photos-title">
@@ -185,7 +204,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
               items={items.map((i) => ({ id: i.id, kind: i.kind, name: i.name, description: i.description, price: i.price, currency: i.currency || "UZS", price_text: i.price_text, grp: i.grp, available: !!i.available, photo: i.photo ? photoUrl(i.photo) : null }))} />
           )}
 
-          {b.status === "live" && (
+          {b.status === "live" && !open && (
             <section id="reviews" className="mt-12 scroll-mt-24" aria-labelledby="reviews-title">
               <div className="flex flex-wrap items-baseline gap-3">
                 <h2 id="reviews-title" className="font-display text-2xl font-bold">{g.reviewsTitle}</h2>
@@ -222,10 +241,10 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
 
         <aside className="space-y-4">
           <div className="card p-5">
-            <BrandActions brandId={b.id} name={b.name} website={b.website} email={b.email} phone={b.phone} />
+            <BrandActions brandId={b.id} name={b.name} website={b.website} email={open ? "" : b.email} phone={b.phone} unclaimed={open} />
             <dl className="mt-5 space-y-3 text-[15px]">
               {b.website && <div><dt className="text-muted">{tb.website}</dt><dd className="truncate">{b.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}</dd></div>}
-              {b.email && <div><dt className="text-muted">{tb.email}</dt><dd className="break-all">{b.email}</dd></div>}
+              {b.email && !open && <div><dt className="text-muted">{tb.email}</dt><dd className="break-all">{b.email}</dd></div>}
               {b.phone && <div><dt className="text-muted">{tb.phone}</dt><dd>{b.phone}</dd></div>}
               {b.address && <div><dt className="text-muted">{tb.address}</dt><dd>{b.address}</dd></div>}
             </dl>

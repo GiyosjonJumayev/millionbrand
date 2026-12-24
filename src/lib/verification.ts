@@ -27,6 +27,23 @@ function sniff(buf: Buffer): { ext: string; type: string } | null {
 export const latestVerification = (brandId: number) =>
   db().prepare("SELECT * FROM brand_verifications WHERE brand_id = ? ORDER BY id DESC LIMIT 1").get(brandId) as Verification | undefined;
 
+/** Checks an uploaded document (size, and that it really is a PDF, JPG or PNG). */
+export async function readDocument(file: File) {
+  if (file.size > MAX) throw new HttpError(400, "The document must be 5 MB or smaller.");
+  const buf = Buffer.from(await file.arrayBuffer());
+  const kind = sniff(buf);
+  if (!kind) throw new HttpError(400, "The document must be a PDF, JPG or PNG file.");
+  return { ...kind, buf };
+}
+
+/** Keeps a document in the private folder under a random name. */
+export function storeDocument(brandId: number, doc: { ext: string; buf: Buffer }) {
+  fs.mkdirSync(PRIVATE_DIR, { recursive: true });
+  const name = `${brandId}-${crypto.randomBytes(12).toString("hex")}.${doc.ext}`;
+  fs.writeFileSync(path.join(PRIVATE_DIR, name), doc.buf, { mode: 0o600 });
+  return name;
+}
+
 export async function submitVerification(user: User, brandId: number, form: FormData) {
   const legal = String(form.get("legal_name") ?? "").trim().slice(0, 160);
   const tax = String(form.get("tax_id") ?? "").replace(/\s/g, "").toUpperCase();
@@ -34,17 +51,12 @@ export async function submitVerification(user: User, brandId: number, form: Form
   if (legal.length < 2) throw new HttpError(400, "Please enter the company's legal name.");
   if (!/^[A-Z0-9-]{5,20}$/.test(tax)) throw new HttpError(400, "Please enter a valid tax number (STIR / INN).");
   if (!(file instanceof File) || file.size === 0) throw new HttpError(400, "Please attach the registration document.");
-  if (file.size > MAX) throw new HttpError(400, "The document must be 5 MB or smaller.");
-  const buf = Buffer.from(await file.arrayBuffer());
-  const kind = sniff(buf);
-  if (!kind) throw new HttpError(400, "The document must be a PDF, JPG or PNG file.");
+  const doc = await readDocument(file);
   if (latestVerification(brandId)?.status === "pending") throw new HttpError(409, "A request is already waiting for review.");
-  fs.mkdirSync(PRIVATE_DIR, { recursive: true });
-  const name = `${brandId}-${crypto.randomBytes(12).toString("hex")}.${kind.ext}`;
-  fs.writeFileSync(path.join(PRIVATE_DIR, name), buf, { mode: 0o600 });
+  const name = storeDocument(brandId, doc);
   const id = Number(
     db().prepare("INSERT INTO brand_verifications (brand_id, user_id, legal_name, tax_id, file, file_type) VALUES (?,?,?,?,?,?)")
-      .run(brandId, user.id, legal, tax, name, kind.type).lastInsertRowid
+      .run(brandId, user.id, legal, tax, name, doc.type).lastInsertRowid
   );
   audit(user.id, "verification_request", "brand", brandId, { request: id });
   return id;
@@ -62,4 +74,4 @@ export function decideVerification(adminId: number, id: number, decision: "appro
   })();
 }
 
-export const documentPath = (v: Verification) => path.join(PRIVATE_DIR, path.basename(v.file));
+export const documentPath = (v: { file: string }) => path.join(PRIVATE_DIR, path.basename(v.file));

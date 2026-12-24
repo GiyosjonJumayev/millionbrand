@@ -265,9 +265,9 @@ export function refundOrder(orderId: number, actorId: number | null, note = "") 
     returnCredit(orderId);
     const payments = d.prepare("SELECT provider, provider_ref FROM payments WHERE order_id = ? AND status = 'succeeded'").all(orderId) as { provider: string; provider_ref: string }[];
     d.prepare("UPDATE payments SET status = 'refunded', refunded_at = datetime('now'), updated_at = datetime('now') WHERE order_id = ? AND status = 'succeeded'").run(orderId);
-    // A brand with nothing left on the wall goes back to private.
+    // A brand with nothing left on the wall goes back to private; a claimed starter page stays, it was free to begin with.
     if (o.kind === "placement") d.prepare(
-      `UPDATE brands SET status = 'draft' WHERE status = 'live' AND id = (SELECT brand_id FROM placements WHERE id = ?)
+      `UPDATE brands SET status = 'draft' WHERE status = 'live' AND listing = 0 AND id = (SELECT brand_id FROM placements WHERE id = ?)
        AND NOT EXISTS (SELECT 1 FROM placements WHERE brand_id = brands.id AND status = 'live')`
     ).run(o.placement_id);
     audit(actorId, "refund", "order", orderId, { note });
@@ -326,7 +326,7 @@ export function inventoryStats() {
   // Running totals kept by triggers (db.ts), so this stays instant on a full wall.
   const c = Object.fromEntries((d.prepare("SELECT key, value FROM counters WHERE key IN ('sold','held')").all() as { key: string; value: number }[]).map((r) => [r.key, r.value]));
   const sold = c.sold ?? 0, held = c.held ?? 0;
-  const brands = perWallVersion("liveBrands", () => (d.prepare("SELECT COUNT(*) n FROM brands WHERE status = 'live'").get() as { n: number }).n);
+  const brands = perWallVersion("liveBrands", () => (d.prepare("SELECT COUNT(*) n FROM brands WHERE status = 'live' AND listing != 1").get() as { n: number }).n);
   return { sold, held, available: TOTAL_UNITS - sold - held, brands, total: TOTAL_UNITS };
 }
 

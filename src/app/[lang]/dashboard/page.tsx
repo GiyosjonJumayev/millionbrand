@@ -11,6 +11,7 @@ import { hasRealEmail, telegramEnabled } from "@/lib/telegram";
 import { newLeadCount } from "@/lib/leads";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
+import { SpotNudge } from "@/components/SpotNudge";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
 
@@ -43,6 +44,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
      WHERE o.user_id = ? ORDER BY o.id DESC LIMIT 50`
   ).all(user.id) as { id: number; status: string; amount_cents: number; units: number; created_at: string; brand: string; w: number; h: number; kind: string; meta: string }[];
   const credit = creditBalance(user.id);
+  const claimed = brands.find((b) => b.id === Number(sp.claimed) && b.listing === 2);
 
   return (
     <div className="wrap py-10">
@@ -50,6 +52,13 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
         <div role="status" className="mb-6 rounded-2xl bg-emerald-50 p-5 text-emerald-900">
           <p className="font-semibold">{d.paidTitle}</p>
           <p className="text-[15px]">{d.paidText}</p>
+        </div>
+      )}
+      {claimed && (
+        <div role="status" className="mb-6 rounded-2xl bg-emerald-50 p-5 text-emerald-900" data-testid="claimed">
+          <p className="font-semibold">{fill(t.listings.welcomeTitle, { name: claimed.name })}</p>
+          <p className="text-[15px]">{t.listings.welcomeText}</p>
+          <Link href={href(lang, `/dashboard/brand/${claimed.id}`)} className="btn btn-primary mt-3">{d.edit}</Link>
         </div>
       )}
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -132,7 +141,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                 </div>
                 <div>
                   <h3 className="font-semibold">{d.placements}</h3>
-                  {spots.length === 0 && <p className="mt-2 text-[15px] text-muted">{d.noPlacements}</p>}
+                  {spots.length === 0 && (b.listing === 2 ? <SpotNudge lang={lang} t={t} id={b.id} /> : <p className="mt-2 text-[15px] text-muted">{d.noPlacements}</p>)}
                   <ul className="mt-2 space-y-2">
                     {spots.map((p) => {
                       const label = d.status[p.status] ?? p.status, cls = STATUS_CLASS[p.status] ?? "bg-paper";

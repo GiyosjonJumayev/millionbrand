@@ -20,7 +20,7 @@ export type BrandWeek = {
   id: number; name: string; slug: string;
   views: [number, number]; clicks: [number, number]; visits: [number, number]; contacts: [number, number];
   leads: number; waiting: number; reviews: number; adViews: number; adClicks: number;
-  tip: "photos" | "about" | "catalog" | "verify" | "featured" | null;
+  tip: "photos" | "about" | "catalog" | "verify" | "featured" | "spot" | null;
 };
 
 const sum = (brandId: number, types: string[], from: number, to: number) => {
@@ -39,7 +39,9 @@ export function weekFor(userId: number): BrandWeek[] {
     const items = count("SELECT COUNT(*) n FROM products_services WHERE brand_id = ?", b.id);
     const ads = db().prepare("SELECT COALESCE(SUM(views),0) v, COALESCE(SUM(clicks),0) c FROM ad_slots WHERE brand_id = ? AND status = 'active' AND ends_at > datetime('now', '-7 days')").get(b.id) as { v: number; c: number };
     const featured = !!b.featured_until && b.featured_until > new Date().toISOString().replace("T", " ").slice(0, 19);
-    const tip: BrandWeek["tip"] = !photos ? "photos" : (b.description ?? "").length < 80 ? "about" : !items ? "catalog" : !b.verified ? "verify" : !featured ? "featured" : null;
+    // A claimed starter page isn't on the wall yet.
+    const onWall = count("SELECT COUNT(*) n FROM placements WHERE brand_id = ? AND status IN ('reserved','in_review','live')", b.id) > 0;
+    const tip: BrandWeek["tip"] = !onWall && photos ? "spot" : !photos ? "photos" : (b.description ?? "").length < 80 ? "about" : !items ? "catalog" : !b.verified ? "verify" : !featured ? "featured" : null;
     return {
       id: b.id, name: b.name, slug: b.slug,
       views: pair(["impression"]), clicks: pair(["wall_click"]), visits: pair(["profile_view"]), contacts: pair(CONTACTS),
@@ -51,7 +53,7 @@ export function weekFor(userId: number): BrandWeek[] {
   });
 }
 
-const TIP_PATH: Record<NonNullable<BrandWeek["tip"]>, string> = { photos: "/site", about: "", catalog: "/catalog", verify: "/verify", featured: "/promote" };
+const TIP_PATH: Record<NonNullable<BrandWeek["tip"]>, string> = { photos: "/site", about: "", catalog: "/catalog", verify: "/verify", featured: "/promote", spot: "/promote" };
 
 /** The summary as plain text: the same words go to Telegram and email. */
 export function digestText(weeks: BrandWeek[], lang: Locale, site: string, offUrl: string) {

@@ -2,13 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { db, UPLOAD_DIR } from "./db";
-import type { Brand } from "./brands";
+import { isUnclaimed, type Brand } from "./brands";
+import { listingTwin } from "./listings";
 
 /**
  * Automatic checks run before a person reviews a placement. They never reject on their
  * own: they put flags in front of the reviewer so a review takes under two minutes.
  */
-export type Flag = { kind: "banned" | "trademark" | "duplicate" | "blankLogo" | "noContact"; detail: string };
+export type Flag = { kind: "banned" | "trademark" | "duplicate" | "blankLogo" | "noContact" | "listing"; detail: string };
 
 // Words that mean the business is prohibited on the wall (gambling, drugs, adult, weapons,
 // fake documents, pyramid schemes), in Uzbek (Latin and Cyrillic), Russian and English.
@@ -37,6 +38,8 @@ function matchList(text: string, list: string[]) {
   return list.filter((w) => t.includes(" " + w));
 }
 
+export const bannedWords = (text: string) => [...new Set(matchList(text, BANNED))];
+
 /** Returns the reasons a reviewer should look twice at this brand. */
 export async function screenBrand(b: Brand): Promise<Flag[]> {
   const flags: Flag[] = [];
@@ -56,10 +59,16 @@ export async function screenBrand(b: Brand): Promise<Flag[]> {
   const mine = norm(b.website);
   const host = mine.split("/")[0];
   const same = db()
-    .prepare(`SELECT name, website FROM brands WHERE id != ? AND status = 'live' AND (ulower(name) = ulower(?) OR (? != '' AND website LIKE ?)) LIMIT 50`)
+    .prepare(`SELECT name, website FROM brands WHERE id != ? AND status = 'live' AND listing != 1 AND (ulower(name) = ulower(?) OR (? != '' AND website LIKE ?)) LIMIT 50`)
     .all(b.id, b.name, host, `%${host}%`) as { name: string; website: string }[];
   const dup = same.find((o) => o.name.toLowerCase() === b.name.toLowerCase() || (mine && norm(o.website) === mine));
   if (dup) flags.push({ kind: "duplicate", detail: dup.name });
+
+  // The same business may already have an unclaimed starter page: remove that one once this is approved.
+  if (!isUnclaimed(b)) {
+    const twin = listingTwin(b);
+    if (twin) flags.push({ kind: "listing", detail: twin.name });
+  }
 
   if (b.logo_file && !b.logo_file.endsWith(".svg")) {
     try {
