@@ -2,8 +2,11 @@ import type { Brand } from "@/lib/brands";
 import type { Dict } from "@/i18n/dict/en";
 import { fill, type Locale } from "@/i18n/config";
 import { declinedChange, waitingChange, type Proposal } from "@/lib/changes";
+import { isTel } from "@/lib/links";
 import { WithdrawChange } from "./ChangeActions";
 
+/** A page link or a number on a button, as label and value. */
+export const linkPart = (u: string, t: Dict): [string, string] => (isTel(u) ? [t.safety.buttonNumber, u.slice(4)] : [t.safety.pageLink, u]);
 const short = (u: string) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 /** Tells the owner which new name, logo or links wait for a check, or why the last ones were declined. */
@@ -34,7 +37,8 @@ export function parts(p: Proposal, t: Dict): [string, string][] {
   const s = t.safety;
   return [
     ...(p.name ? [[s.name, p.name]] : []), ...(p.logo ? [[s.logo, ""]] : []), ...(p.website ? [[s.website, short(p.website)]] : []),
+    ...(p.phone ? [[s.phone, p.phone]] : []), ...(p.whatsapp ? [["WhatsApp", `+${p.whatsapp}`]] : []),
     ...Object.entries(p.socials ?? {}).map(([k, u]) => [k[0].toUpperCase() + k.slice(1), short(u)]),
-    ...(p.links ?? []).map((u) => [s.pageLink, short(u)]),
+    ...(p.links ?? []).map((u) => { const [k, v] = linkPart(u, t); return [k, short(v)]; }),
   ] as [string, string][];
 }

@@ -10,6 +10,7 @@ import { PAGE_LIMITS, PAGE_PLANS, money } from "@/lib/config";
 import { activeOffers, approvedReviews } from "@/lib/community";
 import { campaignsOf } from "@/lib/campaigns";
 import { isCustom, isEmpty, TYPE_FOR } from "@/lib/design";
+import { waitingChange } from "@/lib/changes";
 import { pageData } from "@/lib/pageData";
 import { blocksOf, designOf, pageSteps, photosOf, photoUrl, planOf } from "@/lib/pages";
 import { langOf } from "@/i18n/server";
@@ -28,6 +29,7 @@ export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand
   const photos = photosOf(b.id);
   const blocks = blocksOf(b.id);
   const plan = planOf(b);
+  const whatsapp = waitingChange(b.id)?.data.whatsapp ?? b.whatsapp;
   const reviews = approvedReviews(b.id).slice(0, 3);
   const m = (c: number) => money(c, INTL[lang]);
   const at = (path: string) => href(lang, `/dashboard/brand/${b.id}${path}`);
@@ -37,7 +39,7 @@ export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand
       <PendingChange brand={b} lang={lang} t={t} />
       <PageBuilder
         tab={TABS.includes(tab as Tab) ? (tab as Tab) : "type"}
-        page={pageData(b, lang, t)} draft={{ design: designOf(b), blocks, hours: b.hours ?? "", whatsapp: b.whatsapp ? `+${b.whatsapp}` : "" }}
+        page={pageData(b, lang, t)} draft={{ design: designOf(b), blocks, hours: b.hours ?? "", whatsapp: whatsapp ? `+${whatsapp}` : "" }}
         suggested={TYPE_FOR[b.category] ?? "company"}
         plan={plan} until={plan === "pro" ? b.pro_until! : plan === "plus" ? b.plus_until! : null}
         prices={{ plus: { month: m(PAGE_PLANS.plus.month), year: m(PAGE_PLANS.plus.year) }, pro: { month: m(PAGE_PLANS.pro.month), year: m(PAGE_PLANS.pro.year) } }}

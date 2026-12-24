@@ -14,7 +14,7 @@ export const PUT = handle(async (req: Request, ctx: RouteContext<"/api/brands/[i
   const brand = brandById(Number((await ctx.params).id));
   if (!brand || !canManage(user, brand)) throw new HttpError(404, "Brand not found.");
   const body = await req.json();
-  const waiting = holdLinks(user, brand, () => savePage(brand, user.id, body));
+  const waiting = holdLinks(user, brand, body?.whatsapp !== undefined, () => savePage(brand, user.id, body));
   after(() => translateLater(brand.id));
   return Response.json({ ok: true, waiting });
 });
