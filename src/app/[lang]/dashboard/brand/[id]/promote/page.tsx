@@ -53,7 +53,7 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
           {brand.listing === 2 && !placementsFor(brand.id).some((p) => p.status === "live") && <div className="mt-6"><SpotNudge lang={lang} t={t} id={brand.id} /></div>}
           <h2 className="mt-8 font-display text-2xl font-bold">{g.boostTitle}</h2>
           <p className="mt-1 text-muted">{g.boostLead}</p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
             <section className="card p-5">
               <h3 className="font-display text-xl font-bold">{g.featuredTitle}</h3>
               <p className="mt-1 text-[15px] text-muted">{g.featuredText}</p>
@@ -110,7 +110,7 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
             </section>
           </div>
           <h2 className="mt-12 font-display text-2xl font-bold">{g.shareTitle}</h2>
-          <div className="mt-4 grid gap-6 lg:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section className="card p-5">
               <h2 className="font-display text-xl font-bold">{o.qrTitle}</h2>
               <p className="mt-1 text-[15px] text-muted">{o.qrText}</p>

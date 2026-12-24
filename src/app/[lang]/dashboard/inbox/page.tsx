@@ -28,7 +28,7 @@ export default async function Inbox(props: PageProps<"/[lang]/dashboard/inbox">)
       <p className="mt-2 max-w-2xl text-muted">{t.leads.lead}</p>
       <LeadInbox initial={leadsFor(user.id)} summary={leadSummary(user.id)} brands={brands}
         alerts={me.telegram_chat_id ? (me.lead_alerts as "all" | "messages" | "off") : null} />
-      {!me.telegram_chat_id && brands.length > 0 && <div className="mt-6"><TelegramConnect enabled={telegramEnabled()} connected={false} /></div>}
+      {!me.telegram_chat_id && brands.length > 0 && telegramEnabled() && <div className="mt-6"><TelegramConnect enabled connected={false} /></div>}
     </div>
   );
 }

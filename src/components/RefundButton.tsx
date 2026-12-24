@@ -28,3 +28,24 @@ export function RefundButton({ orderId }: { orderId: number }) {
     </span>
   );
 }
+
+/** Ticks off a Click refund after the money was sent back in Click's cabinet, which never tells us. */
+export function MarkReturned({ orderId }: { orderId: number }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function done() {
+    setBusy(true); setErr("");
+    const res = await fetch(`/api/admin/orders/${orderId}/refund`, { method: "POST", body: JSON.stringify({ returned: true }) });
+    if (!res.ok) setErr((await res.json()).error);
+    setBusy(false);
+    router.refresh();
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button className="btn btn-ghost !min-h-9 text-sm" disabled={busy} onClick={done}>{t.pay.markReturned}</button>
+      {err && <span role="alert" className="text-sm">{err}</span>}
+    </span>
+  );
+}

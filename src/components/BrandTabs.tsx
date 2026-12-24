@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { href, type Locale } from "@/i18n/config";
+import { ShowActiveTab } from "./ShowActiveTab";
 import type { Dict } from "@/i18n/dict/en";
 
 /** Tabs across the brand management pages. */
@@ -21,6 +22,7 @@ export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: 
         <Link key={k} href={href(lang, `/dashboard/brand/${id}${path}`)} aria-current={active === k ? "page" : undefined}
           className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${active === k ? "bg-ink text-white" : "text-ink hover:bg-paper"}`}>{label}</Link>
       ))}
+      <ShowActiveTab active={active} />
     </nav>
   );
 }

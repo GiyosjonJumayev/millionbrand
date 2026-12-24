@@ -97,6 +97,11 @@ export const SPOTLIGHT_MAX_DAYS = 60;
 export const RECOVERY_PERCENT = Number(process.env.RECOVERY_PERCENT) || 10;
 /** Credit each side gets when an invited business makes its first payment. */
 export const REFERRAL_CREDIT_CENTS = 1000;
+/**
+ * The invited business must pay at least this much in real money, in one order. Both sides together get
+ * $20 of credit, so a lower limit would let anyone invite themselves and earn more than they pay.
+ */
+export const REFERRAL_MIN_CENTS = 2000;
 
 /**
  * So'm per US dollar for local payments (Payme, Click). Set UZS_PER_USD to the rate you

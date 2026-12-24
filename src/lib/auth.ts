@@ -212,6 +212,8 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     } catch (e) {
       const lang = langFrom(args[0]);
       if (e instanceof HttpError) return Response.json({ error: tError(e.message, lang) }, { status: e.status });
+      // A body that isn't JSON is the caller's mistake, not ours.
+      if (e instanceof SyntaxError && args[0] instanceof Request && args[0].method !== "GET") return Response.json({ error: tError("Something went wrong. Please try again.", lang) }, { status: 400 });
       // One JSON line per unexpected error, easy to search in any host's logs.
       const req = args[0] instanceof Request ? args[0] : null;
       console.error(JSON.stringify({

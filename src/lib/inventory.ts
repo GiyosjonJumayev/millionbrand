@@ -3,7 +3,8 @@ import { holdAd, type AdKind } from "./ads";
 import { perWallVersion, throttled } from "./memo";
 import { CENTRE, GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceStep, quoteCents, units, type PlanPeriod } from "./config";
 import { HttpError } from "./auth";
-import { activateUpgrade, holdSpotlight, startLaunchBoost, undoLaunchBoost, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
+import { announcePaid } from "./notices";
+import { activateUpgrade, holdSpotlight, startLaunchBoost, undoLaunchBoost, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, revokeReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -141,12 +142,14 @@ export function reserveUpgrade(userId: number, brandId: number, kind: "featured"
  */
 export function markOrderPaid(orderId: number, provider: string, providerRef: string) {
   const d = db();
-  return d.transaction(() => {
+  const result = d.transaction(() => {
     const o = d.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as OrderRow | undefined;
     if (!o) throw new HttpError(404, "Order not found.");
-    if (o.status === "paid") return { already: true };
-    if (o.status === "expired" && !reapplyCredit(orderId)) {
-      // Paid after the hold lapsed and the credit it used is gone: record the money and flag for refund.
+    // Providers repeat their messages: a second one must not bring a refunded order back.
+    if (o.status === "paid" || o.status === "refunded") return { already: true };
+    if (o.status === "cancelled" || (o.status === "expired" && !reapplyCredit(orderId))) {
+      // Paid after the buyer cancelled, or after the hold lapsed and the credit it used is gone:
+      // record the money and flag for refund.
       d.prepare("INSERT OR IGNORE INTO payments (order_id, provider, provider_ref, amount_cents, status) VALUES (?,?,?,?, 'succeeded')").run(orderId, provider, providerRef, o.amount_cents);
       d.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(orderId);
       if (o.kind === "placement") d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ? AND status = 'expired'").run(o.placement_id);
@@ -186,6 +189,8 @@ export function markOrderPaid(orderId: number, provider: string, providerRef: st
     audit(o.user_id, "paid", "order", orderId, { provider, providerRef });
     return { ok: true };
   })();
+  if (!("already" in result)) announcePaid(orderId);
+  return result;
 }
 
 /**
@@ -269,6 +274,7 @@ export function refundOrder(orderId: number, actorId: number | null, note = "") 
     } else undoUpgrade(o);
     d.prepare("UPDATE orders SET status = 'refunded', refunded_at = datetime('now') WHERE id = ?").run(orderId);
     returnCredit(orderId);
+    revokeReferral(orderId);
     const payments = d.prepare("SELECT provider, provider_ref FROM payments WHERE order_id = ? AND status = 'succeeded'").all(orderId) as { provider: string; provider_ref: string }[];
     d.prepare("UPDATE payments SET status = 'refunded', refunded_at = datetime('now'), updated_at = datetime('now') WHERE order_id = ? AND status = 'succeeded'").run(orderId);
     // A brand with nothing left on the wall goes back to private; a claimed starter page stays, it was free to begin with.
@@ -298,9 +304,11 @@ export function cancelReservation(userId: number, orderId: number) {
   })();
 }
 
+/** Publishes or declines a paid placement. Declining refunds it; returns the payments whose money must go back. */
 export function moderate(adminId: number, placementId: number, decision: "approved" | "rejected", notes: string) {
   const d = db();
-  d.transaction(() => {
+  return d.transaction(() => {
+    const refunds: { provider: string; provider_ref: string }[] = [];
     const p = d.prepare("SELECT * FROM placements WHERE id = ? AND status = 'in_review'").get(placementId) as
       | { brand_id: number }
       | undefined;
@@ -318,11 +326,14 @@ export function moderate(adminId: number, placementId: number, decision: "approv
       const paid = d.prepare("SELECT id FROM orders WHERE placement_id = ? AND kind = 'placement' AND status = 'paid'").all(placementId) as { id: number }[];
       for (const o of paid) {
         d.prepare("UPDATE orders SET status = 'refunded', refunded_at = datetime('now') WHERE id = ?").run(o.id);
-        d.prepare("UPDATE payments SET status = 'refunded', refunded_at = datetime('now') WHERE order_id = ?").run(o.id);
+        refunds.push(...(d.prepare("SELECT provider, provider_ref FROM payments WHERE order_id = ? AND status = 'succeeded'").all(o.id) as typeof refunds));
+        d.prepare("UPDATE payments SET status = 'refunded', refunded_at = datetime('now') WHERE order_id = ? AND status = 'succeeded'").run(o.id);
         returnCredit(o.id);
+        revokeReferral(o.id);
       }
     }
     audit(adminId, decision, "placement", placementId, { notes });
+    return refunds;
   })();
 }
 

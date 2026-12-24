@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { activateAd, cancelAd, hasHeldAd, holdAd, releaseAd, type AdKind } from "./ads";
 import { db, audit } from "./db";
 import { HttpError } from "./auth";
-import { LAUNCH_BOOST_CENTS, PLAN_DAYS, type PlanPeriod, REFERRAL_CREDIT_CENTS, SPOTLIGHT_MAX_DAYS, centsToUzs } from "./config";
+import { LAUNCH_BOOST_CENTS, PLAN_DAYS, type PlanPeriod, REFERRAL_CREDIT_CENTS, REFERRAL_MIN_CENTS, SPOTLIGHT_MAX_DAYS, centsToUzs } from "./config";
 
 /*
  * Growth: account credit (from referrals), partner promo codes, and upgrades
@@ -73,15 +73,24 @@ export function setReferrer(userId: number, code: unknown) {
   db().prepare("UPDATE users SET referred_by = ? WHERE id = ? AND referred_by IS NULL").run(r.id, userId);
 }
 
-/** After any paid order: the first payment of an invited business rewards both sides once. */
+/** After any paid order: the first payment of REFERRAL_MIN_CENTS or more by an invited business rewards both sides once. */
 export function rewardReferral(userId: number, orderId: number) {
   const d = db();
   const u = d.prepare("SELECT referred_by FROM users WHERE id = ?").get(userId) as { referred_by: number | null };
   if (!u?.referred_by) return;
+  // Money only: what credit or a promo code covered doesn't count.
+  const paid = d.prepare("SELECT amount_cents FROM orders WHERE id = ?").get(orderId) as { amount_cents: number };
+  if (paid.amount_cents < REFERRAL_MIN_CENTS) return;
   if (d.prepare("SELECT 1 FROM credits WHERE user_id = ? AND reason = 'referred'").get(userId)) return;
   d.prepare("INSERT INTO credits (user_id, amount_cents, reason, order_id) VALUES (?,?, 'referred', ?)").run(userId, REFERRAL_CREDIT_CENTS, orderId);
   d.prepare("INSERT INTO credits (user_id, amount_cents, reason, order_id) VALUES (?,?, 'referral', ?)").run(u.referred_by, REFERRAL_CREDIT_CENTS, orderId);
   audit(null, "referral_reward", "user", u.referred_by, { invited: userId, orderId });
+}
+
+/** When the order that earned a reward is refunded, both sides' credit goes back; the next payment can earn it again. */
+export function revokeReferral(orderId: number) {
+  const r = db().prepare("DELETE FROM credits WHERE order_id = ? AND reason IN ('referral','referred')").run(orderId);
+  if (r.changes) audit(null, "referral_revoked", "order", orderId);
 }
 
 export function referralStats(userId: number) {

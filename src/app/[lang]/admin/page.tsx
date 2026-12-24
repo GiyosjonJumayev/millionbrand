@@ -11,6 +11,7 @@ import { VerificationActions } from "@/components/AdminTrust";
 import { ReviewDecision } from "@/components/AdminGrowth";
 import { Stars } from "@/components/Community";
 import { ChangeQueue } from "@/components/ChangeQueue";
+import { RefundsDue } from "@/components/RefundsDue";
 import { AdminNav } from "@/components/AdminNav";
 import { screenBrand } from "@/lib/screening";
 import type { Verification } from "@/lib/verification";
@@ -59,6 +60,7 @@ export default async function Admin(props: PageProps<"/[lang]/admin">) {
     <div className="wrap py-10">
       <AdminNav lang={lang} t={t} active="home" />
       <h1 className="mt-6 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{ta.title}</h1>
+      <RefundsDue lang={lang} t={t} />
       <dl className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
         {[[ta.revenue, m(revenue)], [ta.sold, fmt(s.sold)], [ta.held, fmt(s.held)], [ta.brands, fmt(s.brands)], [ta.waiting, fmt(queue.length)], [tr.verifyWaiting, fmt(verifs.length)]].map(([l, v]) => (
           <div key={l} className="card p-4"><dt className="text-sm text-muted">{l}</dt><dd className="font-display text-2xl font-bold">{v}</dd></div>

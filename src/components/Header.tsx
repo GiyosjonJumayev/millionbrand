@@ -12,7 +12,7 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
       <div className="wrap flex h-16 items-center gap-2 sm:gap-5">
-        <Link href={h("/")} className="flex shrink-0 items-center gap-2 font-display text-[19px] font-extrabold tracking-tight text-ink">
+        <Link href={h("/")} aria-label="Million Brands" className="flex shrink-0 items-center gap-2 font-display text-[19px] font-extrabold tracking-tight text-ink">
           <Mark /> <span className="hidden sm:inline">Million <span className="text-brand-600">Brands</span></span>
         </Link>
         <form action={h("/brands")} className="relative hidden min-w-0 max-w-sm flex-1 md:block xl:hidden 2xl:block">

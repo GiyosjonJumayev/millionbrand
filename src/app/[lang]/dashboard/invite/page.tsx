@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { refCode, referralStats } from "@/lib/growth";
-import { REFERRAL_CREDIT_CENTS, money } from "@/lib/config";
+import { REFERRAL_CREDIT_CENTS, REFERRAL_MIN_CENTS, money } from "@/lib/config";
 import { CopyField } from "@/components/CopyField";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL } from "@/i18n/config";
@@ -25,9 +25,9 @@ export default async function Invite(props: PageProps<"/[lang]/dashboard/invite"
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
       <h1 className="font-display text-4xl font-extrabold leading-[1.05]">{g.inviteTitle}</h1>
-      <p className="mt-2 text-lg text-muted">{fill(g.inviteLead, { amount: m(REFERRAL_CREDIT_CENTS) })}</p>
+      <p className="mt-2 text-lg text-muted">{fill(g.inviteLead, { amount: m(REFERRAL_CREDIT_CENTS), min: m(REFERRAL_MIN_CENTS) })}</p>
       <dl className="mt-6 grid grid-cols-3 gap-3">
-        {[[g.balance, m(st.balance)], [g.invited, String(st.invited)], [g.rewarded, String(st.rewarded)]].map(([l, v]) => (
+        {[[g.balance, m(Math.max(0, st.balance))], [g.invited, String(st.invited)], [g.rewarded, String(st.rewarded)]].map(([l, v]) => (
           <div key={l} className="card p-4"><dt className="text-sm text-muted">{l}</dt><dd className="font-display text-2xl font-bold" data-testid={l === g.balance ? "credit-balance" : undefined}>{v}</dd></div>
         ))}
       </dl>
@@ -38,7 +38,7 @@ export default async function Invite(props: PageProps<"/[lang]/dashboard/invite"
         <p className="mt-3 text-sm text-muted">{fill(g.yourCode, { code })}</p>
       </section>
       <ol className="mt-6 grid gap-3 sm:grid-cols-3">
-        {g.inviteSteps.map((s, i) => <li key={s} className="rounded-xl bg-paper p-4 text-[15px]"><span className="mr-2 font-bold text-brand-600">{i + 1}</span>{s}</li>)}
+        {g.inviteSteps.map((s, i) => <li key={s} className="rounded-xl bg-paper p-4 text-[15px]"><span className="mr-2 font-bold text-brand-600">{i + 1}</span>{fill(s, { min: m(REFERRAL_MIN_CENTS) })}</li>)}
       </ol>
       {st.history.length > 0 && (
         <section className="mt-8">

@@ -87,6 +87,19 @@ export async function stripeRefund(sessionId: string) {
   if (!res.ok) throw new Error((await res.json()).error?.message ?? "Stripe refund failed");
 }
 
+/**
+ * Sends money back for refunded payments. Stripe does it here; Payme and Click refunds are made by hand in
+ * their merchant cabinets, so their names are returned. Admins see those until they are done (refundsDue).
+ */
+export async function returnMoney(payments: { provider: string; provider_ref: string }[]): Promise<string[]> {
+  const manual: string[] = [];
+  for (const p of payments) {
+    if (p.provider === "stripe") await stripeRefund(p.provider_ref).catch((e) => { console.error("stripe refund", e); manual.push("stripe"); });
+    else if (p.provider === "payme" || p.provider === "click") manual.push(p.provider);
+  }
+  return manual;
+}
+
 /** Verifies a Stripe-Signature header (v1 HMAC-SHA256 over "timestamp.payload"). */
 export function verifyStripeSignature(payload: string, header: string | null, secret: string, toleranceSec = 300): boolean {
   if (!header) return false;

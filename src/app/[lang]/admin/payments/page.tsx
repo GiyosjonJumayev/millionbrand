@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { money } from "@/lib/config";
 import { reconcile } from "@/lib/reconcile";
 import { RefundButton } from "@/components/RefundButton";
+import { RefundsDue } from "@/components/RefundsDue";
 import { AdminNav } from "@/components/AdminNav";
 import { adminPage } from "../guard";
 import { langOf } from "@/i18n/server";
@@ -34,6 +35,7 @@ export default async function Payments(props: PageProps<"/[lang]/admin/payments"
         </div>
         <a href="/api/admin/payments" className="btn btn-ghost">{p.download}</a>
       </div>
+      <RefundsDue lang={lang} t={t} />
       <div className="mt-6 overflow-x-auto">
         <table className="w-full min-w-[900px] text-left text-[14px]">
           <thead className="text-sm text-muted"><tr>{p.cols.map((c, i) => <th key={i} className="py-2 pr-3">{c}</th>)}</tr></thead>

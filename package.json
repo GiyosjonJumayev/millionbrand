@@ -9,6 +9,7 @@
     "db:reset": "rm -rf data && echo \"Deleted. Sample data is created again on next start (SEED=empty for none).\"",
     "typecheck": "next typegen && tsc --noEmit",
     "e2e": "node tests/e2e.mjs",
+    "test:orders": "node tests/orders.mjs",
     "test:payments": "node tests/payments.mjs",
     "test:trust": "node tests/trust.mjs",
     "admin:reset-2fa": "node scripts/reset-2fa.mjs",

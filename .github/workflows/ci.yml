@@ -32,6 +32,7 @@ jobs:
           CLICK_SECRET_KEY: clicksecret
           UZS_PER_USD: "12700"
           CRON_SECRET: cronsecret
+          STRIPE_WEBHOOK_SECRET: whsec_test
           TELEGRAM_BOT_TOKEN: "123:testtoken"
           TELEGRAM_BOT_NAME: MillionBrandsTestBot
           TELEGRAM_WEBHOOK_SECRET: hooksecret
@@ -43,6 +44,7 @@ jobs:
           npx --yes wait-on@8 -t 60000 http://localhost:3000/api/stats
           npm run e2e
           npm run test:payments
+          npm run test:orders
           npm run test:trust
           npm run test:growth
           npm run test:scale

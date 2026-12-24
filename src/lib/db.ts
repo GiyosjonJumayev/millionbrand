@@ -651,6 +651,8 @@ function migrate(db: Database.Database) {
 
   // A new name, logo or link on a public page waits here until an admin has seen it (lib/changes.ts). `ok_links` holds
   // the page's checked links; NULL means the page hasn't been edited since it was checked.
+  // Click has no callback for refunds made in its cabinet: the admin marks them done.
+  if (!has("click_transactions", "returned_at")) addCol("ALTER TABLE click_transactions ADD COLUMN returned_at TEXT");
   if (!has("brands", "ok_links")) addCol("ALTER TABLE brands ADD COLUMN ok_links TEXT");
   db.exec(`
     CREATE TABLE IF NOT EXISTS brand_changes (

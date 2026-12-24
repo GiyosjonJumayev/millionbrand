@@ -57,6 +57,19 @@ export type Check = { id: string; status: CheckStatus; detail?: string };
 
 const hoursSince = (sqlTime?: string) => (sqlTime ? (Date.now() - Date.parse(sqlTime.replace(" ", "T") + "Z")) / 36e5 : Infinity);
 
+/**
+ * Email is the only way back into a lost account, so it must really work: fails when nothing is set, when
+ * SMTP is used on a Railway plan that may block it and nothing was sent yet, or when the last email bounced off.
+ */
+function mailCheck(): Check {
+  const env = process.env;
+  if (!env.RESEND_API_KEY && !env.SMTP_URL) return { id: "mail", status: "fail" };
+  const last = db().prepare("SELECT status, error FROM mail_outbox WHERE status IN ('sent','failed') ORDER BY id DESC LIMIT 1").get() as { status: string; error: string | null } | undefined;
+  if (last?.status === "failed") return { id: "mail", status: "fail", detail: last.error ?? undefined };
+  if (!last && !env.RESEND_API_KEY && env.RAILWAY_ENVIRONMENT_ID) return { id: "mail", status: "warn", detail: "SMTP + Railway" };
+  return { id: "mail", status: env.MAIL_FROM && last ? "ok" : "warn", detail: env.RESEND_API_KEY ? "Resend" : "SMTP" };
+}
+
 /** What still stands between this server and taking real money. Ids map to texts in the dictionary. */
 export function launchChecks(): Check[] {
   const env = process.env;
@@ -78,7 +91,7 @@ export function launchChecks(): Check[] {
     c("payments", real.length && !missingKeys.length ? "ok" : "fail", real.length ? (missingKeys.length ? missingKeys.join(", ") : real.join(", ")) : undefined),
     c("demoPay", providers.includes("demo") ? "fail" : "ok"),
     c("rate", env.UZS_PER_USD ? "ok" : "warn", env.UZS_PER_USD),
-    c("mail", env.SMTP_URL ? (env.MAIL_FROM ? "ok" : "warn") : "fail"),
+    mailCheck(),
     c("company", env.COMPANY_NAME && env.COMPANY_ADDRESS && env.COMPANY_TAX_ID ? "ok" : "warn"),
     c("adminPassword", admins.some((a) => verifyPassword("admin1234", a.password_hash)) ? "fail" : "ok"),
     c("admin2fa", admins.length && admins.every((a) => a.totp_enabled) ? "ok" : "fail", `${admins.filter((a) => a.totp_enabled).length}/${admins.length}`),
