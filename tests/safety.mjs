@@ -51,7 +51,7 @@ try {
   ok(row().status === "live", "test brand is live");
 
   ok((await save({ tagline: "Bread from 6 am" })).waiting === false && row().tagline === "Bread from 6 am" && !change(), "text changes show at once");
-  ok((await save({ phone: "+998 90 111 22 33", website: "http://www.safebrand.example" })).waiting === false && !change(), "the same website written another way needs no check");
+  ok((await save({ website: "http://www.safebrand.example" })).waiting === false && !change(), "the same website written another way needs no check");
   ok((await save({ website: "https://safebrand.example/menu" })).waiting === false && row().website.endsWith("/menu"), "another page of the brand's own website needs no check");
   await save();
 
@@ -63,6 +63,32 @@ try {
   const html = await page();
   ok(html.includes(a.name) && !html.includes(newName) && !html.includes("phish.example") && !html.includes("otherbrand"), "visitors still see the old name and links");
   ok(change().data.name === newName && change().data.website === "https://phish.example/login" && change().data.socials.telegram === "https://t.me/otherbrand", "what is new is kept for the reviewer");
+
+  // Phone and WhatsApp numbers
+  await decide("rejected", "Another business");
+  const put0 = async (body) => (await a.c.put(`${api}/page`, { data: body })).json();
+  const call = (v) => ({ design: { buttons: [{ id: "call", kind: "call", label: "", value: v }] } });
+  ok((await save({ phone: "+998 90 111 22 33" })).waiting === true && row().phone === "" && !(await page()).includes("111 22 33"), "a new phone number waits");
+  ok((await a.c.get(`/en/dashboard/brand/${a.brandId}`)).ok() && change().data.phone === "+998 90 111 22 33", "the number is kept for the reviewer");
+  await decide("approved");
+  ok(row().phone === "+998 90 111 22 33" && (await page()).includes("111 22 33"), "an approved number shows");
+  ok((await save({ phone: "(90) 111-22-33" })).waiting === false && row().phone === "(90) 111-22-33", "the same number written another way needs no check");
+  ok((await save({ phone: "90 111 22 33 t.me/scam" })).waiting === true && row().phone === "(90) 111-22-33", "words can't be slipped in beside a checked number");
+  await save({ phone: "(90) 111-22-33" });
+  ok(!change(), "going back to the old number leaves nothing waiting");
+  ok((await put0({ whatsapp: "+998 90 111 22 33" })).waiting === false && row().whatsapp === "998901112233", "the checked phone number can be used for WhatsApp at once");
+  ok((await put0({ whatsapp: "+998 97 777 77 77" })).waiting === true && row().whatsapp === "998901112233" && !(await page()).includes("998977777777"), "a new WhatsApp number waits, visitors keep the old one");
+  await save({ phone: "(90) 111-22-33", tagline: "Still waiting" }); await put0({ hours: "9-18" });
+  ok(change()?.data.whatsapp === "998977777777", "saving other things keeps it waiting");
+  ok((await (await a.c.get(`/en/dashboard/brand/${a.brandId}/site`)).text()).includes("+998977777777"), "the page editor shows the number that waits");
+  ok((await put0(call("+998 93 333 33 33"))).waiting === true && !/tel:\+998933333333/.test(await page()), "a new number on a button waits too");
+  ok(/Number on a button/.test(await (await admin.get("/en/admin", { headers: en })).text()), "the reviewer sees the numbers");
+  await decide("approved");
+  ok(row().whatsapp === "998977777777" && /tel:\+998933333333/.test(await page()), "approved numbers show");
+  ok((await put0({ whatsapp: "", design: { buttons: [] } })).waiting === false && row().whatsapp === "", "taking a number away needs no check");
+  await save({ phone: "" });
+  ok(row().phone === "" && !change(), "also in the profile");
+  await save({ name: newName, website: "https://phish.example/login", socials: { telegram: "https://t.me/otherbrand" } });
 
   // Logo
   const other = await sharp({ create: { width: 300, height: 300, channels: 3, background: "#0f766e" } }).composite([{ input: await sharp(LOGO).resize(120, 120).toBuffer(), gravity: "centre" }]).png().toBuffer();

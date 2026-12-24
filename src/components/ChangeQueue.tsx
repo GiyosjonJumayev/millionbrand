@@ -4,6 +4,7 @@ import { ago, fill, href, type Locale } from "@/i18n/config";
 import { logoUrl } from "@/lib/brands";
 import { waitingChanges, withChange } from "@/lib/changes";
 import { screenBrand } from "@/lib/screening";
+import { linkPart } from "./PendingChange";
 import { ChangeDecision } from "./ChangeActions";
 
 /** For admins: new names, logos and links on pages that are already public, old beside new. */
@@ -27,8 +28,10 @@ export async function ChangeQueue({ lang, t }: { lang: Locale; t: Dict }) {
           const rows: [string, string, string][] = [
             ...(p.name ? [[s.name, b.name, p.name] as [string, string, string]] : []),
             ...(p.website ? [[s.website, b.website, p.website] as [string, string, string]] : []),
+            ...(p.phone ? [[s.phone, b.phone, p.phone] as [string, string, string]] : []),
+            ...(p.whatsapp ? [["WhatsApp", b.whatsapp ? `+${b.whatsapp}` : "", `+${p.whatsapp}`] as [string, string, string]] : []),
             ...Object.entries(p.socials ?? {}).map(([k, u]) => [k[0].toUpperCase() + k.slice(1), was[k] ?? "", u] as [string, string, string]),
-            ...(p.links ?? []).map((u) => [s.pageLink, "", u] as [string, string, string]),
+            ...(p.links ?? []).map((u) => { const [k, v] = linkPart(u, t); return [k, "", v] as [string, string, string]; }),
           ];
           return (
             <article key={c.id} className="card min-w-0 p-5" data-change={b.id}>

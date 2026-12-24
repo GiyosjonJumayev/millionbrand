@@ -18,12 +18,12 @@ export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/brands/
   const file = form.get("logo");
   const uploaded = file instanceof File && file.size ? await processLogoUpload(id, file) : null;
   const d = db();
-  // On a public page a new name, logo or link waits for an admin; `now` is what is saved at once.
+  // On a public page a new name, logo, link or phone number waits for an admin; `now` is what is saved at once.
   const waiting = d.transaction(() => {
-    const { now, logo, waiting } = holdProfile(user, brandById(id)!, { name: b.name, website: b.website, socials: b.socials }, uploaded);
+    const { now, logo, waiting } = holdProfile(user, brandById(id)!, { name: b.name, website: b.website, phone: b.phone, socials: b.socials }, uploaded);
     d.prepare(
       `UPDATE brands SET name=?, tagline=?, description=?, category=?, country=?, city=?, website=?, email=?, phone=?, address=?, socials=?, main_lang=?, i18n=?, updated_at=datetime('now') WHERE id=?`
-    ).run(now.name, b.tagline, b.description, b.category, b.country, b.city, now.website, b.email, b.phone, b.address, now.socials, b.main_lang, b.i18n, id);
+    ).run(now.name, b.tagline, b.description, b.category, b.country, b.city, now.website, b.email, now.phone, b.address, now.socials, b.main_lang, b.i18n, id);
     // Items are kept in the catalog now; only an old client that still sends the list replaces them.
     if (Array.isArray(raw.items)) saveItems(id, b.items);
     if (typeof raw.auto_translate === "boolean") d.prepare("UPDATE brands SET auto_translate = ? WHERE id = ?").run(raw.auto_translate ? 1 : 0, id);

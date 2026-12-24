@@ -28,10 +28,10 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/brands/[
   const logo = form.get("logo");
   if (!(logo instanceof File) || !logo.size) throw new HttpError(400, "Please upload your logo.");
   if (form.get("rights") !== "1") throw new HttpError(400, "Please confirm you have the right to use this logo and content.");
-  const { name, website, socials } = brand;
+  const { name, website, phone, socials } = brand;
   const held = waitingChange(brand.id)?.data;
   const upload = await processLogoUpload(brand.id, logo);
-  const r = db().transaction(() => holdProfile(user, brand, { name: held?.name ?? name, website: held?.website ?? website, socials: JSON.stringify({ ...JSON.parse(socials || "{}"), ...held?.socials }) }, upload))();
+  const r = db().transaction(() => holdProfile(user, brand, { name: held?.name ?? name, website: held?.website ?? website, phone: held?.phone ?? phone, socials: JSON.stringify({ ...JSON.parse(socials || "{}"), ...held?.socials }) }, upload))();
   if (r.logo) db().prepare("UPDATE brands SET logo_file = ?, color = ?, logo_version = logo_version + 1, updated_at = datetime('now') WHERE id = ?").run(r.logo.file, r.logo.color, brand.id);
   audit(user.id, "update", "brand", brand.id, { logoChanged: true });
   return Response.json({ ok: true, waiting: r.waiting });
