@@ -62,6 +62,9 @@ export function quoteCents(r: { x: number; y: number; w: number; h: number }, un
 /** Price of a package placed outside the centre zone. */
 export const priceCents = (w: number, h: number, unitCents = UNIT_PRICE_CENTS) => units(w, h) * unitCents;
 
+/** The biggest side of a spot an admin can give away: 10 x 10 units, one per business. */
+export const FREE_SPOT_MAX_SIDE = 10;
+
 /** Upgrades for brands already on the wall, per week. */
 export const FEATURED_WEEK_CENTS = 4900;
 export const SPONSOR_WEEK_CENTS = 9900;

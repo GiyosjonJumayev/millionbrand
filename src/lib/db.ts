@@ -670,6 +670,23 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS brand_changes_status ON brand_changes(status);
   `);
 
+  // Free spots an admin gave away (no order), and the private links that pass a brand to its real owner.
+  if (!has("placements", "free")) addCol("ALTER TABLE placements ADD COLUMN free INTEGER NOT NULL DEFAULT 0");
+  if (!has("placements", "free_note")) addCol("ALTER TABLE placements ADD COLUMN free_note TEXT NOT NULL DEFAULT ''");
+  if (!has("placements", "given_by")) addCol("ALTER TABLE placements ADD COLUMN given_by INTEGER");
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS placements_one_free ON placements(brand_id) WHERE free = 1 AND status = 'live';
+    CREATE TABLE IF NOT EXISTS brand_handovers (
+      token_hash TEXT PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      from_user INTEGER NOT NULL REFERENCES users(id),
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS brand_handovers_brand ON brand_handovers(brand_id);
+  `);
+
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
     SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e
