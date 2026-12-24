@@ -44,6 +44,8 @@ try {
   await c.post("/api/payments/demo/confirm", { data: { orderId: o.orderId } });
   await admin.post("/api/admin/moderate", { data: { placementId: o.placementId, decision: "approved" } });
   await c.put(`/api/brands/${brandId}/page`, { data: { whatsapp: "+998 90 111 22 33" } });
+  const held = db.prepare("SELECT id, version FROM brand_changes WHERE brand_id = ? AND status = 'pending'").get(brandId);
+  await admin.post(`/api/admin/changes/${held.id}`, { data: { decision: "approved", version: held.version } }); // new numbers wait for an admin
   const slug = db.prepare("SELECT slug FROM brands WHERE id = ?").get(brandId).slug;
   const chat = String(6_000_000_000 + Math.floor(Math.random() * 1e8));
   db.prepare("UPDATE users SET telegram_chat_id = ?, lang = 'en' WHERE email = ?").run(chat, email);
