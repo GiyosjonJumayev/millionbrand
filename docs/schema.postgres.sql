@@ -213,3 +213,28 @@ CREATE TABLE agent_payouts (
   note TEXT NOT NULL DEFAULT '', created_by BIGINT REFERENCES users(id), undone_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX agent_payouts_agent ON agent_payouts(agent_id);
+
+-- Page set-up done by an admin for an owner; the *_rev columns stop two open editors overwriting each other
+ALTER TABLE brands ADD COLUMN page_rev INT NOT NULL DEFAULT 0, ADD COLUMN profile_rev INT NOT NULL DEFAULT 0;
+
+CREATE TABLE page_setups (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, user_id BIGINT NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL CHECK (status IN ('asked','unpaid','todo','working','ready','done','cancelled')),
+  price_cents INT NOT NULL DEFAULT 0, order_id BIGINT REFERENCES orders(id), note TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '',
+  admin_id BIGINT REFERENCES users(id), busy_at TIMESTAMPTZ, ready_at TIMESTAMPTZ, closed_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX page_setups_one ON page_setups(brand_id) WHERE status NOT IN ('done','cancelled');
+CREATE INDEX page_setups_brand ON page_setups(brand_id, id);
+CREATE INDEX page_setups_status ON page_setups(status);
+
+CREATE TABLE page_setup_messages (
+  id BIGSERIAL PRIMARY KEY, setup_id BIGINT NOT NULL REFERENCES page_setups(id) ON DELETE CASCADE, user_id BIGINT NOT NULL REFERENCES users(id),
+  from_admin BOOLEAN NOT NULL DEFAULT false, body TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX page_setup_messages_setup ON page_setup_messages(setup_id, id);
+
+CREATE TABLE page_setup_files (
+  id BIGSERIAL PRIMARY KEY, setup_id BIGINT NOT NULL REFERENCES page_setups(id) ON DELETE CASCADE, file TEXT NOT NULL, type TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '', used BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX page_setup_files_setup ON page_setup_files(setup_id, id);

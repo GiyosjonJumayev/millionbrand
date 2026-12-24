@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { setupRules } from "@/lib/setups";
 import { inventoryStats } from "@/lib/inventory";
 import { perWallVersion } from "@/lib/memo";
 import { FEATURED_WEEK_CENTS, LAUNCH_BOOST_CENTS, PAGE_PLANS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, money, priceStep } from "@/lib/config";
@@ -37,6 +38,7 @@ function reach() {
 export default async function Business(props: PageProps<"/[lang]/business">) {
   const { lang, t } = await langOf(props.params);
   const b = t.biz;
+  const setup = setupRules();
   const m = (c: number) => money(c, INTL[lang]);
   const s = inventoryStats();
   const step = priceStep(s.sold);
@@ -106,6 +108,13 @@ export default async function Business(props: PageProps<"/[lang]/business">) {
           ))}
         </div>
         <Link href={href(lang, "/dashboard")} className="btn btn-primary mt-6">{t.builder.biz.cta}</Link>
+        <div className="card mt-8 flex flex-wrap items-center gap-x-8 gap-y-4 bg-brand-50 p-6" data-testid="setup-biz">
+          <div className="min-w-0 flex-1 basis-80">
+            <h3 className="font-display text-2xl font-bold">{t.setup.offerTitle}</h3>
+            <p className="mt-1 text-muted">{setup.cents ? fill(t.setup.bizText, { price: m(setup.cents) }) : t.setup.bizFree}</p>
+          </div>
+          <Link href={href(lang, "/dashboard")} className="btn btn-ghost">{t.setup.offerBtn}</Link>
+        </div>
       </section>
 
       <section className="bg-paper py-16">

@@ -19,7 +19,7 @@ import { TABS, type Tab } from "./builder/tabs";
 import { Choice, Colours, Field, PlanTag } from "./builder/ui";
 
 type Props = {
-  page: PageData; draft: Draft; slots: PageSlots; tab: Tab; suggested: PageType;
+  page: PageData; draft: Draft; rev: number; helper: boolean; slots: PageSlots; tab: Tab; suggested: PageType;
   plan: Plan; until: string | null; prices: Prices; limits: Record<Plan, { photos: number; sections: number }>;
   photos: EditorPhoto[]; campaigns: CampaignRow[]; site: string; links: Record<string, string>;
   steps: Record<"cover" | "photos" | "about" | "sections" | "contact" | "hours", boolean>;
@@ -40,6 +40,8 @@ export function PageBuilder(p: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // The version this editor opened. The server refuses a save over someone else's newer one.
+  const rev = useRef(p.rev);
   const panel = useRef<HTMLDivElement>(null);
 
   // Warn before leaving with unsaved changes, and offer the usual shortcuts.
@@ -65,9 +67,9 @@ export function PageBuilder(p: Props) {
   async function save() {
     setBusy(true); setMsg(null);
     const sent = draft;
-    const res = await fetch(`/api/brands/${p.page.id}/page`, { method: "PUT", body: JSON.stringify(sent) }).catch(() => null);
+    const res = await fetch(`/api/brands/${p.page.id}/page`, { method: "PUT", body: JSON.stringify({ ...sent, rev: rev.current }) }).catch(() => null);
     setBusy(false);
-    if (res?.ok) { markSaved(sent); const j = await res.json().catch(() => ({})); setMsg({ ok: true, text: j.waiting ? t.safety.savedLinks : t.page.saved }); router.refresh(); return true; }
+    if (res?.ok) { markSaved(sent); const j = await res.json().catch(() => ({})); rev.current = j.rev ?? rev.current; setMsg({ ok: true, text: j.waiting ? t.safety.savedLinks : t.page.saved }); router.refresh(); return true; }
     setMsg({ ok: false, text: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? t.page.failed });
     return false;
   }
@@ -162,7 +164,7 @@ export function PageBuilder(p: Props) {
             )}
             {tab === "photos" && <PhotosTab brandId={p.page.id} cover={p.page.cover} photos={p.photos} limit={p.limits[p.plan].photos} max={p.limits.pro.photos} onPlan={() => go("plan")} />}
             {tab === "adverts" && <AdvertsTab brandId={p.page.id} slug={p.page.slug} design={d} change={change} have={p.plan} campaigns={p.campaigns} site={p.site} onPlan={() => go("plan")} />}
-            {tab === "plan" && <PlanTab brandId={p.page.id} plan={p.plan} until={p.until} prices={p.prices} live={p.page.live} dirty={dirty} save={save} />}
+            {tab === "plan" && <PlanTab brandId={p.page.id} plan={p.plan} until={p.until} prices={p.prices} live={p.page.live} helper={p.helper} dirty={dirty} save={save} />}
           </div>
         </div>
 

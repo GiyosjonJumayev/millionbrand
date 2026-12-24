@@ -67,6 +67,7 @@ jobs:
           npm run test:safety
           npm run test:gifts
           npm run test:agents
+          npm run test:setups
           npm run test:share
       - name: Server log
         if: failure()

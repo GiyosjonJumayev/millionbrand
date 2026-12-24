@@ -17,6 +17,8 @@ export type Brand = {
   pro_until?: string | null; page_design?: string;
   /** Page links an admin has checked, as JSON (lib/links.ts). */
   ok_links?: string | null;
+  page_rev?: number;
+  profile_rev?: number;
   /** 0: made by its owner. 1: a free starter page nobody has claimed yet. 2: a starter page its owner claimed. */
   listing?: number; claimed_at?: string | null;
 };

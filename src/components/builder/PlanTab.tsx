@@ -9,7 +9,7 @@ type Paid = "plus" | "pro";
 export type Prices = Record<Paid, { month: string; year: string }>;
 
 /** The three page plans, paid once for a month or a year. */
-export function PlanTab({ brandId, plan, until, prices, live, dirty, save }: { brandId: number; plan: Plan; until: string | null; prices: Prices; live: boolean; dirty: boolean; save: () => Promise<boolean> }) {
+export function PlanTab({ brandId, plan, until, prices, live, helper, dirty, save }: { brandId: number; plan: Plan; until: string | null; prices: Prices; live: boolean; helper: boolean; dirty: boolean; save: () => Promise<boolean> }) {
   const { t, lang } = useI18n();
   const g = t.builder;
   const [period, setPeriod] = useState<"month" | "year">("year");
@@ -42,7 +42,7 @@ export function PlanTab({ brandId, plan, until, prices, live, dirty, save }: { b
             <p className={k === "pro" ? "text-white/75" : "text-muted"}>{g.planFor[k]}</p>
             <p className="mt-2 font-display text-3xl font-extrabold">{prices[k][period]} <span className={`text-base font-medium ${k === "pro" ? "text-white/70" : "text-muted"}`}>/ {g.per[period]}</span></p>
             <ul className="mt-3 space-y-1.5">{g.planPoints[k].map((x) => <li key={x} className="flex gap-2"><span aria-hidden="true">✓</span>{x}</li>)}</ul>
-            {live
+            {helper ? <p className="mt-4 text-sm opacity-75" data-testid="owner-buys">{t.setup.ownerBuys}</p> : live
               ? <button type="button" className={`btn mt-4 w-full ${k === "pro" ? "btn-sun" : "btn-primary"}`} disabled={!!busy} data-testid={`buy-${k}`} onClick={() => buy(k)}>{busy === k ? t.page.opening : fill(plan === k ? g.extend : g.get, { plan: k === "pro" ? "Page Pro" : "Page Plus" })}</button>
               : <p className="mt-4 text-sm opacity-75">{g.afterLive}</p>}
           </section>

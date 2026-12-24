@@ -13,5 +13,6 @@ export async function brandPage(params: Promise<{ lang: string; id: string }>, s
   if (!user) redirect(href(lang, `/login?next=${href(lang, `/dashboard/brand/${id}${sub}`)}`));
   const brand = brandById(id);
   if (!brand || !canManage(user, brand)) notFound();
-  return { lang, t, user, brand, isOwner: brand.user_id === user.id || user.role === "admin" };
+  // `helper`: an admin working on a page that belongs to someone else.
+  return { lang, t, user, brand, helper: user.role === "admin" && brand.user_id !== user.id, isOwner: brand.user_id === user.id || user.role === "admin" };
 }

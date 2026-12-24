@@ -13,6 +13,7 @@ import { newLeadCount } from "@/lib/leads";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
 import { RefreshUntilPaid } from "@/components/RefreshUntilPaid";
+import { SetupOffer } from "@/components/SetupBar";
 import { SpotNudge } from "@/components/SpotNudge";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
@@ -42,9 +43,9 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
   const unread = newLeadCount(user.id);
   const tg = db().prepare("SELECT telegram_chat_id FROM users WHERE id = ?").get(user.id) as { telegram_chat_id: string | null };
   const orders = db().prepare(
-    `SELECT o.*, b.name brand, p.w, p.h FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
+    `SELECT o.*, b.name brand, b.id brand_id, p.w, p.h FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
      WHERE o.user_id = ? ORDER BY o.id DESC LIMIT 50`
-  ).all(user.id) as { id: number; status: string; amount_cents: number; units: number; created_at: string; brand: string; w: number; h: number; kind: string; meta: string }[];
+  ).all(user.id) as { id: number; status: string; amount_cents: number; units: number; created_at: string; brand: string; brand_id: number; w: number; h: number; kind: string; meta: string }[];
   // Payme and Click send people back here whether they paid or not, so the order itself says what happened.
   const back = sp.paid ? orders.find((o) => o.id === Number(sp.paid)) : undefined;
   const credit = creditBalance(user.id);
@@ -55,7 +56,8 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
       {back && (back.status === "paid" ? (
         <div role="status" className="mb-6 rounded-2xl bg-emerald-50 p-5 text-emerald-900" data-testid="paid">
           <p className="font-semibold">{d.paidTitle}</p>
-          <p className="text-[15px]">{back.kind === "placement" ? d.paidText : d.paidUpgradeText}</p>
+          <p className="text-[15px]">{back.kind === "placement" ? d.paidText : back.kind === "setup" ? t.setup.paidText : d.paidUpgradeText}</p>
+          {back.kind === "setup" && <Link href={href(lang, `/dashboard/brand/${back.brand_id}/setup`)} className="btn btn-primary mt-3">{t.setup.open}</Link>}
         </div>
       ) : back.status === "pending" && (
         <div role="status" className="mb-6 rounded-2xl bg-sun/20 p-5" data-testid="paying">
@@ -132,6 +134,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                 <Link href={href(lang, `/dashboard/brand/${b.id}/promote`)} className="btn btn-ghost">{t.owner.promote}</Link>
                 <Link href={href(lang, `/dashboard/brand/${b.id}/team`)} className="btn btn-ghost">{t.owner.team}</Link>
               </div>
+              <SetupOffer lang={lang} t={t} id={b.id} card />
               <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="min-w-0">
                   <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">

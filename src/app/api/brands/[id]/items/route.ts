@@ -4,6 +4,7 @@ import { handle, HttpError, requireUser } from "@/lib/auth";
 import { brandById } from "@/lib/brands";
 import { canManage } from "@/lib/team";
 import { limit } from "@/lib/ratelimit";
+import { touchSetup } from "@/lib/setups";
 import { createItem, deleteItem, orderCatalog, setAvailable, setOrdersOn, updateItem } from "@/lib/catalog";
 
 async function owned(ctx: RouteContext<"/api/brands/[id]/items">) {
@@ -18,13 +19,14 @@ const parse = (v: FormDataEntryValue | null) => { try { return JSON.parse(String
 // Multipart: "data" (the item as JSON), optional "photo", and "id" to change an existing item.
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/brands/[id]/items">) => {
   const { user, brand } = await owned(ctx);
-  limit(req, "item", 120, 60 * 60, String(user.id));
+  limit(req, "item", user.role === "admin" ? 1000 : 120, 60 * 60, String(user.id));
   const form = await req.formData();
   const data = parse(form.get("data"));
   const photo = form.get("photo");
   const file = photo instanceof File && photo.size ? photo : null;
   const id = Number(form.get("id"));
   after(() => translateLater(brand.id));
+  touchSetup(user, brand.id);
   if (id) { await updateItem(brand, user.id, id, data, file); return Response.json({ id }); }
   return Response.json({ id: await createItem(brand, user.id, data, file) });
 });

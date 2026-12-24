@@ -237,9 +237,11 @@ function cleanBlocks(brandId: number, list: unknown[]): Omit<Block, "id">[] {
 /**
  * Saves the page. Only what is sent changes: `design`, `hours`, `whatsapp`, and `blocks` (the whole list, in order).
  * `sections` is a short form for a page of plain text sections. Anything above the brand's plan is saved too, and
- * shown once the plan includes it.
+ * shown once the plan includes it. `rev` is the version the editor opened: if someone else saved since, nothing is
+ * overwritten. `b` must be fresh.
  */
-export function savePage(b: Brand, userId: number, input: { hours?: unknown; whatsapp?: unknown; sections?: unknown; blocks?: unknown; design?: unknown }) {
+export function savePage(b: Brand, userId: number, input: { rev?: unknown; hours?: unknown; whatsapp?: unknown; sections?: unknown; blocks?: unknown; design?: unknown }) {
+  if (input.rev !== undefined && Number(input.rev) !== (b.page_rev ?? 0)) throw new HttpError(409, "Someone else changed this page while you had it open. Reload the page to see the new version.");
   const hours = input.hours === undefined ? b.hours ?? "" : clean(input.hours, 400);
   const whatsapp = input.whatsapp === undefined ? b.whatsapp ?? "" : cleanWhatsapp(input.whatsapp);
   const design = input.design === undefined ? null : JSON.stringify(cleanDesign(input.design));
@@ -248,7 +250,7 @@ export function savePage(b: Brand, userId: number, input: { hours?: unknown; wha
   if (blocks?.some((s) => s.kind === "text" && s.body && !s.title)) throw new HttpError(400, "Every section needs a title.");
   const d = db();
   d.transaction(() => {
-    d.prepare("UPDATE brands SET hours = ?, whatsapp = ?, page_design = COALESCE(?, page_design), updated_at = datetime('now') WHERE id = ?").run(hours, whatsapp, design, b.id);
+    d.prepare("UPDATE brands SET hours = ?, whatsapp = ?, page_design = COALESCE(?, page_design), page_rev = page_rev + 1, updated_at = datetime('now') WHERE id = ?").run(hours, whatsapp, design, b.id);
     if (!blocks) return;
     d.prepare("DELETE FROM brand_sections WHERE brand_id = ?").run(b.id);
     const ins = d.prepare("INSERT INTO brand_sections (brand_id, kind, title, body, data, hidden, position) VALUES (?,?,?,?,?,?,?)");

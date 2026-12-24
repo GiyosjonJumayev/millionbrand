@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { fill, LOCALE_NAMES, type Locale } from "@/i18n/config";
@@ -10,10 +10,11 @@ import { LogoCheck } from "./AiHelper";
 
 type Tr = Parameters<typeof BrandForm>[0]["autoTr"];
 
-export function EditBrand({ id, slug, initial, logo, ai, autoTr }: { id: number; slug: string; initial: BrandDraft; logo: string; ai?: boolean; autoTr?: Tr }) {
+export function EditBrand({ id, slug, initial, rev: opened, logo, ai, autoTr }: { id: number; rev: number; slug: string; initial: BrandDraft; logo: string; ai?: boolean; autoTr?: Tr }) {
   const router = useRouter();
   const { t, href } = useI18n();
   const [v, setV] = useState(initial);
+  const rev = useRef(opened);
   const [file, setFile] = useState<{ file: File | null; url: string | null }>({ file: null, url: logo });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,11 +40,11 @@ export function EditBrand({ id, slug, initial, logo, ai, autoTr }: { id: number;
     const { items: _items, ...rest } = v;
     void _items;
     if (!ai) delete rest.auto_translate;
-    fd.set("data", JSON.stringify(rest));
+    fd.set("data", JSON.stringify({ ...rest, rev: rev.current }));
     if (file.file) fd.set("logo", file.file);
     const res = await fetch(`/api/brands/${id}`, { method: "PATCH", body: fd });
     setBusy(false);
-    if (res.ok) { const j = await res.json().catch(() => ({})); setMsg({ ok: true, text: j.waiting ? t.safety.savedWaiting : t.edit.saved }); setFile((x) => ({ ...x, file: null })); router.refresh(); if (ai && v.auto_translate !== false) void translate(); }
+    if (res.ok) { const j = await res.json().catch(() => ({})); rev.current = j.rev ?? rev.current; setMsg({ ok: true, text: j.waiting ? t.safety.savedWaiting : t.edit.saved }); setFile((x) => ({ ...x, file: null })); router.refresh(); if (ai && v.auto_translate !== false) void translate(); }
     else setMsg({ ok: false, text: (await res.json()).error });
   }
 

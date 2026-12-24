@@ -3,6 +3,7 @@ import { BrandTabs } from "@/components/BrandTabs";
 import { PageBuilder } from "@/components/PageBuilder";
 import { TABS, type Tab } from "@/components/builder/tabs";
 import { LocationPicker } from "@/components/LocationPicker";
+import { SetupOffer } from "@/components/SetupBar";
 import { OffersList } from "@/components/page/OffersList";
 import { Stars } from "@/components/Community";
 import { cityPoint } from "@/lib/geo";
@@ -24,7 +25,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/dashboard/brand
 }
 
 export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand/[id]/site">) {
-  const { lang, t, brand: b } = await brandPage(props.params, "/site");
+  const { lang, t, brand: b, helper } = await brandPage(props.params, "/site");
   const { tab } = await props.searchParams;
   const photos = photosOf(b.id);
   const blocks = blocksOf(b.id);
@@ -37,7 +38,9 @@ export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand
     <>
       <BrandTabs lang={lang} t={t} id={b.id} active="site" />
       <PendingChange brand={b} lang={lang} t={t} />
+      {!helper && <SetupOffer lang={lang} t={t} id={b.id} />}
       <PageBuilder
+        key={b.id} rev={b.page_rev ?? 0} helper={helper}
         tab={TABS.includes(tab as Tab) ? (tab as Tab) : "type"}
         page={pageData(b, lang, t)} draft={{ design: designOf(b), blocks, hours: b.hours ?? "", whatsapp: whatsapp ? `+${whatsapp}` : "" }}
         suggested={TYPE_FOR[b.category] ?? "company"}

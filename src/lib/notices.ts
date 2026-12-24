@@ -3,6 +3,8 @@ import { sendMail, siteUrl } from "./mail";
 import { notifyBrandTeam, sendTelegram } from "./telegram";
 import { money } from "./config";
 import { refundsDue } from "./reconcile";
+import { brandById } from "./brands";
+import { setupById, setupRules, setupsWaiting, type Setup } from "./setups";
 import { getDict } from "@/i18n/dict";
 import { fill, INTL, isLocale, type Locale } from "@/i18n/config";
 
@@ -54,16 +56,16 @@ export function announcePaid(orderId: number) {
 
 async function sendPaid(orderId: number) {
   const o = db().prepare(
-    `SELECT o.id, o.user_id, o.kind, o.status, o.amount_cents, p.w, p.h, b.name brand FROM orders o
+    `SELECT o.id, o.user_id, o.kind, o.meta, o.status, o.amount_cents, p.w, p.h, b.name brand FROM orders o
      JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id WHERE o.id = ?`
-  ).get(orderId) as { id: number; user_id: number; kind: string; status: string; amount_cents: number; w: number; h: number; brand: string } | undefined;
+  ).get(orderId) as { id: number; user_id: number; kind: string; meta: string; status: string; amount_cents: number; w: number; h: number; brand: string } | undefined;
   if (!o || o.status !== "paid") return; // the surrounding transaction rolled back, or it was refunded at once
   const site = siteUrl();
   const back = refundsDue().some((r) => r.order_id === o.id);
   const vals = (l: Locale) => ({ brand: o.brand, n: o.id, size: `${o.w} × ${o.h}`, amount: money(o.amount_cents, INTL[l]), receipt: `${site}/${l}/receipt/${o.id}`, url: `${site}/${l}/dashboard` });
   await mailUser(o.user_id, (l) => {
     const m = getDict(l).mail;
-    return { subject: fill(back ? m.paidLateSubject : m.paidSubject, vals(l)), body: fill(back ? m.paidLateBody : o.kind === "placement" ? m.paidBody : m.paidUpgradeBody, vals(l)) };
+    return { subject: fill(back ? m.paidLateSubject : m.paidSubject, vals(l)), body: fill(back ? m.paidLateBody : o.kind === "placement" ? m.paidBody : o.kind === "setup" ? getDict(l).setup.mail.paidBody : m.paidUpgradeBody, vals(l)) };
   });
   const c = db().prepare("SELECT agent_id, amount_cents FROM agent_commissions WHERE order_id = ? AND reversed_at IS NULL").get(orderId) as { agent_id: number; amount_cents: number } | undefined;
   if (c) await tellAgent(c.agent_id, (l) => {
@@ -74,9 +76,33 @@ async function sendPaid(orderId: number) {
     const m = getDict(l).mail;
     return { subject: fill(m.adminRefundSubject, vals(l)), body: fill(m.adminRefundBody, { ...vals(l), url: `${site}/${l}/admin/payments` }) };
   });
+  else if (o.kind === "setup") { const s = setupById((JSON.parse(o.meta) as { setupId: number }).setupId); if (s) await tellSetupAdmins(s, "adminNew", s.note); }
   else if (o.kind === "placement") await tellAdmins((l) => {
     const m = getDict(l).mail;
     return { subject: fill(m.adminReviewSubject, vals(l)), body: fill(m.adminReviewBody, { ...vals(l), url: `${site}/${l}/admin` }) };
+  });
+}
+
+/** About a page set-up, to the owner by email and to the brand's team on Telegram. `extra` holds an admin's own words. */
+export async function tellSetupOwner(s: Setup, key: "free" | "price" | "ready" | "declined" | "refunded" | "message" | "begun", extra = "") {
+  const b = brandById(s.brand_id);
+  if (!b) return;
+  const site = siteUrl();
+  const say: Say = (l) => {
+    const m = getDict(l).setup.mail, r = setupRules();
+    const vals = { brand: b.name, price: money(r.cents, INTL[l]), days: r.days, page: `${site}/${l}/b/${b.slug}`, url: `${site}/${l}/dashboard/brand/${b.id}/setup`, text: extra };
+    return { subject: fill(m[key][0], vals), body: fill(m[key][1], vals) };
+  };
+  await Promise.all([mailUser(b.user_id, say), notifyBrandTeam(b.id, (l) => say(langOf(l)).body)]);
+}
+
+/** About a page set-up, to every admin. */
+export async function tellSetupAdmins(s: Setup, key: "adminNew" | "adminFree" | "adminMessage" | "adminChanges" | "adminDone", extra = "") {
+  const b = brandById(s.brand_id);
+  if (!b) return;
+  await tellAdmins((l) => {
+    const m = getDict(l).setup.mail, vals = { brand: b.name, contact: s.contact, text: extra || "📎", url: `${siteUrl()}/${l}/admin/setups#s${s.id}` };
+    return { subject: fill(m[key][0], vals), body: fill(m[key][1], vals) };
   });
 }
 
@@ -102,6 +128,7 @@ export function waitingForAdmin() {
     claims: n("SELECT COUNT(*) n FROM brand_claims WHERE status = 'pending'"),
     reviews: n("SELECT COUNT(*) n FROM reviews WHERE status = 'pending'"),
     reports: n("SELECT COUNT(*) n FROM reports WHERE status = 'open'"),
+    setups: setupsWaiting(),
     refunds: refundsDue().length,
   };
 }

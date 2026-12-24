@@ -14,7 +14,7 @@ export type EditorItem = {
 };
 type Draft = Omit<EditorItem, "id" | "photo" | "price"> & { price: string };
 type Props = {
-  brandId: number; slug: string; mainLang: Locale; items: EditorItem[]; limit: number; free: number; plusMax: number;
+  brandId: number; helper: boolean; slug: string; mainLang: Locale; items: EditorItem[]; limit: number; free: number; plusMax: number;
   plus: boolean; ordersOn: boolean; currency: string; currencies: readonly string[];
 };
 
@@ -271,7 +271,8 @@ export function CatalogEditor(p: Props) {
       {full && !p.plus && (
         <section className="mt-6 rounded-2xl bg-ink p-6 text-white" data-testid="catalog-full">
           <p className="text-[17px]">{fill(g.full, { free: p.free, max: p.plusMax })}</p>
-          <button className="btn btn-sun mt-4" onClick={buyPlus} disabled={busy === "plus"}>{busy === "plus" ? g.opening : g.plusBuy}</button>
+          {p.helper ? <p className="mt-3 text-white/75">{t.setup.ownerBuys}</p>
+            : <button className="btn btn-sun mt-4" onClick={buyPlus} disabled={busy === "plus"}>{busy === "plus" ? g.opening : g.plusBuy}</button>}
         </section>
       )}
     </div>
