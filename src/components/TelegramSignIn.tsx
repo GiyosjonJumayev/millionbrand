@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
+import { storedRef } from "./RefCapture";
 
 /**
  * "Continue with Telegram": opens the bot, then waits here until the person presses Start there.
  * Polls every 2 seconds for up to 10 minutes, and stops when the tab is closed.
  */
-export function TelegramSignIn({ onDone }: { onDone: () => void }) {
+export function TelegramSignIn({ onDone, code }: { onDone: () => void; code?: () => { ref?: string; code?: string } }) {
   const { t } = useI18n();
   const g = t.tgAuth;
   const [state, setState] = useState<"idle" | "waiting" | "error">("idle");
@@ -18,9 +19,10 @@ export function TelegramSignIn({ onDone }: { onDone: () => void }) {
 
   async function start() {
     setError("");
+    const signup = code?.() ?? { ref: storedRef() };
     // Open the tab first, inside the click, so pop-up blockers allow it; point it at the bot when the link is ready.
     const tab = window.open("about:blank", "_blank");
-    const res = await fetch("/api/auth/telegram/start", { method: "POST", body: "{}" });
+    const res = await fetch("/api/auth/telegram/start", { method: "POST", body: JSON.stringify({ code: signup.code }) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) { tab?.close(); setState("error"); setError(j.error ?? g.failed); return; }
     setUrl(j.url);
@@ -30,7 +32,7 @@ export function TelegramSignIn({ onDone }: { onDone: () => void }) {
     clearInterval(timer.current);
     timer.current = setInterval(async () => {
       if (Date.now() > until) { clearInterval(timer.current); setState("error"); setError(g.expired); return; }
-      const r = await fetch("/api/auth/telegram/poll", { method: "POST", body: JSON.stringify({ token: j.token }) }).catch(() => null);
+      const r = await fetch("/api/auth/telegram/poll", { method: "POST", body: JSON.stringify({ token: j.token, ref: signup.code || signup.ref }) }).catch(() => null);
       if (!r) return;
       if (r.ok && (await r.clone().json()).ok) { clearInterval(timer.current); onDone(); return; }
       if (!r.ok) { clearInterval(timer.current); setState("error"); setError((await r.json().catch(() => ({}))).error ?? g.failed); }

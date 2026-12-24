@@ -30,6 +30,19 @@ export async function tellAdmins(say: Say) {
   }));
 }
 
+/** To a sales agent, by email and on Telegram when connected. */
+async function tellAgent(agentId: number, say: Say) {
+  const u = db().prepare("SELECT lang, telegram_chat_id chat FROM users WHERE id = ? AND status = 'active'").get(agentId) as { lang: string; chat: string | null } | undefined;
+  if (!u) return;
+  await Promise.all([mailUser(agentId, say), ...(u.chat ? [sendTelegram(u.chat, say(langOf(u.lang)).body)] : [])]);
+}
+
+/** The admin recorded a payment to the agent. */
+export const tellAgentPaid = (agentId: number, cents: number) => tellAgent(agentId, (l) => {
+  const m = getDict(l).agents, vals = { amount: money(cents, INTL[l]), url: `${siteUrl()}/${l}/dashboard/agent` };
+  return { subject: fill(m.mailPaidSubject, vals), body: fill(m.mailPaidBody, vals) };
+});
+
 /**
  * After a payment is recorded: a confirmation for the buyer, and a note to admins when the logo needs
  * a review or the money must go back. Runs after the payment provider got its answer, so a slow mail
@@ -51,6 +64,11 @@ async function sendPaid(orderId: number) {
   await mailUser(o.user_id, (l) => {
     const m = getDict(l).mail;
     return { subject: fill(back ? m.paidLateSubject : m.paidSubject, vals(l)), body: fill(back ? m.paidLateBody : o.kind === "placement" ? m.paidBody : m.paidUpgradeBody, vals(l)) };
+  });
+  const c = db().prepare("SELECT agent_id, amount_cents FROM agent_commissions WHERE order_id = ? AND reversed_at IS NULL").get(orderId) as { agent_id: number; amount_cents: number } | undefined;
+  if (c) await tellAgent(c.agent_id, (l) => {
+    const m = getDict(l).agents, v = { brand: o.brand, amount: money(c.amount_cents, INTL[l]), url: `${site}/${l}/dashboard/agent` };
+    return { subject: fill(m.mailEarnedSubject, v), body: fill(o.kind === "placement" ? m.mailEarnedWaitBody : m.mailEarnedBody, v) };
   });
   if (back) await tellAdmins((l) => {
     const m = getDict(l).mail;

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { Honeypot } from "./Honeypot";
-import { storedRef } from "./RefCapture";
+import { SignupCodeField, useSignupCode } from "./SignupCode";
 
 import { TelegramSignIn } from "./TelegramSignIn";
 export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "register"; demoHint?: boolean; telegram?: boolean }) {
@@ -16,6 +16,7 @@ export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "regist
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [mfa, setMfa] = useState(false);
+  const signup = useSignupCode();
 
   const done = () => {
     router.push(/^\/(?![/\\])/.test(next) ? next : href("/dashboard"));
@@ -28,7 +29,7 @@ export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "regist
     setError("");
     const url = mfa ? "/api/auth/2fa" : `/api/auth/${mode}`;
     const data: Record<string, unknown> = Object.fromEntries(new FormData(e.currentTarget));
-    if (mode === "register" && !mfa) data.ref = storedRef();
+    if (mode === "register" && !mfa) Object.assign(data, signup.fields());
     const res = await fetch(url, { method: "POST", body: JSON.stringify(data) });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json.mfa) {
@@ -75,10 +76,11 @@ export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "regist
           <input id="password" name="password" type="password" required minLength={mode === "register" ? 8 : 1} autoComplete={mode === "login" ? "current-password" : "new-password"} className="input" />
           {mode === "register" && <p className="mt-1 text-sm text-muted">{a.passwordHint}</p>}
         </div>
+        {mode === "register" && <SignupCodeField id="signup-code" code={signup.code} setCode={signup.setCode} />}
         {error && <p role="alert" className="text-[15px] text-red-700">{error}</p>}
         <button disabled={busy} className="btn btn-primary w-full">{busy ? a.wait : mode === "login" ? a.signIn : a.createBtn}</button>
       </form>
-      {telegram && <TelegramSignIn onDone={done} />}
+      {telegram && <TelegramSignIn onDone={done} code={mode === "register" ? signup.fields : undefined} />}
       <p className="mt-6 text-center text-[15px] text-muted">
         {mode === "login" ? a.newHere : a.haveAccount}{" "}
         <Link href={`${other}?next=${encodeURIComponent(next)}`} className="font-semibold text-brand-600 hover:underline">{mode === "login" ? a.createLink : a.signInLink}</Link>

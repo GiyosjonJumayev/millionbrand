@@ -575,6 +575,43 @@ function migrate(db: Database.Database) {
   if (!has("users", "digest")) addCol("ALTER TABLE users ADD COLUMN digest TEXT NOT NULL DEFAULT 'weekly'");
   if (!has("users", "digest_sent_at")) addCol("ALTER TABLE users ADD COLUMN digest_sent_at TEXT");
   if (!has("users", "digest_token")) addCol("ALTER TABLE users ADD COLUMN digest_token TEXT");
+  // Sales agents: people who sign up shops with their own code and earn a share of what those shops pay.
+  if (!has("users", "agent_id")) addCol("ALTER TABLE users ADD COLUMN agent_id INTEGER");
+  if (!has("users", "agent_at")) addCol("ALTER TABLE users ADD COLUMN agent_at TEXT");
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS users_agent ON users(agent_id) WHERE agent_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS agents (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id),
+      code TEXT NOT NULL UNIQUE,
+      percent INTEGER CHECK (percent BETWEEN 1 AND 50),
+      active INTEGER NOT NULL DEFAULT 1,
+      created_by INTEGER REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS agent_commissions (
+      id INTEGER PRIMARY KEY,
+      agent_id INTEGER NOT NULL REFERENCES agents(user_id),
+      order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id),
+      shop_id INTEGER NOT NULL REFERENCES users(id),
+      sale_cents INTEGER NOT NULL,
+      percent INTEGER NOT NULL,
+      amount_cents INTEGER NOT NULL,
+      reversed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS agent_commissions_agent ON agent_commissions(agent_id, id);
+    CREATE INDEX IF NOT EXISTS agent_commissions_shop ON agent_commissions(shop_id);
+    CREATE TABLE IF NOT EXISTS agent_payouts (
+      id INTEGER PRIMARY KEY,
+      agent_id INTEGER NOT NULL REFERENCES agents(user_id),
+      amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+      note TEXT NOT NULL DEFAULT '',
+      created_by INTEGER REFERENCES users(id),
+      undone_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS agent_payouts_agent ON agent_payouts(agent_id);
+  `);
   if (!has("brands", "auto_translate")) addCol("ALTER TABLE brands ADD COLUMN auto_translate INTEGER NOT NULL DEFAULT 1");
 
   // Free starter pages: an admin uploads a list of local businesses, each gets a page nobody owns yet (listing = 1),

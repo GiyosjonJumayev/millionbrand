@@ -4,7 +4,7 @@ import { ShowActiveTab } from "./ShowActiveTab";
 import type { Dict } from "@/i18n/dict/en";
 import { waitingListings } from "@/lib/listings";
 
-export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "home" | "listings" | "gifts" | "users" | "payments" | "revenue" | "growth" | "audit" | "security" | "launch" }) {
+export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "home" | "listings" | "gifts" | "users" | "payments" | "revenue" | "growth" | "agents" | "audit" | "security" | "launch" }) {
   const waiting = waitingListings();
   const tabs = [
     ["home", t.admin.title, ""],
@@ -15,6 +15,7 @@ export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "
     ["revenue", t.revenue.adminTab, "/revenue"],
     ["payments", t.pay.payments, "/payments"],
     ["growth", t.growth.adminTab, "/growth"],
+    ["agents", t.agents.tab, "/agents"],
     ["audit", t.trust.audit, "/audit"],
     ["security", t.trust.security, "/security"],
   ] as const;

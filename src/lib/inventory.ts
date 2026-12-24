@@ -4,6 +4,7 @@ import { perWallVersion, throttled } from "./memo";
 import { CENTRE, GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceStep, quoteCents, units, type PlanPeriod } from "./config";
 import { HttpError } from "./auth";
 import { announcePaid } from "./notices";
+import { earnCommission, revokeCommission } from "./agents";
 import { activateUpgrade, holdSpotlight, startLaunchBoost, undoLaunchBoost, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, revokeReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -166,6 +167,7 @@ export function markOrderPaid(orderId: number, provider: string, providerRef: st
       d.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(orderId);
       activateUpgrade(o);
       rewardReferral(o.user_id, orderId);
+      earnCommission(orderId);
       audit(o.user_id, "paid", "order", orderId, { provider, providerRef, kind: o.kind });
       return { ok: true };
     }
@@ -186,6 +188,7 @@ export function markOrderPaid(orderId: number, provider: string, providerRef: st
     d.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(orderId);
     d.prepare("UPDATE placements SET status = 'in_review', expires_at = NULL WHERE id = ?").run(p.id);
     rewardReferral(o.user_id, orderId);
+    earnCommission(orderId);
     audit(o.user_id, "paid", "order", orderId, { provider, providerRef });
     return { ok: true };
   })();
@@ -275,6 +278,7 @@ export function refundOrder(orderId: number, actorId: number | null, note = "") 
     d.prepare("UPDATE orders SET status = 'refunded', refunded_at = datetime('now') WHERE id = ?").run(orderId);
     returnCredit(orderId);
     revokeReferral(orderId);
+    revokeCommission(orderId);
     const payments = d.prepare("SELECT provider, provider_ref FROM payments WHERE order_id = ? AND status = 'succeeded'").all(orderId) as { provider: string; provider_ref: string }[];
     d.prepare("UPDATE payments SET status = 'refunded', refunded_at = datetime('now'), updated_at = datetime('now') WHERE order_id = ? AND status = 'succeeded'").run(orderId);
     // A brand with nothing left on the wall goes back to private; a claimed starter page stays, it was free to begin with.
@@ -330,6 +334,7 @@ export function moderate(adminId: number, placementId: number, decision: "approv
         d.prepare("UPDATE payments SET status = 'refunded', refunded_at = datetime('now') WHERE order_id = ? AND status = 'succeeded'").run(o.id);
         returnCredit(o.id);
         revokeReferral(o.id);
+        revokeCommission(o.id);
       }
     }
     audit(adminId, decision, "placement", placementId, { notes });

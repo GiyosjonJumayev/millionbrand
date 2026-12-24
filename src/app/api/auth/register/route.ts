@@ -1,6 +1,6 @@
 import { db, audit } from "@/lib/db";
 import { claimInvites } from "@/lib/team";
-import { setReferrer } from "@/lib/growth";
+import { applySignupCode, needKnownCode } from "@/lib/growth";
 import { createSession, langFrom, handle, hashPassword, HttpError } from "@/lib/auth";
 import { limit, botCheck } from "@/lib/ratelimit";
 import { passwordProblem } from "@/lib/password";
@@ -18,11 +18,13 @@ export const POST = handle(async (req: Request) => {
   const weak = passwordProblem(String(password ?? ""), e, n);
   if (weak) throw new HttpError(400, weak);
   if (db().prepare("SELECT 1 FROM users WHERE email = ?").get(e)) throw new HttpError(409, "An account with this email already exists. Try signing in.");
+  // A code from a link is taken if it still works; one the person typed must be right, or the agent loses the sale.
+  const typed = needKnownCode(body.code);
   const id = Number(db().prepare("INSERT INTO users (email, name, password_hash) VALUES (?,?,?)").run(e, n, hashPassword(password)).lastInsertRowid);
   audit(id, "register", "user", id);
   db().prepare("UPDATE users SET lang = ? WHERE id = ?").run(lang, id);
   claimInvites(id, e);
-  setReferrer(id, body.ref);
+  applySignupCode(id, typed || body.ref);
   await createSession(id);
   return Response.json({ ok: true });
 });

@@ -190,3 +190,26 @@ CREATE TABLE brand_handovers (
   token_hash TEXT PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, from_user BIGINT NOT NULL REFERENCES users(id),
   expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Sales agents: who signed up a shop, the commission each paid order earned, and money handed to agents
+ALTER TABLE users ADD COLUMN agent_id BIGINT REFERENCES users(id), ADD COLUMN agent_at TIMESTAMPTZ;
+CREATE INDEX users_agent ON users(agent_id) WHERE agent_id IS NOT NULL;
+
+CREATE TABLE agents (
+  user_id BIGINT PRIMARY KEY REFERENCES users(id), code TEXT NOT NULL UNIQUE, percent INT CHECK (percent BETWEEN 1 AND 50),
+  active BOOLEAN NOT NULL DEFAULT true, created_by BIGINT REFERENCES users(id), created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE agent_commissions (
+  id BIGSERIAL PRIMARY KEY, agent_id BIGINT NOT NULL REFERENCES agents(user_id), order_id BIGINT NOT NULL UNIQUE REFERENCES orders(id),
+  shop_id BIGINT NOT NULL REFERENCES users(id), sale_cents INT NOT NULL, percent INT NOT NULL, amount_cents INT NOT NULL,
+  reversed_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX agent_commissions_agent ON agent_commissions(agent_id, id);
+CREATE INDEX agent_commissions_shop ON agent_commissions(shop_id);
+
+CREATE TABLE agent_payouts (
+  id BIGSERIAL PRIMARY KEY, agent_id BIGINT NOT NULL REFERENCES agents(user_id), amount_cents INT NOT NULL CHECK (amount_cents > 0),
+  note TEXT NOT NULL DEFAULT '', created_by BIGINT REFERENCES users(id), undone_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX agent_payouts_agent ON agent_payouts(agent_id);

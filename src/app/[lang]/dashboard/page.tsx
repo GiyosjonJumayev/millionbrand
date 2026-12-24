@@ -1,4 +1,5 @@
 import { creditBalance } from "@/lib/growth";
+import { agentOf } from "@/lib/agents";
 import { orderItem } from "@/components/orderItem";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -81,6 +82,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
             {t.leads.title}
             {unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white" data-testid="new-leads">{fill(t.leads.newN, { n: unread })}</span>}
           </Link>
+          {agentOf(user.id) && <Link href={href(lang, "/dashboard/agent")} className="btn btn-ghost" data-testid="agent-link">{t.agents.link}</Link>}
           <Link href={href(lang, "/dashboard/invite")} className="btn btn-ghost">
             {t.growth.inviteTitle}
             {credit > 0 && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">{money(credit, INTL[lang])}</span>}
