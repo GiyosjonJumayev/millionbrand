@@ -649,6 +649,27 @@ function migrate(db: Database.Database) {
     );
   `);
 
+  // A new name, logo or link on a public page waits here until an admin has seen it (lib/changes.ts). `ok_links` holds
+  // the page's checked links; NULL means the page hasn't been edited since it was checked.
+  if (!has("brands", "ok_links")) addCol("ALTER TABLE brands ADD COLUMN ok_links TEXT");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS brand_changes (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      data TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','withdrawn')),
+      notes TEXT NOT NULL DEFAULT '',
+      reviewer_id INTEGER REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      decided_at TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS brand_changes_one ON brand_changes(brand_id) WHERE status = 'pending';
+    CREATE INDEX IF NOT EXISTS brand_changes_brand ON brand_changes(brand_id, id);
+    CREATE INDEX IF NOT EXISTS brand_changes_status ON brand_changes(status);
+  `);
+
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
     SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e

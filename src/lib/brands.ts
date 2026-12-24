@@ -15,6 +15,8 @@ export type Brand = {
   main_lang: string; i18n: string;
   cover_file?: string | null; hours?: string; whatsapp?: string; plus_until?: string | null; lat?: number | null; lng?: number | null; orders_on?: number; auto_translate?: number;
   pro_until?: string | null; page_design?: string;
+  /** Page links an admin has checked, as JSON (lib/links.ts). */
+  ok_links?: string | null;
   /** 0: made by its owner. 1: a free starter page nobody has claimed yet. 2: a starter page its owner claimed. */
   listing?: number; claimed_at?: string | null;
 };

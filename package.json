@@ -31,6 +31,7 @@
     "test:places": "node tests/places.mjs",
     "test:account": "node tests/account.mjs",
     "test:listings": "node tests/listings.mjs",
+    "test:safety": "node tests/safety.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {

@@ -10,6 +10,7 @@ import { ReviewActions, BrandToggles, ReportActions } from "@/components/AdminAc
 import { VerificationActions } from "@/components/AdminTrust";
 import { ReviewDecision } from "@/components/AdminGrowth";
 import { Stars } from "@/components/Community";
+import { ChangeQueue } from "@/components/ChangeQueue";
 import { AdminNav } from "@/components/AdminNav";
 import { screenBrand } from "@/lib/screening";
 import type { Verification } from "@/lib/verification";
@@ -94,6 +95,8 @@ export default async function Admin(props: PageProps<"/[lang]/admin">) {
           ))}
         </div>
       </section>
+
+      <ChangeQueue lang={lang} t={t} />
 
       <section className="mt-12">
         <h2 className="font-display text-2xl font-bold">{tr.verifyQueue}</h2>

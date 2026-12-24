@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/config";
 import { campaign } from "./LeadLink";
+import { PayLater } from "./PayLater";
 import { formatPrice } from "@/lib/price";
 
 export type ShopItem = {
@@ -15,7 +16,7 @@ export type ShopItem = {
  * The brand's products and prices for visitors. When the owner takes order requests, visitors add items,
  * leave a name and phone, and send; the request reaches the owner at once. The choice is kept on this device.
  */
-export function Catalog({ brandId, brand, items, orders, view = "cards", title }: { brandId: number; brand: string; items: ShopItem[]; orders: boolean; view?: "cards" | "grid" | "menu"; title?: string }) {
+export function Catalog({ brandId, brand, items, orders, verified, view = "cards", title }: { brandId: number; brand: string; items: ShopItem[]; orders: boolean; verified: boolean; view?: "cards" | "grid" | "menu"; title?: string }) {
   const { t, lang } = useI18n();
   const g = t.catalog;
   const key = `mb_cart_${brandId}`;
@@ -200,6 +201,7 @@ export function Catalog({ brandId, brand, items, orders, view = "cards", title }
             </div>
             {/* Left empty by people; bots fill it in. */}
             <input type="text" name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={form.company_site} onChange={(e) => setForm({ ...form, company_site: e.target.value })} />
+            {!verified && <PayLater className="mt-4" />}
             {err && <p role="alert" className="mt-3 text-red-700">{err}</p>}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <button type="button" className="text-sm font-semibold text-muted hover:underline" onClick={() => { save({}); dialog.current?.close(); }}>{g.clear}</button>

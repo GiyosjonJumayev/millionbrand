@@ -98,6 +98,8 @@ try {
   ok(/кодом страны/.test(await err(ruErr)), "the error is translated (Russian)");
   const save = await a.c.put(`${api}/page`, { data: { hours: "Mon–Fri 9:00–18:00", whatsapp: "+998 90 123-45-67", sections: [{ title: "Delivery", body: "Free across <script>Tashkent</script>" }, { title: "Catering", body: "Weddings and offices" }] } });
   ok(save.ok(), "owner saves sections, hours and WhatsApp");
+  const held = db.prepare("SELECT id, version FROM brand_changes WHERE brand_id = ? AND status = 'pending'").get(a.brandId);
+  ok(held && (await admin.post(`/api/admin/changes/${held.id}`, { data: { decision: "approved", version: held.version } })).ok(), "the new WhatsApp number waits for an admin");
   ok(db.prepare("SELECT whatsapp FROM brands WHERE id = ?").get(a.brandId).whatsapp === "998901234567", "WhatsApp is stored as digits");
 
   // Public page

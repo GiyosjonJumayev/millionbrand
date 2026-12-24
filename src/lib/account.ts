@@ -2,6 +2,7 @@ import { audit, db } from "./db";
 import fs from "node:fs";
 import { HttpError, verifyPassword } from "./auth";
 import { documentPath } from "./verification";
+import { dropChanges } from "./changes";
 
 /** Everything the site keeps about one person, as plain JSON they can download. */
 export function exportAccount(userId: number) {
@@ -52,6 +53,7 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
     for (const id of ids) {
       d.prepare("UPDATE brands SET status = 'hidden', email = '', phone = '', whatsapp = '', updated_at = datetime('now') WHERE id = ?").run(id);
       d.prepare("UPDATE placements SET status = 'cancelled' WHERE brand_id = ? AND status = 'reserved'").run(id);
+      dropChanges(id);
       d.prepare("DELETE FROM leads WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM enquiries WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM brand_members WHERE brand_id = ?").run(id);

@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/config";
 import type { ButtonKind } from "@/lib/design";
 import { Honeypot } from "../Honeypot";
+import { PayLater } from "../PayLater";
 import { campaign, tapLead, type LeadTap } from "../LeadLink";
 import type { ReadyButton } from "./types";
 
@@ -82,7 +83,7 @@ const post = async (url: string, body: object) => {
 };
 
 /** The contact form, opened by any "message" button on the page. */
-export function ContactDialog({ brandId, name }: { brandId: number; name: string }) {
+export function ContactDialog({ brandId, name, verified }: { brandId: number; name: string; verified: boolean }) {
   const { t } = useI18n();
   const b = t.brand;
   const dlg = useRef<HTMLDialogElement>(null);
@@ -121,6 +122,7 @@ export function ContactDialog({ brandId, name }: { brandId: number; name: string
               <div><label className="label" htmlFor="enq-email">{b.yourEmail}</label><input id="enq-email" name="email" type="email" required autoComplete="email" className="input" /></div>
               <div><label className="label" htmlFor="enq-phone">{b.yourPhone}</label><input id="enq-phone" name="phone" type="tel" autoComplete="tel" className="input" /></div>
               <div><label className="label" htmlFor="enq-msg">{b.message}</label><textarea id="enq-msg" name="message" required rows={4} className="input" /></div>
+              {!verified && <PayLater />}
               {err && <p role="alert" className="text-[15px] text-red-700">{err}</p>}
               <button disabled={busy} className="btn btn-primary w-full">{busy ? b.sending : b.send}</button>
             </form>
@@ -132,7 +134,7 @@ export function ContactDialog({ brandId, name }: { brandId: number; name: string
 }
 
 /** A request section: name, phone, what for and when. It reaches the owner's inbox like any message. */
-export function RequestForm({ brandId, name, title, options, label }: { brandId: number; name: string; title: string; options: string[]; label: string }) {
+export function RequestForm({ brandId, name, verified, title, options, label }: { brandId: number; name: string; verified: boolean; title: string; options: string[]; label: string }) {
   const { t } = useI18n();
   const g = t.builder.request;
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
@@ -160,6 +162,7 @@ export function RequestForm({ brandId, name, title, options, label }: { brandId:
       )}
       <div className={options.length ? "" : "@lg:col-span-2"}><label className="label" htmlFor="rq-when">{g.when}</label><input id="rq-when" name="when" type="datetime-local" className="input" /></div>
       <div className="@lg:col-span-2"><label className="label" htmlFor="rq-note">{g.note}</label><textarea id="rq-note" name="note" rows={3} maxLength={1000} className="input" /></div>
+      {!verified && <PayLater className="@lg:col-span-2" />}
       {err && <p role="alert" className="text-[15px] text-red-700 @lg:col-span-2">{err}</p>}
       <div className="@lg:col-span-2"><button className="btn btn-primary w-full @lg:w-auto" disabled={state === "busy"}>{state === "busy" ? t.brand.sending : label || g.send}</button></div>
     </form>

@@ -67,7 +67,7 @@ export function PageBuilder(p: Props) {
     const sent = draft;
     const res = await fetch(`/api/brands/${p.page.id}/page`, { method: "PUT", body: JSON.stringify(sent) }).catch(() => null);
     setBusy(false);
-    if (res?.ok) { markSaved(sent); setMsg({ ok: true, text: t.page.saved }); router.refresh(); return true; }
+    if (res?.ok) { markSaved(sent); const j = await res.json().catch(() => ({})); setMsg({ ok: true, text: j.waiting ? t.safety.savedLinks : t.page.saved }); router.refresh(); return true; }
     setMsg({ ok: false, text: ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? t.page.failed });
     return false;
   }

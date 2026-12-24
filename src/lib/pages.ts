@@ -10,6 +10,7 @@ import {
   BUTTONS, CATALOG_VIEWS, CORNERS, FILLS, FONTS, HEROES, HEX, LAYOUTS, MAX_BUTTONS, PAGE_TYPES, PHOTO_VIEWS, defaultDesign, effective, isBuiltin, isCustom, publicBlocks, withBuiltins, youtubeId,
   type Block, type BlockItem, type ButtonKind, type Design, type PageButton, type Plan,
 } from "./design";
+import { linkCheck, onlyLinks } from "./links";
 import { tr as machine } from "./translate";
 
 /**
@@ -48,15 +49,16 @@ export function blocksOf(brandId: number): Block[] {
     .map((r) => ({ id: isBuiltin(r.kind) ? r.kind : `s${r.id}`, kind: r.kind as Block["kind"], on: !r.hidden, title: r.title, body: r.body, data: object(r.data) })));
 }
 
-/** The page as visitors get it: what the plan includes, in the visitor's language. */
+/** The page as visitors get it: what the plan includes, in the visitor's language, without links still waiting for a check. */
 export function publicPage(b: Brand, lang: Locale) {
   const plan = planOf(b);
   let auto = false;
   const say = (s: string) => { const t = machine(b.auto_translate, b.main_lang, s, lang); auto ||= t.auto; return t.text; };
-  const design = effective(designOf(b), plan);
+  const checked = onlyLinks(designOf(b), blocksOf(b.id), linkCheck(b));
+  const design = effective(checked.design, plan);
   design.buttons = design.buttons.map((x) => ({ ...x, label: say(x.label) }));
   if (design.notice.on) design.notice = { ...design.notice, text: say(design.notice.text), label: say(design.notice.label) };
-  const blocks = publicBlocks(blocksOf(b.id), plan, PAGE_LIMITS[plan].sections).map((x) => ({
+  const blocks = publicBlocks(checked.blocks, plan, PAGE_LIMITS[plan].sections).map((x) => ({
     ...x, title: say(x.title), body: say(x.body),
     data: { ...x.data, ...(x.data.label ? { label: say(x.data.label) } : {}), ...(x.data.items ? { items: x.data.items.map((i) => ({ ...i, title: x.kind === "team" ? i.title : say(i.title), text: say(i.text) })) } : {}) },
   }));
