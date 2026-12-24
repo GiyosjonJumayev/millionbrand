@@ -153,3 +153,18 @@ CREATE TABLE listing_removals (
 );
 
 CREATE TABLE listing_blocks (key TEXT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+-- The page builder: look and buttons of each page, its sections, page plans, and campaign links with their results
+ALTER TABLE brands ADD COLUMN page_design JSONB NOT NULL DEFAULT '{}', ADD COLUMN plus_until TIMESTAMPTZ, ADD COLUMN pro_until TIMESTAMPTZ, ADD COLUMN plan_reminded TIMESTAMPTZ;
+
+CREATE TABLE brand_sections (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'text', title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', hidden BOOLEAN NOT NULL DEFAULT false, position INT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE page_campaigns (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+  code TEXT NOT NULL, name TEXT NOT NULL, visits INT NOT NULL DEFAULT 0, leads INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (brand_id, code)
+);

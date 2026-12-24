@@ -123,7 +123,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS payments_ref ON payments(provider, provider_re
 CREATE TABLE IF NOT EXISTS analytics_events (
   brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
   day TEXT NOT NULL,
-  type TEXT NOT NULL CHECK (type IN ('impression','wall_click','profile_view','website_click','contact_click','whatsapp_click','call_click','map_click')),
+  type TEXT NOT NULL CHECK (type IN ('impression','wall_click','profile_view','website_click','contact_click','whatsapp_click','call_click','map_click','telegram_click','link_click')),
   count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (brand_id, day, type)
 );
@@ -476,14 +476,14 @@ function migrate(db: Database.Database) {
 
   // Statistics count taps on WhatsApp, phone and map too: widen the old CHECK by rebuilding the table once.
   const ae = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'analytics_events'").get() as { sql: string } | undefined;
-  if (ae && !ae.sql.includes("whatsapp_click")) {
+  if (ae && !ae.sql.includes("telegram_click")) {
     db.pragma("foreign_keys = OFF");
     db.transaction(() => {
       db.exec(`
         CREATE TABLE analytics_events_new (
           brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
           day TEXT NOT NULL,
-          type TEXT NOT NULL CHECK (type IN ('impression','wall_click','profile_view','website_click','contact_click','whatsapp_click','call_click','map_click')),
+          type TEXT NOT NULL CHECK (type IN ('impression','wall_click','profile_view','website_click','contact_click','whatsapp_click','call_click','map_click','telegram_click','link_click')),
           count INTEGER NOT NULL DEFAULT 0,
           PRIMARY KEY (brand_id, day, type)
         );
@@ -505,7 +505,7 @@ function migrate(db: Database.Database) {
     CREATE TABLE IF NOT EXISTS leads (
       id INTEGER PRIMARY KEY,
       brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
-      kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order')),
+      kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order','telegram','link')),
       enquiry_id INTEGER REFERENCES enquiries(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','won','lost')),
       note TEXT NOT NULL DEFAULT '',
@@ -516,25 +516,27 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS leads_brand ON leads(brand_id, created_at);
     CREATE INDEX IF NOT EXISTS leads_visitor ON leads(brand_id, kind, visitor, created_at);
   `);
-  // Order requests from the catalog are leads too: widen the kinds once and keep what was ordered.
+  // Orders from the catalog and taps on page buttons are leads too: keep what was ordered, and widen the kinds once.
+  if (!has("leads", "detail")) addCol("ALTER TABLE leads ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
   const ld = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'leads'").get() as { sql: string } | undefined;
-  if (ld && !ld.sql.includes("'order'")) {
+  if (ld && !ld.sql.includes("'telegram'")) {
     db.pragma("foreign_keys = OFF");
     db.transaction(() => {
       db.exec(`
         CREATE TABLE leads_new (
           id INTEGER PRIMARY KEY,
           brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
-          kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order')),
+          kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order','telegram','link')),
           enquiry_id INTEGER REFERENCES enquiries(id) ON DELETE CASCADE,
           status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','won','lost')),
           note TEXT NOT NULL DEFAULT '',
           visitor TEXT NOT NULL DEFAULT '',
           created_at TEXT NOT NULL DEFAULT (datetime('now')),
-          updated_at TEXT
+          updated_at TEXT,
+          detail TEXT NOT NULL DEFAULT ''
         );
-        INSERT INTO leads_new (id, brand_id, kind, enquiry_id, status, note, visitor, created_at, updated_at)
-          SELECT id, brand_id, kind, enquiry_id, status, note, visitor, created_at, updated_at FROM leads;
+        INSERT INTO leads_new (id, brand_id, kind, enquiry_id, status, note, visitor, created_at, updated_at, detail)
+          SELECT id, brand_id, kind, enquiry_id, status, note, visitor, created_at, updated_at, detail FROM leads;
         DROP TABLE leads;
         ALTER TABLE leads_new RENAME TO leads;
         CREATE INDEX IF NOT EXISTS leads_brand ON leads(brand_id, created_at);
@@ -543,7 +545,6 @@ function migrate(db: Database.Database) {
     })();
     db.pragma("foreign_keys = ON");
   }
-  if (!has("leads", "detail")) addCol("ALTER TABLE leads ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
 
   // Catalog: real prices in a currency, a photo, availability and a group, so visitors can ask to order.
   if (!has("products_services", "price")) addCol("ALTER TABLE products_services ADD COLUMN price REAL");
@@ -626,6 +627,26 @@ function migrate(db: Database.Database) {
     );
     -- Businesses that asked not to be listed: only hashes, so a later upload skips them and nothing about them is kept.
     CREATE TABLE IF NOT EXISTS listing_blocks (key TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+  `);
+
+  // The page builder: a page's look and buttons, sections of many kinds, page plans, and campaign links.
+  if (!has("brands", "page_design")) addCol("ALTER TABLE brands ADD COLUMN page_design TEXT NOT NULL DEFAULT '{}'");
+  if (!has("brands", "pro_until")) addCol("ALTER TABLE brands ADD COLUMN pro_until TEXT");
+  if (!has("brands", "plan_reminded")) addCol("ALTER TABLE brands ADD COLUMN plan_reminded TEXT");
+  if (!has("brand_sections", "kind")) addCol("ALTER TABLE brand_sections ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
+  if (!has("brand_sections", "data")) addCol("ALTER TABLE brand_sections ADD COLUMN data TEXT NOT NULL DEFAULT '{}'");
+  if (!has("brand_sections", "hidden")) addCol("ALTER TABLE brand_sections ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS page_campaigns (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      visits INTEGER NOT NULL DEFAULT 0,
+      leads INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (brand_id, code)
+    );
   `);
 
   // Messages sent before leads existed become leads too, once.

@@ -1,7 +1,7 @@
 import { db, audit } from "./db";
 import { holdAd, type AdKind } from "./ads";
 import { perWallVersion, throttled } from "./memo";
-import { CENTRE, GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceStep, quoteCents, units } from "./config";
+import { CENTRE, GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceStep, quoteCents, units, type PlanPeriod } from "./config";
 import { HttpError } from "./auth";
 import { activateUpgrade, holdSpotlight, startLaunchBoost, undoLaunchBoost, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
 
@@ -105,17 +105,23 @@ export function reserve(userId: number, brandId: number, r: Rect) {
  * Opens an order for an upgrade of a brand already on the wall. The order points at the
  * brand's live placement only to keep one orders table; it never touches wall units.
  */
-export function reserveUpgrade(userId: number, brandId: number, kind: "featured" | "sponsor" | "spotlight" | "plus" | "ad", weeks: number, category: string, weekCents: number, day?: string, ad?: { kind: AdKind; target: string }) {
+export function reserveUpgrade(userId: number, brandId: number, kind: "featured" | "sponsor" | "spotlight" | "plus" | "pro" | "ad", weeks: number, category: string, weekCents: number, day?: string, ad?: { kind: AdKind; target: string }, period?: PlanPeriod) {
   releaseExpired();
   const d = db();
-  const p = d.prepare("SELECT id FROM placements WHERE brand_id = ? AND status = 'live' ORDER BY id DESC LIMIT 1").get(brandId) as { id: number } | undefined;
+  let p = d.prepare("SELECT id FROM placements WHERE brand_id = ? AND status = 'live' ORDER BY id DESC LIMIT 1").get(brandId) as { id: number } | undefined;
+  // A page plan is about the page, so a claimed starter page can buy one before it has a place on the wall. Orders
+  // must point at a placement: an empty, cancelled one stands in, and nothing on the wall ever reads it.
+  if (!p && (kind === "plus" || kind === "pro")) {
+    p = d.prepare("SELECT id FROM placements WHERE brand_id = ? AND w = 0 LIMIT 1").get(brandId) as { id: number } | undefined
+      ?? { id: Number(d.prepare("INSERT INTO placements (brand_id, x, y, w, h, status) VALUES (?, 0, 0, 0, 0, 'cancelled')").run(brandId).lastInsertRowid) };
+  }
   if (!p) throw new HttpError(400, "Upgrades are for brands that are already on the wall.");
   const list = weekCents * weeks;
   const expires = new Date(Date.now() + RESERVATION_MINUTES * 60_000).toISOString();
   const result = d.transaction(() => {
     const o = d.prepare(
       "INSERT INTO orders (user_id, placement_id, units, amount_cents, list_cents, amount_uzs, status, kind, meta, expires_at) VALUES (?,?,0,?,?,?, 'pending', ?, ?, ?)"
-    ).run(userId, p.id, list, list, centsToUzs(list), kind, JSON.stringify(kind === "spotlight" ? { brandId, weeks: 1, day } : kind === "ad" ? { brandId, weeks, adKind: ad!.kind, target: ad!.target } : { brandId, weeks, category }), expires);
+    ).run(userId, p.id, list, list, centsToUzs(list), kind, JSON.stringify(kind === "spotlight" ? { brandId, weeks: 1, day } : kind === "ad" ? { brandId, weeks, adKind: ad!.kind, target: ad!.target } : { brandId, weeks, category, ...(period ? { period } : {}) }), expires);
     const orderId = Number(o.lastInsertRowid);
     if (kind === "sponsor") holdSponsorship(orderId, brandId, category, weeks);
     if (kind === "spotlight") holdSpotlight(orderId, brandId, day!);

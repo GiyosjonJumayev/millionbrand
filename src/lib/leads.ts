@@ -11,7 +11,7 @@ import { fill, isLocale } from "@/i18n/config";
  * A message is a lead; so is a tap on WhatsApp, the phone number, the website or the map. The same visitor tapping
  * the same button again within a day counts once.
  */
-export const LEAD_KINDS = ["message", "order", "whatsapp", "call", "website", "map"] as const;
+export const LEAD_KINDS = ["message", "order", "whatsapp", "call", "website", "map", "telegram", "link"] as const;
 export type LeadKind = (typeof LEAD_KINDS)[number];
 export const LEAD_STATUSES = ["new", "contacted", "won", "lost"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
@@ -19,7 +19,7 @@ export type Lead = {
   id: number; brand_id: number; brand: string; kind: LeadKind; status: LeadStatus; note: string; created_at: string;
   name: string | null; email: string | null; phone: string | null; message: string | null;
 };
-const EVENT: Record<Exclude<LeadKind, "message" | "order">, string> = { whatsapp: "whatsapp_click", call: "call_click", website: "website_click", map: "map_click" };
+const EVENT: Record<Exclude<LeadKind, "message" | "order">, string> = { whatsapp: "whatsapp_click", call: "call_click", website: "website_click", map: "map_click", telegram: "telegram_click", link: "link_click" };
 
 /** A visitor fingerprint that changes every day and can't be turned back into an address. */
 export const visitorKey = (ip: string, ua: string) =>

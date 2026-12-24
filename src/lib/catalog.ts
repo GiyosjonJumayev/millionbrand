@@ -2,7 +2,7 @@ import { db, audit } from "./db";
 import { HttpError } from "./auth";
 import { CATALOG_LIMITS, CURRENCIES } from "./config";
 import { localizeItem, type Brand, type Item } from "./brands";
-import { isPlus, removeFile, storeImage } from "./pages";
+import { isPlus, planOf, removeFile, storeImage } from "./pages";
 import { decimalsOf, formatPrice } from "./price";
 import { notifyBrandTeam } from "./telegram";
 import { sendMail } from "./mail";
@@ -17,7 +17,7 @@ import { fill, isLocale, LOCALES, type Locale } from "@/i18n/config";
 export type CatalogItem = Item & { price: number | null; currency: string; photo: string | null; available: number; grp: string; position: number };
 export type Currency = (typeof CURRENCIES)[number];
 
-export const catalogLimit = (b: Pick<Brand, "plus_until">) => (isPlus(b) ? CATALOG_LIMITS.plus : CATALOG_LIMITS.free);
+export const catalogLimit = (b: Pick<Brand, "plus_until" | "pro_until">) => CATALOG_LIMITS[planOf(b)];
 
 export const catalogOf = (brandId: number) =>
   db().prepare("SELECT * FROM products_services WHERE brand_id = ? ORDER BY position, id").all(brandId) as CatalogItem[];

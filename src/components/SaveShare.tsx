@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { useSaved } from "./useSaved";
 
 /** Save (on this device), share and "show on the wall" for a brand page. */
-export function SaveShare({ slug, name, onWall }: { slug: string; name: string; onWall: boolean }) {
+export function SaveShare({ slug, name, onWall, tone = "dark" }: { slug: string; name: string; onWall: boolean; tone?: "dark" | "light" }) {
   const { t, href } = useI18n();
   const { has, toggle } = useSaved();
   const [copied, setCopied] = useState(false);
@@ -23,7 +23,7 @@ export function SaveShare({ slug, name, onWall }: { slug: string; name: string; 
     setTimeout(() => setCopied(false), 2500);
   }
 
-  const cls = "btn !min-h-10 bg-white/15 !px-3.5 text-white ring-1 ring-white/30 hover:bg-white/25";
+  const cls = `btn !min-h-10 !px-3.5 ${tone === "dark" ? "bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25" : "text-ink ring-1 ring-line hover:bg-paper"}`;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className={cls} aria-pressed={saved} onClick={() => toggle(slug)}>
@@ -37,7 +37,7 @@ export function SaveShare({ slug, name, onWall }: { slug: string; name: string; 
         {t.brand.share}
       </button>
       {onWall && <Link href={href(`/?at=${slug}#wall`)} className={cls}>{t.brand.showOnWall}</Link>}
-      <span role="status" className="text-sm text-white/90">{copied ? t.brand.copied : ""}</span>
+      <span role="status" className="text-sm opacity-90">{copied ? t.brand.copied : ""}</span>
     </div>
   );
 }

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { inventoryStats } from "@/lib/inventory";
 import { perWallVersion } from "@/lib/memo";
-import { FEATURED_WEEK_CENTS, LAUNCH_BOOST_CENTS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, money, priceStep } from "@/lib/config";
+import { FEATURED_WEEK_CENTS, LAUNCH_BOOST_CENTS, PAGE_PLANS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, money, priceStep } from "@/lib/config";
+import { PAGE_TYPES } from "@/lib/design";
+import { Sketch } from "@/components/page/Sketch";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
 
@@ -85,6 +87,25 @@ export default async function Business(props: PageProps<"/[lang]/business">) {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="wrap pb-16" data-testid="page-plans">
+        <h2 className="font-display text-[clamp(28px,4vw,40px)] font-extrabold leading-tight">{t.builder.biz.title}</h2>
+        <p className="mt-2 max-w-3xl text-lg text-muted">{t.builder.biz.lead}</p>
+        <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-9">
+          {PAGE_TYPES.map((x) => <li key={x} className="text-center text-[15px] font-semibold leading-tight"><Sketch type={x} /><span className="mt-2 block">{t.builder.types[x][0]}</span></li>)}
+        </ul>
+        <div className="mt-8 grid gap-4 lg:grid-cols-3">
+          {(["free", "plus", "pro"] as const).map((k) => (
+            <div key={k} className={`rounded-2xl p-6 ${k === "pro" ? "bg-ink text-white" : k === "plus" ? "ring-2 ring-sun" : "ring-1 ring-line"}`}>
+              <h3 className="font-display text-xl font-bold">{k === "free" ? t.builder.freeName : k === "plus" ? "Page Plus" : "Page Pro"}</h3>
+              <p className="mt-1 font-display text-2xl font-extrabold">{k === "free" ? m(0) : fill(t.builder.biz.from, { price: m(PAGE_PLANS[k].month), year: m(PAGE_PLANS[k].year) })}</p>
+              <p className={k === "pro" ? "text-white/75" : "text-muted"}>{t.builder.planFor[k]}</p>
+              <ul className="mt-4 space-y-1.5 text-[16px]">{t.builder.planPoints[k].map((x) => <li key={x} className="flex gap-2"><span aria-hidden="true">✓</span>{x}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+        <Link href={href(lang, "/dashboard")} className="btn btn-primary mt-6">{t.builder.biz.cta}</Link>
       </section>
 
       <section className="bg-paper py-16">

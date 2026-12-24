@@ -7,7 +7,7 @@ import { fill } from "@/i18n/config";
 type Photo = { url: string; caption: string; w: number; h: number };
 
 /** A brand's photo grid. A photo opens full size in a dialog with arrows, swipe and Escape. */
-export function Gallery({ photos, name }: { photos: Photo[]; name: string }) {
+export function Gallery({ photos, name, view = "grid" }: { photos: Photo[]; name: string; view?: "grid" | "large" }) {
   const { t } = useI18n();
   const g = t.page;
   const [open, setOpen] = useState<number | null>(null);
@@ -26,14 +26,14 @@ export function Gallery({ photos, name }: { photos: Photo[]; name: string }) {
 
   return (
     <>
-      <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+      <ul className={view === "large" ? "mt-5 gap-4 @2xl:columns-2" : "mt-4 grid grid-cols-2 gap-2 @xl:grid-cols-3 @xl:gap-3"}>
         {photos.map((p, i) => (
-          <li key={p.url} className={i === 0 && photos.length % 3 === 0 ? "col-span-2 row-span-2" : ""}>
+          <li key={p.url} className={view === "large" ? "mb-4 break-inside-avoid" : i === 0 && photos.length % 3 === 0 ? "col-span-2 row-span-2" : ""}>
             <button onClick={() => setOpen(i)} className="group relative block h-full w-full overflow-hidden rounded-xl bg-paper focus-visible:outline-offset-2"
               aria-label={p.caption || fill(g.photoOf, { n: i + 1, name })}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.url} alt={p.caption} loading={i < 3 ? "eager" : "lazy"} width={p.w} height={p.h}
-                className="aspect-[4/3] h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                className={`${view === "large" ? "h-auto" : "aspect-[4/3] h-full"} w-full object-cover transition duration-300 group-hover:scale-[1.03]`} />
               {p.caption && <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent px-3 pb-2 pt-6 text-left text-sm text-white">{p.caption}</span>}
             </button>
           </li>

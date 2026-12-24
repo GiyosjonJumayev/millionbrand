@@ -15,6 +15,7 @@ const CSP = [
   "connect-src 'self'",
   "worker-src 'self'",
   "manifest-src 'self'",
+  "frame-src https://www.youtube-nocookie.com", // videos on brand pages, loaded only when a visitor presses play
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

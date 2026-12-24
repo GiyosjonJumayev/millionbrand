@@ -3,8 +3,8 @@ import { fill } from "@/i18n/config";
 
 /** One-line description of an upgrade order, in the page language. */
 export function orderItem(o: { kind: string; meta: string }, t: Dict) {
-  const meta = JSON.parse(o.meta || "{}") as { weeks?: number; category?: string; day?: string; adKind?: string; target?: string };
-  if (o.kind === "plus") return t.page.plusItem;
+  const meta = JSON.parse(o.meta || "{}") as { weeks?: number; category?: string; day?: string; adKind?: string; target?: string; period?: string };
+  if (o.kind === "plus" || o.kind === "pro") return t.builder.planItem[o.kind][meta.period === "month" ? 0 : 1];
   if (o.kind === "spotlight") return fill(t.revenue.spotlightItem, { date: meta.day ?? "" });
   const weeks = meta.weeks ?? 1;
   if (o.kind === "ad") return meta.adKind === "category"

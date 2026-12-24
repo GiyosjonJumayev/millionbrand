@@ -75,9 +75,20 @@ export const LAUNCH_BOOST_CENTS = 2900;
 export const SPOTLIGHT_DAY_CENTS = 1900;
 /** Page Plus: a year of the bigger brand page (more photos and sections, cover on directory cards). */
 export const PAGE_PLUS_YEAR_CENTS = 2400;
-export const PAGE_LIMITS = { free: { photos: 4, sections: 2 }, plus: { photos: 24, sections: 12 } } as const;
-/** Products and services a brand can list: free pages hold 12, Page Plus 120. */
-export const CATALOG_LIMITS = { free: 12, plus: 120 } as const;
+/**
+ * The brand page is its own product beside the wall space. A simple page is free; the two plans are paid once for a
+ * month or a year (Payme and Click have no simple recurring billing). lib/design.ts says what each plan includes.
+ */
+export const PAGE_PLANS = {
+  plus: { month: 400, year: PAGE_PLUS_YEAR_CENTS },
+  pro: { month: 900, year: 7900 },
+} as const;
+export const PLAN_DAYS = { month: 30, year: 365 } as const;
+export type PaidPlan = keyof typeof PAGE_PLANS;
+export type PlanPeriod = keyof typeof PLAN_DAYS;
+export const PAGE_LIMITS = { free: { photos: 4, sections: 2 }, plus: { photos: 24, sections: 12 }, pro: { photos: 60, sections: 30 } } as const;
+/** Products and services a brand can list on each page plan. */
+export const CATALOG_LIMITS = { free: 12, plus: 120, pro: 500 } as const;
 /** Currencies an owner can price in. */
 export const CURRENCIES = ["UZS", "USD", "EUR", "RUB", "KZT", "KGS", "TRY"] as const;
 /** How far ahead a Brand of the day can be booked. */
