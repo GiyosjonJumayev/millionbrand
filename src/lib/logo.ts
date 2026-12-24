@@ -23,10 +23,15 @@ export function sampleLogoSvg(name: string, color: string, style: number): strin
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><rect width="256" height="256" fill="${color}"/>${marks[style % marks.length]}</svg>`;
 }
 
+/** One or two letters for a business without a logo. */
+export function initials(name: string) {
+  const w = name.replace(/["'«»“”‘’`]/g, "").split(/[\s\-]+/).filter((x) => /[\p{L}\p{N}]/u.test(x));
+  return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] ?? "?").slice(0, 1)).toUpperCase();
+}
+
 /** Stands in for a logo until the owner uploads one: the business's initials on a plain colour, never its real mark. */
 export function initialsSvg(name: string, color: string) {
-  const w = name.replace(/["'«»“”‘’`]/g, "").split(/[\s\-]+/).filter((x) => /[\p{L}\p{N}]/u.test(x));
-  const text = (w.length > 1 ? w[0][0] + w[1][0] : (w[0] ?? "?").slice(0, 1)).toUpperCase();
+  const text = initials(name);
   const fill = /^#[0-9a-f]{6}$/i.test(color) ? color : "#475569";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><rect width="256" height="256" fill="${fill}"/><text x="128" y="164" font-size="${text.length > 1 ? 100 : 124}" text-anchor="middle" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-weight="700">${esc(text)}</text></svg>`;
 }
