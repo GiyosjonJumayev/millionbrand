@@ -84,9 +84,9 @@ async function sendPaid(orderId: number) {
 export async function announceDecision(placementId: number, decision: "approved" | "rejected", notes: string, site: string) {
   const b = db().prepare("SELECT b.id, b.name, b.slug, b.user_id FROM placements p JOIN brands b ON b.id = p.brand_id WHERE p.id = ?").get(placementId) as { id: number; name: string; slug: string; user_id: number };
   const say: Say = (l) => {
-    const { mail, tg } = getDict(l);
+    const { mail, tg, posts } = getDict(l);
     return decision === "approved"
-      ? { subject: fill(mail.liveSubject, { brand: b.name }), body: fill(tg.approved, { brand: b.name, url: `${site}/${l}/b/${b.slug}` }) }
+      ? { subject: fill(mail.liveSubject, { brand: b.name }), body: `${fill(tg.approved, { brand: b.name, url: `${site}/${l}/b/${b.slug}` })}\n\n${fill(posts.liveNote, { url: `${site}/${l}/dashboard/brand/${b.id}/promote#posts` })}` }
       : { subject: fill(mail.declinedSubject, { brand: b.name }), body: fill(tg.rejected, { brand: b.name, notes }) };
   };
   await Promise.all([mailUser(b.user_id, say), notifyBrandTeam(b.id, (l) => say(langOf(l)).body)]);

@@ -35,6 +35,7 @@
     "test:safety": "node tests/safety.mjs",
     "test:gifts": "node tests/gifts.mjs",
     "test:agents": "node tests/agents.mjs",
+    "test:share": "node tests/share.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {
