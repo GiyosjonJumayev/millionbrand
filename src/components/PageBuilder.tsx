@@ -78,7 +78,9 @@ export function PageBuilder(p: Props) {
   const d = draft.design;
   const look = (v: Partial<Design>, key?: string) => change((x) => ({ ...x, design: { ...x.design, ...v } }), key);
   const planOfLook = (k: string) => (v: string) => LOOK_PLAN[`${k}.${v}`];
-  const missing = useMemo(() => needs(d, draft.blocks, p.plan, p.limits), [d, draft.blocks, p.plan, p.limits]);
+  const missing = useMemo(
+    // The booking section only counts once the owner has switched booking on.
+    () => needs(d, draft.blocks.filter((b) => b.kind !== "booking" || p.page.booking), p.plan, p.limits), [d, draft.blocks, p.plan, p.limits, p.page.booking]);
   const topPlan: Plan = missing.some((m) => m.plan === "pro") ? "pro" : "plus";
   const needName = (m: (typeof missing)[number]) =>
     m.what === "type" ? (g.types as Record<string, string[]>)[m.kind!][0]

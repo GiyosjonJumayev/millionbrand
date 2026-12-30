@@ -94,7 +94,7 @@ export async function translateTexts(from: string, texts: string[], to: Locale):
   return stored;
 }
 
-type Row = { id: number; main_lang: string; tagline: string; description: string; i18n: string; auto_translate: number; page_design: string };
+type Row = { id: number; main_lang: string; tagline: string; description: string; i18n: string; auto_translate: number; page_design: string; booking: string };
 const own = (i18n: string, lang: string, field: string) => {
   try { return !!(JSON.parse(i18n || "{}")[lang]?.[field]); } catch { return false; }
 };
@@ -119,6 +119,8 @@ function textsFor(b: Row, lang: Locale) {
     if (i.description && !own(i.i18n, lang, "description")) out.push(i.description);
     if (i.grp) out.push(i.grp);
   }
+  const services = db().prepare("SELECT name FROM booking_services WHERE brand_id = ?").all(b.id) as { name: string }[];
+  out.push(...services.map((s) => s.name), (JSON.parse(b.booking || "{}") as { note?: string }).note ?? "");
   return out.filter((t) => t && t.trim());
 }
 
@@ -132,7 +134,7 @@ export function autoTranslateBrand(id: number): Promise<number> {
   const prev = locks.get(id) ?? Promise.resolve();
   const run = prev.catch(() => undefined).then(async () => {
     if (!aiOn()) return 0;
-    const b = db().prepare("SELECT id, main_lang, tagline, description, i18n, auto_translate, page_design FROM brands WHERE id = ?").get(id) as Row | undefined;
+    const b = db().prepare("SELECT id, main_lang, tagline, description, i18n, auto_translate, page_design, booking FROM brands WHERE id = ?").get(id) as Row | undefined;
     if (!b || !b.auto_translate) return 0;
     let n = 0;
     for (const lang of LOCALES) {
