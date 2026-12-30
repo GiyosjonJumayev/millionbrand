@@ -239,6 +239,27 @@ CREATE TABLE page_setup_files (
 );
 CREATE INDEX page_setup_files_setup ON page_setup_files(setup_id, id);
 
+-- Booking: services with free times, the bookings customers make, and which reminders went out
+ALTER TABLE brands ADD COLUMN booking JSONB NOT NULL DEFAULT '{}';
+-- leads.kind also takes 'booking'
+
+CREATE TABLE booking_services (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, name TEXT NOT NULL,
+  minutes INT NOT NULL CHECK (minutes > 0), places INT NOT NULL DEFAULT 1 CHECK (places > 0), price TEXT NOT NULL DEFAULT '', position INT NOT NULL DEFAULT 0
+);
+CREATE INDEX booking_services_brand ON booking_services(brand_id, position);
+
+CREATE TABLE bookings (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, service_id BIGINT REFERENCES booking_services(id) ON DELETE SET NULL,
+  service TEXT NOT NULL, minutes INT NOT NULL, starts_at TIMESTAMPTZ NOT NULL, ends_at TIMESTAMPTZ NOT NULL, tz TEXT NOT NULL,
+  name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', guests INT, note TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT 'uz',
+  status TEXT NOT NULL CHECK (status IN ('pending','confirmed','declined','cancelled','done','missed')), cancelled_by TEXT CHECK (cancelled_by IN ('customer','owner')),
+  by_owner BOOLEAN NOT NULL DEFAULT false, token TEXT NOT NULL UNIQUE, telegram_chat_id TEXT, lead_id BIGINT REFERENCES leads(id) ON DELETE SET NULL,
+  reminded_day TIMESTAMPTZ, reminded_soon TIMESTAMPTZ, remind_tries INT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX bookings_brand ON bookings(brand_id, starts_at);
+CREATE INDEX bookings_status ON bookings(status, starts_at);
+
 -- Bank transfer: the invoice and contract of an order; seller and buyer details as they were when it was made
 CREATE TABLE bank_invoices (
   order_id BIGINT PRIMARY KEY REFERENCES orders(id), seller JSONB NOT NULL, buyer JSONB NOT NULL, brand TEXT NOT NULL,

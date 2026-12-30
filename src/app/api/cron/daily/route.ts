@@ -5,6 +5,7 @@ import { safeEqual } from "@/lib/payments";
 import { notifyBrandTeam } from "@/lib/telegram";
 import { sendMail, siteUrl } from "@/lib/mail";
 import { sendRecoveryEmails } from "@/lib/revenue";
+import { dropOldBookings, sendReminders } from "@/lib/booking";
 import { sendDigests } from "@/lib/digest";
 import { sendAdminSummary, tellInvoiceBuyer } from "@/lib/notices";
 import { invoicesToRemind, markReminded } from "@/lib/bank";
@@ -70,9 +71,12 @@ export const POST = handle(async (req: Request) => {
   }
   const recoveryEmails = await sendRecoveryEmails(site);
   const digests = await sendDigests(site);
+  // The server also looks for due booking reminders every five minutes by itself.
+  const bookingReminders = await sendReminders(site);
+  dropOldBookings();
   const setupsClosed = closeQuietSetups();
   const waiting = await sendAdminSummary(site);
   const backup = await backupNow().catch((e) => { console.error(JSON.stringify({ level: "error", at: "backup", message: String(e) })); return null; });
   setState("last_cron", new Date().toISOString());
-  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length, planReminders: plans.length, invoiceReminders: invoices.length, recoveryEmails, digests, setupsClosed, waiting, backup: backup?.name ?? null });
+  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length, planReminders: plans.length, invoiceReminders: invoices.length, recoveryEmails, digests, bookingReminders, setupsClosed, waiting, backup: backup?.name ?? null });
 });

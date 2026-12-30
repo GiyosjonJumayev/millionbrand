@@ -41,6 +41,7 @@
     "test:print": "node tests/print.mjs",
     "test:help": "node tests/help.mjs",
     "test:alerts": "node tests/alerts.mjs",
+    "test:booking": "node tests/booking.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {
