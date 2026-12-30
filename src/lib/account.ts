@@ -4,6 +4,7 @@ import { HttpError, verifyPassword } from "./auth";
 import { documentPath } from "./verification";
 import { dropChanges } from "./changes";
 import { dropSetups, exportSetups, paidSetupOpen } from "./setups";
+import { upcomingFor } from "./booking";
 import { cancelUnpaid } from "./inventory";
 import { agentOf, agentTotals, commissionsOf, payoutsOf } from "./agents";
 
@@ -27,6 +28,8 @@ export function exportAccount(userId: number) {
     bank_invoices: d.prepare("SELECT i.order_id, i.buyer, i.amount_uzs, i.issued_on, i.due_on, i.paid_on FROM bank_invoices i JOIN orders o ON o.id = i.order_id WHERE o.user_id = ?").all(userId),
     leads: many("SELECT * FROM leads WHERE brand_id IN (:ids)"),
     messages: many("SELECT * FROM enquiries WHERE brand_id IN (:ids)"),
+    bookings: many("SELECT id, brand_id, service, minutes, starts_at, ends_at, tz, name, phone, email, guests, note, status, cancelled_by, created_at FROM bookings WHERE brand_id IN (:ids)"),
+    booking_services: many("SELECT * FROM booking_services WHERE brand_id IN (:ids)"),
     offers: many("SELECT * FROM brand_offers WHERE brand_id IN (:ids)"),
     page_setups: ids.flatMap(exportSetups),
     page_claims: d.prepare("SELECT brand_id, method, name, role, phone, note, status, reason, created_at, decided_at FROM brand_claims WHERE user_id = ?").all(userId),
@@ -57,6 +60,9 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
   if ((d.prepare("SELECT id FROM brands WHERE user_id = ?").all(userId) as { id: number }[]).some((b) => paidSetupOpen(b.id)))
     throw new HttpError(409, "A page set-up you paid for isn't finished. Wait until it is done, or ask us to cancel it, then delete your account.");
 
+  if ((d.prepare("SELECT id FROM brands WHERE user_id = ?").all(userId) as { id: number }[]).some((b) => upcomingFor(b.id) > 0))
+    throw new HttpError(409, "You have upcoming bookings. Cancel them first, so your customers know, then delete your account.");
+
   const agent = agentTotals(userId);
   if (agent.owed + agent.waiting > 0) throw new HttpError(409, "You have agent commission that hasn't been paid yet. Get it paid first, then delete your account.");
 
@@ -72,6 +78,9 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
       d.prepare("UPDATE brands SET status = 'hidden', email = '', phone = '', whatsapp = '', updated_at = datetime('now') WHERE id = ?").run(id);
       dropChanges(id);
       dropSetups(id);
+      d.prepare("DELETE FROM bookings WHERE brand_id = ?").run(id);
+      d.prepare("DELETE FROM booking_services WHERE brand_id = ?").run(id);
+      d.prepare("UPDATE brands SET booking = '{}' WHERE id = ?").run(id);
       d.prepare("DELETE FROM leads WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM enquiries WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM brand_members WHERE brand_id = ?").run(id);

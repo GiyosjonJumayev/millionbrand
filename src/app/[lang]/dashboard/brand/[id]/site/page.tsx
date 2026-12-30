@@ -51,7 +51,7 @@ export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand
         limits={PAGE_LIMITS}
         photos={photos.map((p) => ({ id: p.id, url: photoUrl(p.file), caption: p.caption }))}
         campaigns={campaignsOf(b.id)} site={process.env.SITE_URL ?? "http://localhost:3000"}
-        links={{ about: at(""), catalog: at("/catalog"), offers: at("/offers"), contact: at("") }}
+        links={{ about: at(""), catalog: at("/catalog"), booking: at("/booking"), offers: at("/offers"), contact: at("") }}
         steps={pageSteps(b, photos.length, blocks.filter((x) => isCustom(x.kind) && !isEmpty(x)).length)}
         slots={{
           offers: <OffersList offers={activeOffers(b.id)} t={t} />,

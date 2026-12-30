@@ -505,7 +505,7 @@ function migrate(db: Database.Database) {
     CREATE TABLE IF NOT EXISTS leads (
       id INTEGER PRIMARY KEY,
       brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
-      kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order','telegram','link')),
+      kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order','telegram','link','booking')),
       enquiry_id INTEGER REFERENCES enquiries(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','won','lost')),
       note TEXT NOT NULL DEFAULT '',
@@ -516,17 +516,17 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS leads_brand ON leads(brand_id, created_at);
     CREATE INDEX IF NOT EXISTS leads_visitor ON leads(brand_id, kind, visitor, created_at);
   `);
-  // Orders from the catalog and taps on page buttons are leads too: keep what was ordered, and widen the kinds once.
+  // Orders, bookings and taps on page buttons are leads too: keep what was ordered, and widen the kinds once.
   if (!has("leads", "detail")) addCol("ALTER TABLE leads ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
   const ld = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'leads'").get() as { sql: string } | undefined;
-  if (ld && !ld.sql.includes("'telegram'")) {
+  if (ld && !ld.sql.includes("'booking'")) {
     db.pragma("foreign_keys = OFF");
     db.transaction(() => {
       db.exec(`
         CREATE TABLE leads_new (
           id INTEGER PRIMARY KEY,
           brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
-          kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order','telegram','link')),
+          kind TEXT NOT NULL CHECK (kind IN ('message','whatsapp','call','website','map','order','telegram','link','booking')),
           enquiry_id INTEGER REFERENCES enquiries(id) ON DELETE CASCADE,
           status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','contacted','won','lost')),
           note TEXT NOT NULL DEFAULT '',
@@ -767,6 +767,50 @@ function migrate(db: Database.Database) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS page_setup_files_setup ON page_setup_files(setup_id, id);
+  `);
+
+  // Booking: customers pick a free time on the page and are reminded before it (lib/booking.ts). Times are UTC;
+  // `tz` is the business's time zone when the booking was made.
+  if (!has("brands", "booking")) addCol("ALTER TABLE brands ADD COLUMN booking TEXT NOT NULL DEFAULT '{}'");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS booking_services (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      minutes INTEGER NOT NULL CHECK (minutes > 0),
+      places INTEGER NOT NULL DEFAULT 1 CHECK (places > 0),
+      price TEXT NOT NULL DEFAULT '',
+      position INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS booking_services_brand ON booking_services(brand_id, position);
+    CREATE TABLE IF NOT EXISTS bookings (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      service_id INTEGER REFERENCES booking_services(id) ON DELETE SET NULL,
+      service TEXT NOT NULL,
+      minutes INTEGER NOT NULL,
+      starts_at TEXT NOT NULL,
+      ends_at TEXT NOT NULL,
+      tz TEXT NOT NULL,
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      guests INTEGER,
+      note TEXT NOT NULL DEFAULT '',
+      lang TEXT NOT NULL DEFAULT 'uz',
+      status TEXT NOT NULL CHECK (status IN ('pending','confirmed','declined','cancelled','done','missed')),
+      cancelled_by TEXT CHECK (cancelled_by IN ('customer','owner')),
+      by_owner INTEGER NOT NULL DEFAULT 0,
+      token TEXT NOT NULL UNIQUE,
+      telegram_chat_id TEXT,
+      lead_id INTEGER REFERENCES leads(id) ON DELETE SET NULL,
+      reminded_day TEXT,
+      reminded_soon TEXT,
+      remind_tries INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS bookings_brand ON bookings(brand_id, starts_at);
+    CREATE INDEX IF NOT EXISTS bookings_status ON bookings(status, starts_at);
   `);
 
   // Bank transfer: the invoice and contract of an order. Both sides' details are kept as they were when it was made (lib/bank.ts).

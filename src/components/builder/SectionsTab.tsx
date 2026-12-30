@@ -41,7 +41,7 @@ export function SectionsTab({ blocks, page, change, have, max, open, setOpen, li
     setOpen(b.id);
   };
   const own = blocks.filter((b) => !isBuiltin(b.kind) && b.on && !isEmpty(b)).length;
-  const missing = (b: Block) => ({ photos: !page.photos.length, catalog: !page.items.length, about: !page.about }[b.kind as string] ?? false);
+  const missing = (b: Block) => ({ photos: !page.photos.length, catalog: !page.items.length, about: !page.about, booking: !page.booking }[b.kind as string] ?? false);
 
   return (
     <div>

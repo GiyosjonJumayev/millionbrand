@@ -6,13 +6,14 @@ import { ShowActiveTab } from "./ShowActiveTab";
 import type { Dict } from "@/i18n/dict/en";
 
 /** Tabs across the brand management pages. */
-export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "site" | "setup" | "import" | "catalog" | "stats" | "promote" | "offers" | "team" | "verify" }) {
+export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "site" | "setup" | "import" | "catalog" | "booking" | "stats" | "promote" | "offers" | "team" | "verify" }) {
   const tabs = [
     ["edit", t.dashboard.edit, ""],
     ["site", t.page.tab, "/site"],
     ["setup", t.setup.tab, "/setup"],
     ...(aiOn() ? ([["import", t.imports.tab, "/import"]] as const) : []),
     ["catalog", t.catalog.tab, "/catalog"],
+    ["booking", t.booking.tab, "/booking"],
     ["stats", t.owner.stats, "/stats"],
     ["promote", t.owner.promote, "/promote"],
     ["offers", t.growth.offersTab, "/offers"],

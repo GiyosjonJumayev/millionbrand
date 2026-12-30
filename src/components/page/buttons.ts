@@ -15,7 +15,9 @@ export function targetOf(b: PageButton, p: PageData, blocks: Block[]): string | 
     case "website": return b.value || p.website || null;
     case "map": return p.address || p.city ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.place)}` : null;
     case "order": return p.items.length && blocks.some((x) => x.kind === "catalog" && x.on) ? "#catalog" : null;
-    case "book": return blocks.some((x) => x.kind === "form" && x.on && !isEmpty(x)) ? "#request" : null;
+    case "book":
+      if (p.booking && blocks.some((x) => x.kind === "booking" && x.on)) return "#book";
+      return blocks.some((x) => x.kind === "form" && x.on && !isEmpty(x)) ? "#request" : null;
     case "vcard": return p.phone || p.email || p.website ? "" : null;
     case "link": return b.value && b.label ? b.value : null;
   }

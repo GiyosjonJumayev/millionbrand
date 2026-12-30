@@ -11,17 +11,20 @@ export const telegramEnabled = () => !!(TOKEN() && process.env.TELEGRAM_BOT_NAME
 /** Telegram's API address; tests point TELEGRAM_API at a local stand-in. */
 const API = () => (process.env.TELEGRAM_API ?? "https://api.telegram.org").replace(/\/$/, "");
 
-export async function sendTelegram(chatId: string, text: string, extra: Record<string, unknown> = {}) {
-  if (!TOKEN()) return;
+/** Never throws. Returns whether Telegram took the message. */
+export async function sendTelegram(chatId: string, text: string, extra: Record<string, unknown> = {}): Promise<boolean> {
+  if (!TOKEN()) return false;
   try {
-    await fetch(`${API()}/bot${TOKEN()}/sendMessage`, {
+    const res = await fetch(`${API()}/bot${TOKEN()}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true, ...extra }),
       signal: AbortSignal.timeout(5000),
     });
+    return res.ok;
   } catch (e) {
     console.error("telegram send failed", e);
+    return false;
   }
 }
 
