@@ -1,4 +1,5 @@
 import { BrandTabs } from "@/components/BrandTabs";
+import { ImportOffer } from "@/components/ImportOffer";
 import { CatalogEditor } from "@/components/CatalogEditor";
 import { CATALOG_LIMITS, CURRENCIES } from "@/lib/config";
 import { catalogLimit, catalogOf } from "@/lib/catalog";
@@ -25,6 +26,7 @@ export default async function CatalogPage(props: PageProps<"/[lang]/dashboard/br
   return (
     <>
       <BrandTabs lang={lang} t={t} id={b.id} active="catalog" />
+      <ImportOffer lang={lang} t={t} brand={b} place="catalog" />
       <CatalogEditor
         brandId={b.id} helper={helper} slug={b.slug} mainLang={isLocale(b.main_lang) ? b.main_lang : lang} items={items}
         limit={catalogLimit(b)} free={CATALOG_LIMITS.free} plusMax={CATALOG_LIMITS.plus} plus={isPlus(b)}

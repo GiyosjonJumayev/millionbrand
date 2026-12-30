@@ -7,6 +7,7 @@ import { brandById } from "@/lib/brands";
 import { money } from "@/lib/config";
 import { planOf } from "@/lib/pages";
 import { filesOf, messagesOf, setupList, setupRules, type SetupRow, type SetupStatus } from "@/lib/setups";
+import { aiOn } from "@/lib/translate";
 import { hasRealEmail } from "@/lib/telegram";
 import { langOf } from "@/i18n/server";
 import { ago, fill, href, INTL } from "@/i18n/config";
@@ -49,6 +50,7 @@ export default async function Setups(props: PageProps<"/[lang]/admin/setups">) {
         </div>
         {s.status === "working" && (
           <div className="mt-4 flex flex-wrap items-center gap-2" data-testid="setup-edit">
+            {aiOn() && <Link href={edit("/import")} className="btn btn-primary !min-h-10" data-testid="setup-import">{t.imports.adminBtn}</Link>}
             {[["", t.dashboard.edit], ["/site", t.page.tab], ["/catalog", t.catalog.tab]].map(([p, label]) => <Link key={p} href={edit(p)} className="btn btn-ghost !min-h-10">{label}</Link>)}
           </div>
         )}
