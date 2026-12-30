@@ -3,6 +3,7 @@ import path from "node:path";
 import { db, DATA_DIR } from "./db";
 import { enabledProviders } from "./payments";
 import { verifyPassword } from "./auth";
+import { bankSettings } from "./bank";
 
 /*
  * Running the site for real: database backups, a record of scheduled jobs, and the
@@ -79,6 +80,7 @@ export function launchChecks(): Check[] {
   const site = env.SITE_URL ?? "";
   const admins = d.prepare("SELECT id, password_hash, totp_enabled FROM users WHERE role = 'admin' AND status = 'active'").all() as { id: number; password_hash: string; totp_enabled: number }[];
   const samples = (d.prepare("SELECT COUNT(*) n FROM brands WHERE is_sample = 1 AND status = 'live'").get() as { n: number }).n;
+  const bank = bankSettings();
   const cron = getState("last_cron");
   const backup = getState("last_backup");
   const keys: Record<string, string[]> = {
@@ -92,7 +94,8 @@ export function launchChecks(): Check[] {
     c("demoPay", providers.includes("demo") ? "fail" : "ok"),
     c("rate", env.UZS_PER_USD ? "ok" : "warn", env.UZS_PER_USD),
     mailCheck(),
-    c("company", env.COMPANY_NAME && env.COMPANY_ADDRESS && env.COMPANY_TAX_ID ? "ok" : "warn"),
+    c("company", bank.name && bank.address && bank.inn ? "ok" : "warn"),
+    c("bank", bank.on ? "ok" : "warn"),
     c("adminPassword", admins.some((a) => verifyPassword("admin1234", a.password_hash)) ? "fail" : "ok"),
     c("admin2fa", admins.length && admins.every((a) => a.totp_enabled) ? "ok" : "fail", `${admins.filter((a) => a.totp_enabled).length}/${admins.length}`),
     c("demoMode", env.DEMO_MODE === "false" ? "ok" : "warn"),

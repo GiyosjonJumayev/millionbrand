@@ -769,6 +769,26 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS page_setup_files_setup ON page_setup_files(setup_id, id);
   `);
 
+  // Bank transfer: the invoice and contract of an order. Both sides' details are kept as they were when it was made (lib/bank.ts).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS bank_invoices (
+      order_id INTEGER PRIMARY KEY REFERENCES orders(id),
+      seller TEXT NOT NULL,
+      buyer TEXT NOT NULL,
+      brand TEXT NOT NULL,
+      amount_uzs INTEGER NOT NULL,
+      issued_on TEXT NOT NULL,
+      due_on TEXT NOT NULL,
+      doc_no TEXT NOT NULL DEFAULT '',
+      paid_on TEXT,
+      reminded INTEGER NOT NULL DEFAULT 0,
+      returned_at TEXT,
+      withdrawn_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS bank_invoices_due ON bank_invoices(due_on);
+  `);
+
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
     SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e

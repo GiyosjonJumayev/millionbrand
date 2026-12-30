@@ -4,6 +4,7 @@ import { db, audit } from "./db";
 import { HttpError } from "./auth";
 import { agentByCode, joinAgent } from "./agents";
 import { activateSetup, undoSetup } from "./setups";
+import { invoiced } from "./bank";
 import { LAUNCH_BOOST_CENTS, PLAN_DAYS, type PlanPeriod, REFERRAL_CREDIT_CENTS, REFERRAL_MIN_CENTS, SPOTLIGHT_MAX_DAYS, centsToUzs } from "./config";
 
 /*
@@ -146,7 +147,7 @@ export function applyPromo(orderId: number, userId: number, raw: unknown) {
     if (!o || o.status !== "pending") throw new HttpError(404, "No open order to cancel.");
     if (o.promo_code) throw new HttpError(409, "A code is already applied to this order.");
     const started =
-      d.prepare("SELECT 1 FROM payme_transactions WHERE order_id = ?").get(orderId) || d.prepare("SELECT 1 FROM click_transactions WHERE order_id = ?").get(orderId);
+      d.prepare("SELECT 1 FROM payme_transactions WHERE order_id = ?").get(orderId) || d.prepare("SELECT 1 FROM click_transactions WHERE order_id = ?").get(orderId) || invoiced(orderId);
     if (started) throw new HttpError(409, "A payment has already started for this order.");
     const p = validPromo(raw);
     const list = o.list_cents ?? o.amount_cents;
@@ -233,7 +234,7 @@ export function setLaunchBoost(orderId: number, userId: number, on: boolean) {
     const o = d.prepare("SELECT * FROM orders WHERE id = ? AND user_id = ?").get(orderId, userId) as OrderRow | undefined;
     if (!o || o.status !== "pending" || o.kind !== "placement") throw new HttpError(404, "No open order to cancel.");
     const started =
-      d.prepare("SELECT 1 FROM payme_transactions WHERE order_id = ?").get(orderId) || d.prepare("SELECT 1 FROM click_transactions WHERE order_id = ?").get(orderId);
+      d.prepare("SELECT 1 FROM payme_transactions WHERE order_id = ?").get(orderId) || d.prepare("SELECT 1 FROM click_transactions WHERE order_id = ?").get(orderId) || invoiced(orderId);
     if (started) throw new HttpError(409, "A payment has already started for this order.");
     const meta = JSON.parse(o.meta || "{}") as PlacementMeta;
     if (!!meta.launchBoost === on) return { amount: o.amount_cents };

@@ -4,6 +4,7 @@ import { perWallVersion, throttled } from "./memo";
 import { CENTRE, GRID, RESERVATION_MINUTES, TOTAL_UNITS, centsToUzs, priceStep, quoteCents, units, type PlanPeriod } from "./config";
 import { HttpError } from "./auth";
 import { announcePaid } from "./notices";
+import { invoiced } from "./bank";
 import { setupPayable } from "./setups";
 import { earnCommission, revokeCommission } from "./agents";
 import { activateUpgrade, holdSpotlight, startLaunchBoost, undoLaunchBoost, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, revokeReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
@@ -201,13 +202,14 @@ export function markOrderPaid(orderId: number, provider: string, providerRef: st
  * Called when a payment provider is about to take money. Keeps the order's spot held
  * for `minutes` more. If the hold already lapsed, takes the units back when they are
  * still free. Returns false when the order can no longer be fulfilled, so the provider
- * must not charge.
+ * must not charge. An order with an invoice is paid by bank transfer only: a provider that
+ * later cancels its own transaction would otherwise cancel the order under the invoice.
  */
-export function ensureHeld(orderId: number, minutes = 30): boolean {
+export function ensureHeld(orderId: number, minutes = 30, transfer = false): boolean {
   const d = db();
   return d.transaction(() => {
     const o = d.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as OrderRow | undefined;
-    if (!o) return false;
+    if (!o || (!transfer && invoiced(orderId))) return false;
     const until = new Date(Date.now() + minutes * 60_000).toISOString();
     if (o.kind !== "placement") {
       if (o.status === "pending") {

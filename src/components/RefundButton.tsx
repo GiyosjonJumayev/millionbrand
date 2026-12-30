@@ -15,7 +15,7 @@ export function RefundButton({ orderId }: { orderId: number }) {
     setStep("busy");
     const res = await fetch(`/api/admin/orders/${orderId}/refund`, { method: "POST", body: "{}" });
     const j = await res.json();
-    setMsg(!res.ok ? j.error : j.manual?.length ? fill(t.pay.refundManual, { provider: j.manual.join(", ") }) : t.pay.refunded);
+    setMsg(!res.ok ? j.error : j.manual?.includes("bank") ? t.bank.refundManual : j.manual?.length ? fill(t.pay.refundManual, { provider: j.manual.join(", ") }) : t.pay.refunded);
     setStep("idle");
     router.refresh();
   }
@@ -29,7 +29,7 @@ export function RefundButton({ orderId }: { orderId: number }) {
   );
 }
 
-/** Ticks off a Click refund after the money was sent back in Click's cabinet, which never tells us. */
+/** Ticks off a Click or bank refund after the money was sent back: neither tells us. */
 export function MarkReturned({ orderId }: { orderId: number }) {
   const { t } = useI18n();
   const router = useRouter();
