@@ -10,6 +10,8 @@ import { AD_SLOTS, CATEGORY_AD_WEEK_CENTS, SEARCH_AD_WEEK_CENTS, CENTRE, FEATURE
 import { db } from "@/lib/db";
 import { getDict } from "@/i18n/dict";
 import { ShareImages } from "@/components/ShareImages";
+import { PrintKit } from "@/components/PrintKit";
+import { printSays } from "@/lib/printKit";
 import { SpotNudge } from "@/components/SpotNudge";
 import { placementsFor } from "@/lib/brands";
 import { langOf } from "@/i18n/server";
@@ -120,8 +122,9 @@ export default async function Promote(props: PageProps<"/[lang]/dashboard/brand/
           </div>
           <h2 className="mt-12 font-display text-2xl font-bold">{g.shareTitle}</h2>
           {brand.listing !== 1 && (
-            <div className="mt-4">
+            <div className="mt-4 space-y-6">
               <ShareImages brandId={brand.id} slug={brand.slug} version={`${brand.logo_version}-${onWall ? 1 : 0}-${hash(`${brand.name}|${brand.color}|${site}`)}`} captions={captions} />
+              <PrintKit brandId={brand.id} says={printSays(brand, lang)} version={`${brand.logo_version}-${hash(`${brand.name}|${brand.color}|${site}`)}`} />
             </div>
           )}
           <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-2">

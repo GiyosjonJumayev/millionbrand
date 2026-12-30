@@ -35,8 +35,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // Native modules run on the server only.
-  serverExternalPackages: ["better-sqlite3", "sharp"],
+  // These run on the server only: native modules, and the PDF and font libraries, which read their own files.
+  serverExternalPackages: ["better-sqlite3", "sharp", "pdfkit", "fontkit"],
   // The service worker must never be cached, so a new version reaches people at once.
   async headers() {
     return [
