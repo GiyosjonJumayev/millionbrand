@@ -769,6 +769,24 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS page_setup_files_setup ON page_setup_files(setup_id, id);
   `);
 
+  // What went wrong with the site itself, and whether admins heard about it (lib/problems.ts).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS problems (
+      id INTEGER PRIMARY KEY,
+      key TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      vars TEXT NOT NULL DEFAULT '{}',
+      detail TEXT NOT NULL DEFAULT '',
+      count INTEGER NOT NULL DEFAULT 1,
+      first_at TEXT NOT NULL,
+      last_at TEXT NOT NULL,
+      next_at TEXT,
+      told INTEGER NOT NULL DEFAULT 0,
+      fixed_at TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS problems_open ON problems(key) WHERE fixed_at IS NULL;
+  `);
+
   // Bank transfer: the invoice and contract of an order. Both sides' details are kept as they were when it was made (lib/bank.ts).
   db.exec(`
     CREATE TABLE IF NOT EXISTS bank_invoices (

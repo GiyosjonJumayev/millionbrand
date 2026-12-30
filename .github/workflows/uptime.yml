@@ -1,0 +1,48 @@
+# Looks at the site from outside about every ten minutes (GitHub may start it later) and writes to Telegram
+# when it goes down and when it is back. The site can't do this for itself.
+# Repository secrets: SITE_URL, CRON_SECRET, TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (Admin → Problems shows the number).
+# Optional variable ALERT_LANG: uz (default), ru or en. Until SITE_URL exists, this does nothing.
+# Free while the repository is public. In a private one each run counts as a minute: run it hourly there.
+# GitHub switches scheduled jobs off after 60 days without a commit to a public repository.
+name: uptime
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: uptime
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_URL: ${{ secrets.SITE_URL }}
+    steps:
+      - if: env.SITE_URL != ''
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Last result
+        if: env.SITE_URL != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: uptime-state.txt
+          key: uptime-${{ github.run_id }}
+          restore-keys: uptime-
+      - name: Look at the site
+        id: look
+        if: env.SITE_URL != ''
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERT_LANG: ${{ vars.ALERT_LANG }}
+        run: node scripts/uptime.mjs
+      - name: Remember the result
+        if: always() && steps.look.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: uptime-state.txt
+          key: uptime-${{ github.run_id }}

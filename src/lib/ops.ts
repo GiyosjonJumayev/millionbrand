@@ -3,6 +3,7 @@ import path from "node:path";
 import { db, DATA_DIR } from "./db";
 import { enabledProviders } from "./payments";
 import { verifyPassword } from "./auth";
+import { hasSupport } from "./support";
 import { bankSettings } from "./bank";
 
 /*
@@ -103,6 +104,8 @@ export function launchChecks(): Check[] {
     c("cron", !env.CRON_SECRET ? "fail" : hoursSince(cron?.updated_at) < 26 ? "ok" : "warn", cron?.updated_at),
     c("backup", hoursSince(backup?.updated_at) < 26 ? "ok" : "warn", backup?.updated_at),
     c("telegram", env.TELEGRAM_BOT_TOKEN ? "ok" : "warn"),
+    c("alerts", env.TELEGRAM_BOT_TOKEN && d.prepare("SELECT 1 FROM users WHERE role = 'admin' AND status = 'active' AND telegram_chat_id IS NOT NULL").get() ? "ok" : "warn"),
+    c("support", hasSupport() ? "ok" : "warn"),
     c("ai", env.ANTHROPIC_API_KEY && env.AI_DISABLED !== "1" ? "ok" : "warn"),
   ];
 }

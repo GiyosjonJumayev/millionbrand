@@ -1,6 +1,7 @@
 import { db, audit } from "./db";
 import { ensureHeld, markOrderPaid, cancelUnpaid, refundOrder } from "./inventory";
 import { safeEqual } from "./payments";
+import { paymentCrashed, paymentRefused } from "./problems";
 
 // Payme (Paycom) Merchant API: Payme calls us with JSON-RPC to check, create, perform and
 // cancel transactions. Follows Payme's official integration template
@@ -126,7 +127,10 @@ export function handlePayme(authHeader: string | null, body: unknown) {
   try {
     const key = process.env.PAYME_KEY ?? "";
     const m = (authHeader ?? "").match(/^\s*Basic\s+(\S+)\s*$/i);
-    if (!key || !m || !safeEqual(Buffer.from(m[1], "base64").toString(), `Paycom:${key}`)) throw E.auth();
+    if (!key || !m || !safeEqual(Buffer.from(m[1], "base64").toString(), `Paycom:${key}`)) {
+      paymentRefused("Payme");
+      throw E.auth();
+    }
     const fn = req.method ? methods[req.method] : undefined;
     if (!fn) throw E.method();
     const result = fn(req.params ?? {});
@@ -135,6 +139,7 @@ export function handlePayme(authHeader: string | null, body: unknown) {
   } catch (e) {
     if (e instanceof PaymeError) return { jsonrpc: "2.0", id, error: { code: e.code, message: e.msg, ...(e.data ? { data: e.data } : {}) } };
     console.error("payme", e);
+    paymentCrashed("Payme", e);
     return { jsonrpc: "2.0", id, error: { code: -32400, message: { ru: "Системная ошибка", uz: "Tizim xatosi", en: "System error" } } };
   }
 }

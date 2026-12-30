@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { report } from "./problems";
 
 /**
  * Payment providers. The rule from the concept doc: never publish until the provider
@@ -13,6 +14,7 @@ import crypto from "node:crypto";
  * The older single PAYMENT_PROVIDER variable still works.
  */
 export type ProviderId = "demo" | "payme" | "click" | "stripe";
+export const PROVIDER_NAMES: Record<ProviderId, string> = { payme: "Payme", click: "Click", stripe: "Stripe", demo: "Test" };
 const ALL: ProviderId[] = ["payme", "click", "stripe", "demo"];
 
 export function enabledProviders(): ProviderId[] {
@@ -94,7 +96,11 @@ export async function stripeRefund(sessionId: string) {
 export async function returnMoney(payments: { provider: string; provider_ref: string }[]): Promise<string[]> {
   const manual: string[] = [];
   for (const p of payments) {
-    if (p.provider === "stripe") await stripeRefund(p.provider_ref).catch((e) => { console.error("stripe refund", e); manual.push("stripe"); });
+    if (p.provider === "stripe") await stripeRefund(p.provider_ref).catch((e) => {
+      console.error("stripe refund", e);
+      report("refund", { vars: { provider: "Stripe" }, detail: e instanceof Error ? e.message : String(e) });
+      manual.push("stripe");
+    });
     else if (p.provider === "payme" || p.provider === "click" || p.provider === "bank") manual.push(p.provider);
   }
   return manual;

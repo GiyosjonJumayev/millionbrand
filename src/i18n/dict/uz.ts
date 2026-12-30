@@ -7,6 +7,7 @@ const uz: Dict = {
     tagline: "Kashf eting. Bog‘laning. O‘sing.",
   },
   nav: {
+    help: "Yordam",
     business: "Biznes uchun",
     menu: "Menyu",
     close: "Menyuni yopish",
@@ -862,6 +863,8 @@ const uz: Dict = {
       cron: ["Kundalik vazifa ishlayapti", "Kuniga bir marta POST /api/cron/daily ni Authorization: Bearer $CRON_SECRET bilan chaqiring. U eslatmalar va qaytarish xatlarini yuboradi, zaxira nusxa oladi."],
       backup: ["Yangi zaxira nusxa", "So‘nggi bir kunda nusxa yo‘q. Uni kundalik vazifa oladi yoki quyida qo‘lda oling. Nusxalarni serverdan tashqarida ham saqlang."],
       telegram: ["Telegram xabarnomalari (ixtiyoriy)", "Egalar yangi xabarlar va tekshiruv natijalarini Telegramda olishi uchun TELEGRAM_BOT_TOKEN ni qo‘shing."],
+      support: ["Savollar uchun aloqa", "SUPPORT_TELEGRAM (@nom), SUPPORT_EMAIL yoki SUPPORT_PHONE ni kiriting. «Yordam» sahifasi odamlarga sizga yozishni aytadi, bular esa qayerga yozishni ko‘rsatadi."],
+      alerts: ["Nosozliklar haqida xabarlar", "Sayt yoki to‘lovlar buzilsa, darhol bilishingiz uchun «Admin → Nosozliklar» bo‘limida Telegramni ulang."],
       ai: ["Avtomatik tarjima (ixtiyoriy)", "Egalar bir marta yozishi va sahifa barcha tillarda chiqishi uchun ANTHROPIC_API_KEY ni qo‘shing. U matn yozadigan va logotipni tekshiradigan AI yordamchiga ham kerak. Usiz egalar o‘zlari tarjima qiladi va yozadi."],
     },
     backupsTitle: "Bazaning zaxira nusxalari",

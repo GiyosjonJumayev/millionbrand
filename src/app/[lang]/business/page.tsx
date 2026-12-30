@@ -6,6 +6,7 @@ import { perWallVersion } from "@/lib/memo";
 import { FEATURED_WEEK_CENTS, LAUNCH_BOOST_CENTS, PAGE_PLANS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, money, priceStep } from "@/lib/config";
 import { PAGE_TYPES } from "@/lib/design";
 import { Sketch } from "@/components/page/Sketch";
+import { getHelp } from "@/i18n/help";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
 
@@ -170,6 +171,7 @@ export default async function Business(props: PageProps<"/[lang]/business">) {
               </details>
             ))}
           </div>
+          <Link href={href(lang, "/help")} className="mt-5 inline-block font-semibold text-brand-600 hover:underline">{getHelp(lang).allQuestions}</Link>
         </div>
       </section>
 
