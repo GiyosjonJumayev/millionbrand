@@ -55,6 +55,7 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Buying space | 7 packages from the doc plus any custom size up to 200 × 200. Click the wall to place it (blue free, red taken) or "find a free spot". Live price, preview with your own logo on the wall. |
 | Inventory safety | Each sold or held unit is a row in `ad_units` with the unit number as primary key, so two buyers can never get the same unit. Reservation, unit claims and order are one transaction. Holds expire after 15 minutes. |
 | Payments | Payme and Click (Uzbekistan), Stripe cards, and a `demo` test checkout; turn them on with `PAYMENT_PROVIDERS`. Prices are set in dollars and charged in so'm at `UZS_PER_USD` (shown as ≈ so'm on every price). Payme's Merchant API (`/api/payments/payme`, JSON-RPC, Basic auth with the cashbox key) and Click's Prepare/Complete (`/api/payments/click`, MD5 signature) are the only ways an order becomes paid; each checks the amount and that the units are still held. Printable receipts with seller details, admin refunds (Stripe refunded automatically; Payme and Click flagged to refund in their cabinet), and a reconciliation page with CSV that flags orders paid but not marked, marked without a payment, or refunded at the provider. |
+| Bank transfer | For companies in Uzbekistan. An admin fills in the company's bank details in Admin → Bank transfers and switches it on. At checkout a company enters its name, STIR, address and director and at once gets an invoice and a contract in Uzbek, Russian or English (print or save as PDF, amount in words, VAT if set). The order is held until the due day (7 days, changeable) plus two days for the bank. When the money is in the account, an admin marks it paid and the order goes on like any other: review, commission, receipts. Late money still counts if the spot is free, otherwise it lands in "Refunds to finish". Limits: orders of $50 or more (changeable), two unpaid invoices per person, a tenth of the wall for all of them together, no adverts booked by date. One reminder before the due day. The electronic tax invoice (EHF) is still sent by hand, e.g. in Didox, and the contract text needs a lawyer's check. |
 | Moderation | Paid placements wait in the admin review queue. Approve publishes; reject refunds and frees the space. Verified and featured badges, report handling, audit log. |
 | Advertiser dashboard | Brands, placement status, 30-day impressions, wall clicks, profile views, website visits, click rate, orders and receipts, profile editing and logo replacement. |
 | Business tools | Message inbox with unread count, reply by email or call. Statistics for 7, 30 or 90 days with a funnel from wall to message, change against the previous period, CSV download. QR code (per language) and a "Find us on Million Brands" website badge. Team access: invite people by email as editors. Telegram alerts for new messages and review results (set the `TELEGRAM_*` variables in `.env.example`). |
@@ -83,6 +84,7 @@ npm run typecheck
 npm run build && npm start   # in one terminal
 npm run e2e                  # in another: browser tests in all three languages
 npm run test:orders          # emails, declined logos, refunds to finish, late payments (same server settings)
+npm run test:bank            # bank transfer: settings, invoice and contract, holds, limits, marking paid, late money, refunds
 npm run test:payments        # Payme and Click protocol tests (start the server with the test keys from ci.yml)
 npm run test:trust           # verification, password reset, rate limits, suspension, two-step sign-in
 npm run test:growth          # price steps, centre zone, credit, referrals, promo codes, upgrades, offers, reviews, hunts
@@ -125,6 +127,7 @@ src/lib/db.ts          schema and connection
 src/lib/inventory.ts   reserve, expire, pay, moderate, free-spot finder
 src/lib/brands.ts      search, wall data, analytics, profile validation
 src/lib/payments.ts    provider list, checkout links, Stripe
+src/lib/bank.ts        bank transfer: our details, invoices, holds, marking paid (words.ts writes amounts out)
 src/lib/payme.ts       Payme Merchant API (JSON-RPC)
 src/lib/click.ts       Click Prepare / Complete
 src/lib/reconcile.ts   orders against payments

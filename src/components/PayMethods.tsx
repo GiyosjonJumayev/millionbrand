@@ -12,7 +12,7 @@ type Method = "payme" | "click" | "stripe" | "demo";
  * provider then confirms to our server. The test method marks the order paid on the
  * server without real money, and only when enabled. The browser never marks anything paid.
  */
-export function PayMethods({ orderId, amount, amountUzs, methods, expiresAt }: { orderId: number; amount: string; amountUzs: string; methods: Method[]; expiresAt: string }) {
+export function PayMethods({ orderId, amount, amountUzs, methods, expiresAt, children }: { orderId: number; amount: string; amountUzs: string; methods: Method[]; expiresAt: string; children?: React.ReactNode }) {
   const router = useRouter();
   const { lang, t, href } = useI18n();
   const pm = t.pay;
@@ -51,7 +51,7 @@ export function PayMethods({ orderId, amount, amountUzs, methods, expiresAt }: {
       <p className={`text-[15px] ${left < 120000 ? "text-red-700" : "text-muted"}`} role="timer">
         {left > 0 ? fill(c.held, { t: `${mm}:${String(ss).padStart(2, "0")}` }) : c.holdOver}
       </p>
-      {methods.some((m) => m !== "demo") && (
+      {(methods.some((m) => m !== "demo") || children) && (
         <div>
           <h2 className="font-semibold">{pm.choose}</h2>
           <div className="mt-3 grid gap-2">
@@ -68,6 +68,7 @@ export function PayMethods({ orderId, amount, amountUzs, methods, expiresAt }: {
                 <span className="font-display text-lg font-bold">{m === "stripe" ? amount : `${amountUzs} ${pm.som}`}</span>
               </button>
             ))}
+            {children}
           </div>
           {busy && <p className="mt-2 text-sm text-muted" role="status">{pm.opening}</p>}
         </div>

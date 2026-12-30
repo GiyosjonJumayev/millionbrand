@@ -37,6 +37,7 @@
     "test:agents": "node tests/agents.mjs",
     "test:setups": "node tests/setups.mjs",
     "test:share": "node tests/share.mjs",
+    "test:bank": "node tests/bank.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {

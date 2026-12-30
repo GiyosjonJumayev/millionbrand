@@ -89,13 +89,13 @@ export async function stripeRefund(sessionId: string) {
 
 /**
  * Sends money back for refunded payments. Stripe does it here; Payme and Click refunds are made by hand in
- * their merchant cabinets, so their names are returned. Admins see those until they are done (refundsDue).
+ * their merchant cabinets, and bank transfers from our own bank account, so their names are returned. Admins see those until they are done (refundsDue).
  */
 export async function returnMoney(payments: { provider: string; provider_ref: string }[]): Promise<string[]> {
   const manual: string[] = [];
   for (const p of payments) {
     if (p.provider === "stripe") await stripeRefund(p.provider_ref).catch((e) => { console.error("stripe refund", e); manual.push("stripe"); });
-    else if (p.provider === "payme" || p.provider === "click") manual.push(p.provider);
+    else if (p.provider === "payme" || p.provider === "click" || p.provider === "bank") manual.push(p.provider);
   }
   return manual;
 }
