@@ -7,6 +7,7 @@ const en = {
     tagline: "Discover. Connect. Grow.",
   },
   nav: {
+    help: "Help",
     business: "For business",
     menu: "Menu",
     close: "Close menu",
@@ -865,6 +866,8 @@ const en = {
       cron: ["Daily job running", "Schedule POST /api/cron/daily with Authorization: Bearer $CRON_SECRET once a day. It sends reminders and win-back emails and makes backups."],
       backup: ["Recent backup", "No backup in the last day. The daily job makes one; you can also make one below. Copy backups off the server too."],
       telegram: ["Telegram alerts (optional)", "Add TELEGRAM_BOT_TOKEN so owners get new messages and review results in Telegram."],
+      support: ["Contacts for questions", "Set SUPPORT_TELEGRAM (@name), SUPPORT_EMAIL or SUPPORT_PHONE. The Help page tells people to write to you, and these show where."],
+      alerts: ["Messages about problems", "Connect Telegram in Admin → Problems, so you hear at once when the site or payments break."],
       ai: ["Automatic translation (optional)", "Add ANTHROPIC_API_KEY so owners write once and their page appears in every language. The AI helper that writes page texts and checks logos needs it too. Without it, owners translate and write by hand."],
     },
     backupsTitle: "Database backups",

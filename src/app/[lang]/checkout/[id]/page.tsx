@@ -13,6 +13,7 @@ import { docDate } from "@/components/InvoiceDocs";
 import { bankSettings, buyerDefaults, invoiceNo, invoiceOf, transferFor } from "@/lib/bank";
 import { orderItem } from "@/components/orderItem";
 import type { OrderRow } from "@/lib/growth";
+import { getHelp } from "@/i18n/help";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, num, type Locale } from "@/i18n/config";
 import type { Dict } from "@/i18n/dict/en";
@@ -95,6 +96,7 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
             {bank === "yes" && <BankOption orderId={o.id} start={buyerDefaults(user.id, o.id, o.brand_id)} amount={num(o.amount_uzs, lang)} sub={fill(t.bank.optSub, { n: rules.days })} />}
           </PayMethods>
           {(bank === "small" || bank === "dated") && <p className="mt-2 text-sm text-muted" data-testid="bank-note">{bank === "small" ? fill(t.bank.optSmall, { min: m(rules.min * 100) }) : t.bank.optDated}</p>}
+          <p className="mt-4 text-center text-[15px]"><Link href={href(lang, "/help#topic-pay")} target="_blank" className="font-semibold text-brand-600 hover:underline">{getHelp(lang).needHelp}</Link></p>
         </>
       )}
       {o.status === "paid" && <Done lang={lang} t={t} text={setupBrand ? t.setup.paidText : c.paid} to={setupBrand ? again : undefined} />}

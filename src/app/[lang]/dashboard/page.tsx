@@ -92,6 +92,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
           </Link>
           <Link href={href(lang, "/dashboard/digest")} className="btn btn-ghost">{t.digest.link}</Link>
           <Link href={href(lang, "/dashboard/security")} className="btn btn-ghost">{t.security.link}</Link>
+          <Link href={href(lang, "/help")} className="btn btn-ghost">{t.nav.help}</Link>
           <Link href={href(lang, "/advertise")} className="btn btn-primary">{d.buyMore}</Link>
         </div>
       </div>

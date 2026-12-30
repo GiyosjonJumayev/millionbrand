@@ -30,6 +30,7 @@ export function MobileMenu() {
     [t.nav.business, "/business"],
     [t.nav.pricing, "/#pricing"],
     [t.nav.how, "/#how"],
+    [t.nav.help, "/help"],
     [t.nav.saved, "/saved"],
     ...(who ? ([[t.nav.dashboard, "/dashboard"]] as [string, string][]) : ([[t.nav.signIn, "/login"]] as [string, string][])),
     ...(who === "a" ? ([[t.nav.admin, "/admin"]] as [string, string][]) : []),

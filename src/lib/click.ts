@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { db, audit } from "./db";
 import { ensureHeld, markOrderPaid, cancelUnpaid } from "./inventory";
 import { safeEqual } from "./payments";
+import { paymentRefused } from "./problems";
 
 // Click SHOP API: Click calls us twice per payment, Prepare (action 0) then Complete
 // (action 1), as form posts signed with an MD5 of the fields and our secret key.
@@ -20,7 +21,10 @@ export function handleClick(f: Record<string, string>) {
   if (action !== "0" && action !== "1") return fail(-3, "Action not found");
   const secret = process.env.CLICK_SECRET_KEY ?? "";
   const signed = f.click_trans_id + f.service_id + secret + f.merchant_trans_id + (action === "1" ? (f.merchant_prepare_id ?? "") : "") + f.amount + action + f.sign_time;
-  if (!secret || f.service_id !== process.env.CLICK_SERVICE_ID || !safeEqual(md5(signed), String(f.sign_string).toLowerCase())) return fail(-1, "SIGN CHECK FAILED!");
+  if (!secret || f.service_id !== process.env.CLICK_SERVICE_ID || !safeEqual(md5(signed), String(f.sign_string).toLowerCase())) {
+    paymentRefused("Click");
+    return fail(-1, "SIGN CHECK FAILED!");
+  }
 
   const d = db();
   const order = d.prepare("SELECT id, status, amount_uzs FROM orders WHERE id = ?").get(Number(f.merchant_trans_id)) as { id: number; status: string; amount_uzs: number } | undefined;

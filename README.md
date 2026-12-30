@@ -77,6 +77,8 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | App | Installable web app: manifest, icons, a service worker that keeps visited public pages and versioned wall data for weak connections, an offline page, and an "Install the app" button (with Add to Home Screen steps on iPhone). |
 | Countries | Uzbekistan, Kazakhstan, Kyrgyzstan and Turkey. A brand's country sets its payment methods (Payme and Click for Uzbekistan, cards elsewhere until Kaspi, Freedom Pay, iyzico and others are connected) and shows prices in tenge, som or lira next to dollars. Admin overview lists each country's methods and rate. Kazakh and Turkish translations of the visitor pages are ready as drafts (`NEXT_PUBLIC_LOCALES`). |
 | Launch readiness | Admin → Launch: a checklist of what this server still needs before it takes real money (https address, real payment keys, test checkout off, so'm rate, email, receipt details, default admin password, two-step sign-in, demo mode, sample brands, daily job, backups, Telegram), each with how to fix it, in three languages. Database backups: daily from the cron job and on demand, kept 14 days (`BACKUP_KEEP`, `BACKUP_DIR`), downloadable by admins. `GET /api/health` for uptime monitors and the Docker `HEALTHCHECK`. Unexpected errors are logged as one JSON line each. |
+| Help page | `/help`: 36 questions from owners, with search (any Uzbek apostrophe, Latin or Cyrillic), a link to each answer, live prices and this server's payment methods. Linked from the footer, the menu, the dashboard, checkout and the owners' page. Contacts come from `SUPPORT_TELEGRAM`, `SUPPORT_EMAIL` and `SUPPORT_PHONE`. A feature that changes how something works should update its answer in `src/i18n/help/` (en, ru, uz). |
+| Problem alerts | Admins get a Telegram message (email without Telegram) when a page crashes, a payment can't be opened, confirmed or refunded, a provider's calls are refused, payments don't add up, nobody finishes paying, email fails, the daily job or backup is missed, the disk fills up, the database stops answering, or the site was down. One message when it starts, a reminder a day, one when it is over, at most 10 an hour (`PROBLEM_ALERTS_PER_HOUR`). Admin → Problems lists them. |
 | Admin tools | Users (search, suspend, reactivate), verification queue, review waiting times, report age and average response time, full audit history with filters, payments, security. |
 
 ## Checks
@@ -138,6 +140,8 @@ src/lib/reconcile.ts   orders against payments
 src/lib/ratelimit.ts   rate limits and the bot trap
 src/lib/totp.ts        authenticator codes for two-step sign-in
 src/lib/mail.ts        email (Resend, SMTP, or the server log in development)
+src/lib/problems.ts    what is wrong with the site, and telling admins (words in src/i18n/alerts.ts)
+src/lib/watch.ts       the checks the site runs on itself every five minutes
 src/lib/notices.ts     messages about payments, reviews and what waits for an admin
 src/lib/screening.ts   automatic checks before review
 src/lib/changes.ts     new names, logos and links on public pages, waiting for an admin
@@ -169,6 +173,8 @@ tests/payments.mjs     payment protocol tests
 Serve it over HTTPS only: the app sends HSTS in production (set `HSTS=off` while testing on plain HTTP). Set `SITE_URL` to the public address; it is also accepted as the origin of form posts when a proxy rewrites the Host header.
 
 Schedule `POST /api/cron/daily` once a day with `Authorization: Bearer $CRON_SECRET`. It sends renewal reminders and win-back emails, clears expired holds and backs up the database. Before launch, open Admin → Launch and clear every red row. Point an uptime monitor at `/api/health`.
+
+The site checks itself every five minutes, but it can't report that it is down. `.github/workflows/uptime.yml` looks from outside about every ten minutes and writes to Telegram. It needs the repository secrets `SITE_URL`, `CRON_SECRET`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (Admin → Problems shows the number), and optionally the variable `ALERT_LANG` (uz, ru, en). GitHub switches scheduled jobs off after 60 days without a commit to a public repository; in a private one each run uses a paid minute.
 
 ## Scale notes
 

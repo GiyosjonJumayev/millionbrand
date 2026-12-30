@@ -267,3 +267,10 @@ CREATE TABLE bank_invoices (
   reminded BOOLEAN NOT NULL DEFAULT false, returned_at TIMESTAMPTZ, withdrawn_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX bank_invoices_due ON bank_invoices(due_on);
+
+-- Problems with the site itself, and whether admins heard about them
+CREATE TABLE problems (
+  id BIGSERIAL PRIMARY KEY, key TEXT NOT NULL, kind TEXT NOT NULL, vars JSONB NOT NULL DEFAULT '{}', detail TEXT NOT NULL DEFAULT '', count INT NOT NULL DEFAULT 1,
+  first_at TIMESTAMPTZ NOT NULL, last_at TIMESTAMPTZ NOT NULL, next_at TIMESTAMPTZ, told BOOLEAN NOT NULL DEFAULT false, fixed_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX problems_open ON problems(key) WHERE fixed_at IS NULL;

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { db } from "./db";
+import { reportError } from "./problems";
 import { tError } from "@/i18n/dict";
 import { isLocale, LANG_COOKIE, DEFAULT_LOCALE } from "@/i18n/config";
 
@@ -220,6 +221,7 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
         level: "error", time: new Date().toISOString(), method: req?.method, path: req ? new URL(req.url).pathname : undefined,
         message: e instanceof Error ? e.message : String(e), stack: e instanceof Error ? e.stack?.split("\n").slice(0, 6).join(" | ") : undefined,
       }));
+      reportError(e, req?.method, req ? new URL(req.url).pathname : "?");
       return Response.json({ error: tError("Something went wrong. Please try again.", lang) }, { status: 500 });
     }
   };

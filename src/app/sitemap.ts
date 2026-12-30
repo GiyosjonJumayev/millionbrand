@@ -20,6 +20,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     entry("/brands"),
     entry("/map"),
     entry("/business"),
+    entry("/help"),
     entry("/legal"),
     ...CATEGORIES.map((c) => entry(`/brands?category=${c.slug}`)),
     // City and business type pages, only where there is enough to show.

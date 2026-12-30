@@ -1,8 +1,9 @@
 import { db } from "@/lib/db";
 import { handle, requireUser, HttpError } from "@/lib/auth";
 import { releaseExpired } from "@/lib/inventory";
-import { isEnabled, startCheckout } from "@/lib/payments";
+import { isEnabled, PROVIDER_NAMES, startCheckout, type ProviderId } from "@/lib/payments";
 import { marketOf, providersFor } from "@/lib/markets";
+import { report } from "@/lib/problems";
 import { invoiced } from "@/lib/bank";
 import { isLocale } from "@/i18n/config";
 
@@ -22,7 +23,11 @@ export const POST = handle(async (req: Request) => {
   if (invoiced(o.id)) throw new HttpError(409, "This order has an invoice for a bank transfer.");
   const l = isLocale(lang) ? lang : "uz";
   const site = process.env.SITE_URL ?? new URL(req.url).origin;
-  const c = await startCheckout(provider, o, `${site}/${l}`, l);
+  const c = await startCheckout(provider, o, `${site}/${l}`, l).catch((e) => {
+    console.error("checkout failed", provider, e);
+    report("checkout", { key: provider, vars: { provider: PROVIDER_NAMES[provider as ProviderId] }, detail: e instanceof Error ? e.message : String(e) });
+    throw new HttpError(502, "Something went wrong. Please try again.");
+  });
   db().prepare("INSERT OR IGNORE INTO payments (order_id, provider, provider_ref, amount_cents, status) VALUES (?,?,?,?, 'created')").run(o.id, provider, c.ref, o.amount_cents);
   return Response.json({ url: c.url });
 });
