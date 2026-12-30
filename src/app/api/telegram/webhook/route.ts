@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { approveTelegramLogin, connectChat, sendTelegram } from "@/lib/telegram";
+import { connectBooking } from "@/lib/booking";
 import { siteUrl } from "@/lib/mail";
 import { getDict } from "@/i18n/dict";
 import { fill, isLocale } from "@/i18n/config";
@@ -31,6 +32,14 @@ export async function POST(req: Request) {
       ? r.error === "password" ? t.loginPassword : r.error === "suspended" ? t.loginSuspended : t.loginExpired
       : fill(r.created ? t.loginNew : t.loginOk, { name: msg.from.first_name ?? "" });
     await sendTelegram(chat, text, "error" in r ? {} : open);
+    return Response.json({ ok: true });
+  }
+
+  // A customer wants booking reminders here: /start bk_<token>, from the button on their booking.
+  const bk = msg.text.match(/^\/start\s+bk_([a-f0-9]{32})$/);
+  if (bk) {
+    if (msg.chat.type !== "private") return Response.json({ ok: true });
+    await sendTelegram(chat, connectBooking(bk[1], chat) ?? getDict(lang).booking.mail.gone);
     return Response.json({ ok: true });
   }
 

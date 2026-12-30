@@ -1,4 +1,5 @@
 import { isUnclaimed, localize, logoUrl, placementsFor, type Brand } from "./brands";
+import { publicBooking } from "./booking";
 import { publicCatalog } from "./catalog";
 import { reviewSummary } from "./community";
 import { citySlug } from "./places";
@@ -32,6 +33,7 @@ export function pageData(b: Brand, lang: Locale, t: Dict, auto = false): PageDat
       id: i.id, kind: i.kind, name: i.name, description: i.description, price: i.price, currency: i.currency || "UZS", price_text: i.price_text, grp: i.grp, available: !!i.available, photo: i.photo ? photoUrl(i.photo) : null,
     })),
     orders: b.status === "live" && b.orders_on !== 0,
+    booking: publicBooking(b, lang),
     rating: reviewSummary(b.id),
     onWall: placementsFor(b.id).some((p) => p.status === "live"),
   };

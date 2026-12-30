@@ -35,7 +35,7 @@ async function cacheFirst(req, name, max) {
   return res;
 }
 
-const PRIVATE = /^\/(uz|ru|en|kk|tr)\/(dashboard|admin|checkout|receipt|login|register|forgot|reset)(\/|$)/;
+const PRIVATE = /^\/(uz|ru|en|kk|tr)\/(dashboard|admin|checkout|receipt|login|register|forgot|reset|booking)(\/|$)/;
 
 async function page(req) {
   const url = new URL(req.url);

@@ -1,5 +1,6 @@
 import type { Block, ButtonKind, Design } from "@/lib/design";
 import type { ShopItem } from "@/components/Catalog";
+import type { PublicBooking } from "@/lib/bookingRules";
 
 /** Everything a brand page shows, ready to draw. The same data feeds the public page and the editor's preview. */
 export type PageData = {
@@ -13,6 +14,8 @@ export type PageData = {
   socials: [string, string][];
   photos: { file: string; url: string; caption: string; w: number; h: number }[];
   items: ShopItem[]; orders: boolean;
+  /** Set when the owner has switched booking on. */
+  booking: PublicBooking | null;
   rating: { avg: number; count: number };
   onWall: boolean;
 };

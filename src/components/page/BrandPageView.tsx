@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { Dict } from "@/i18n/dict/en";
 import { fill, type Locale } from "@/i18n/config";
-import { background, isCustom, isEmpty, themeVars, youtubeId, type Block, type BlockItem } from "@/lib/design";
+import { background, isCustom, isEmpty, plainForm, themeVars, youtubeId, type Block, type BlockItem } from "@/lib/design";
 import { Catalog } from "@/components/Catalog";
 import { Gallery } from "@/components/Gallery";
 import { SaveShare } from "@/components/SaveShare";
 import { Verified } from "@/components/Verified";
 import { Stars } from "@/components/Community";
 import { readyButtons } from "./buttons";
+import { BookingForm } from "./BookingForm";
 import { ContactDialog, Countdown, PageButtons, ReportBrand, RequestForm, Video } from "./PageButtons";
 import type { PageData, ViewProps } from "./types";
 
@@ -70,6 +71,13 @@ export function BrandPageView({ page: p, design: d, blocks, slots, t, lang, prev
         </section>
       ) : null;
       case "catalog": return p.items.length ? <Catalog brandId={p.id} brand={p.name} orders={p.orders} verified={p.verified} items={p.items} view={d.catalog} title={b.title} /> : null;
+      case "booking": return p.booking && p.booking.services.length ? (
+        <section id="book" className="card mt-10 scroll-mt-24 p-5 @3xl:p-8" data-testid="booking">
+          <H>{b.title || t.booking.heading}</H>
+          {p.booking.note && <p className="mt-2 whitespace-pre-line text-ink/85">{p.booking.note}</p>}
+          <BookingForm brandId={p.id} booking={p.booking} verified={p.verified} preview={preview} />
+        </section>
+      ) : null;
       case "reviews": return slots?.reviews ? <div className="mt-10">{slots.reviews}</div> : null;
       case "contact": return contactBox(b.title);
       case "text": return (
@@ -140,7 +148,7 @@ export function BrandPageView({ page: p, design: d, blocks, slots, t, lang, prev
           <Countdown at={b.data.at} />
         </section>
       ) : null;
-      case "form": return p.unclaimed ? null : (
+      case "form": return p.unclaimed || (plainForm(b) && p.booking && on.some((x) => x.kind === "booking")) ? null : (
         <section id="request" className="card mt-10 scroll-mt-24 p-5 @3xl:p-8">
           <H>{b.title || t.builder.request.title}</H>{body}
           <RequestForm brandId={p.id} name={p.name} verified={p.verified} title={b.title || t.builder.request.title} label={b.data.label ?? ""}

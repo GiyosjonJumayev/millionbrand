@@ -28,7 +28,7 @@ export const CORNERS = ["round", "soft", "square"] as const;
 export type Corners = (typeof CORNERS)[number];
 
 /** Sections every page can have, filled from the brand's own data. */
-export const BUILTIN = ["offers", "about", "photos", "catalog", "reviews", "contact"] as const;
+export const BUILTIN = ["offers", "about", "photos", "catalog", "booking", "reviews", "contact"] as const;
 /** Sections the owner adds and writes, as many as the plan holds. */
 export const CUSTOM = ["text", "cards", "steps", "faq", "numbers", "team", "banner", "video", "event", "form"] as const;
 export type BuiltinKind = (typeof BUILTIN)[number];
@@ -64,7 +64,7 @@ export type Design = {
 export const TYPE_PLAN: Record<PageType, Plan> = {
   company: "free", links: "free", showcase: "free", shop: "plus", menu: "plus", services: "plus", portfolio: "plus", event: "plus", landing: "pro",
 };
-export const BLOCK_PLAN: Partial<Record<BlockKind, Plan>> = { numbers: "plus", team: "plus", banner: "plus", video: "plus", event: "plus", form: "plus" };
+export const BLOCK_PLAN: Partial<Record<BlockKind, Plan>> = { numbers: "plus", team: "plus", banner: "plus", video: "plus", event: "plus", form: "plus", booking: "plus" };
 export const BUTTON_PLAN: Partial<Record<ButtonKind, Plan>> = { book: "plus", link: "plus" };
 export const LOOK_PLAN: Record<string, Plan> = {
   "hero.split": "plus", "catalog.grid": "plus", "catalog.menu": "plus", "photos.large": "plus",
@@ -80,15 +80,15 @@ export const ACCENT_PRESETS = ["#1f47d6", "#0f766e", "#15803d", "#b91c1c", "#c24
 type Preset = { hero: Hero; layout: Layout; catalog: CatalogView; photos: PhotoView; order: BlockKind[]; buttons: ButtonKind[] };
 /** Built-in sections missing from `order` are switched off for that type. */
 export const PRESETS: Record<PageType, Preset> = {
-  company: { hero: "banner", layout: "side", catalog: "cards", photos: "grid", order: ["offers", "about", "photos", "catalog", "reviews", "contact"], buttons: ["website", "message", "call", "whatsapp", "map"] },
-  shop: { hero: "banner", layout: "wide", catalog: "grid", photos: "grid", order: ["offers", "catalog", "steps", "about", "photos", "reviews", "contact"], buttons: ["order", "telegram", "call", "message", "map"] },
-  menu: { hero: "banner", layout: "wide", catalog: "menu", photos: "grid", order: ["offers", "catalog", "photos", "about", "form", "reviews", "contact"], buttons: ["order", "call", "book", "map", "whatsapp"] },
-  services: { hero: "split", layout: "wide", catalog: "cards", photos: "grid", order: ["about", "catalog", "steps", "offers", "form", "photos", "reviews", "faq", "contact"], buttons: ["book", "call", "whatsapp", "message"] },
-  portfolio: { hero: "center", layout: "wide", catalog: "cards", photos: "large", order: ["photos", "about", "catalog", "reviews", "contact"], buttons: ["message", "telegram", "whatsapp", "call"] },
-  event: { hero: "poster", layout: "wide", catalog: "cards", photos: "grid", order: ["event", "about", "steps", "offers", "photos", "form", "faq", "contact"], buttons: ["book", "map", "call", "telegram"] },
-  links: { hero: "center", layout: "narrow", catalog: "cards", photos: "grid", order: ["about"], buttons: ["whatsapp", "telegram", "call", "website", "map", "vcard"] },
+  company: { hero: "banner", layout: "side", catalog: "cards", photos: "grid", order: ["offers", "about", "photos", "catalog", "booking", "reviews", "contact"], buttons: ["website", "message", "call", "whatsapp", "map"] },
+  shop: { hero: "banner", layout: "wide", catalog: "grid", photos: "grid", order: ["offers", "catalog", "booking", "steps", "about", "photos", "reviews", "contact"], buttons: ["order", "telegram", "call", "message", "map"] },
+  menu: { hero: "banner", layout: "wide", catalog: "menu", photos: "grid", order: ["offers", "catalog", "photos", "about", "booking", "form", "reviews", "contact"], buttons: ["order", "call", "book", "map", "whatsapp"] },
+  services: { hero: "split", layout: "wide", catalog: "cards", photos: "grid", order: ["about", "catalog", "booking", "steps", "offers", "form", "photos", "reviews", "faq", "contact"], buttons: ["book", "call", "whatsapp", "message"] },
+  portfolio: { hero: "center", layout: "wide", catalog: "cards", photos: "large", order: ["photos", "about", "catalog", "booking", "reviews", "contact"], buttons: ["message", "telegram", "whatsapp", "call"] },
+  event: { hero: "poster", layout: "wide", catalog: "cards", photos: "grid", order: ["event", "about", "steps", "offers", "photos", "booking", "form", "faq", "contact"], buttons: ["book", "map", "call", "telegram"] },
+  links: { hero: "center", layout: "narrow", catalog: "cards", photos: "grid", order: ["about", "booking"], buttons: ["whatsapp", "telegram", "call", "website", "map", "vcard"] },
   showcase: { hero: "poster", layout: "wide", catalog: "cards", photos: "large", order: ["about", "photos"], buttons: ["website"] },
-  landing: { hero: "split", layout: "wide", catalog: "grid", photos: "grid", order: ["event", "offers", "cards", "catalog", "form", "reviews", "faq", "contact"], buttons: ["book", "call", "whatsapp"] },
+  landing: { hero: "split", layout: "wide", catalog: "grid", photos: "grid", order: ["event", "offers", "cards", "catalog", "booking", "form", "reviews", "faq", "contact"], buttons: ["book", "call", "whatsapp"] },
 };
 
 /** The page type that usually suits a kind of business, offered first in the editor. */
@@ -112,14 +112,23 @@ const newId = () => `n${Math.random().toString(36).slice(2, 9)}`;
 export function withBuiltins(rows: Block[]): Block[] {
   if (!rows.some((r) => isBuiltin(r.kind))) {
     const own = rows.filter((r) => isCustom(r.kind));
-    return [builtin("offers"), builtin("about"), builtin("photos"), ...own, builtin("catalog"), builtin("reviews"), builtin("contact")];
+    return [builtin("offers"), builtin("about"), builtin("photos"), ...own, builtin("catalog"), builtin("booking"), builtin("reviews"), builtin("contact")];
   }
-  return [...rows, ...BUILTIN.filter((k) => !rows.some((r) => r.kind === k)).map((k) => builtin(k))];
+  const out = [...rows, ...BUILTIN.filter((k) => k !== "booking" && !rows.some((r) => r.kind === k)).map((k) => builtin(k))];
+  // Pages saved before booking existed get it above the request form, else above the reviews or contacts.
+  if (!out.some((r) => r.kind === "booking")) {
+    const at = ["form", "reviews", "contact"].map((k) => out.findIndex((r) => r.kind === k)).find((i) => i >= 0);
+    out.splice(at ?? out.length, 0, builtin("booking"));
+  }
+  return out;
 }
 
 /** YouTube links in any of their forms give the 11-character video id. */
 export const youtubeId = (url: string | undefined) =>
   /^https?:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})(?:[?&#/]|$)/.exec(url ?? "")?.[1] ?? null;
+
+/** A request form nobody has written anything in. Once customers can book a time, it only repeats that, so it is not shown. */
+export const plainForm = (b: Block) => b.kind === "form" && !b.title && !b.body && !b.data.label && !b.data.items?.length;
 
 /** A section the owner has not filled in yet: visitors never see it. */
 export function isEmpty(b: Block): boolean {

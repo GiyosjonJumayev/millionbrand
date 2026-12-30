@@ -39,6 +39,7 @@
     "test:share": "node tests/share.mjs",
     "test:bank": "node tests/bank.mjs",
     "test:print": "node tests/print.mjs",
+    "test:booking": "node tests/booking.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {
