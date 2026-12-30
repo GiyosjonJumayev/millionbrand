@@ -3,6 +3,7 @@ import { BrandTabs } from "@/components/BrandTabs";
 import { PageBuilder } from "@/components/PageBuilder";
 import { TABS, type Tab } from "@/components/builder/tabs";
 import { LocationPicker } from "@/components/LocationPicker";
+import { ImportOffer } from "@/components/ImportOffer";
 import { SetupOffer } from "@/components/SetupBar";
 import { OffersList } from "@/components/page/OffersList";
 import { Stars } from "@/components/Community";
@@ -39,6 +40,7 @@ export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand
       <BrandTabs lang={lang} t={t} id={b.id} active="site" />
       <PendingChange brand={b} lang={lang} t={t} />
       {!helper && <SetupOffer lang={lang} t={t} id={b.id} />}
+      <ImportOffer lang={lang} t={t} brand={b} place="site" />
       <PageBuilder
         key={b.id} rev={b.page_rev ?? 0} helper={helper}
         tab={TABS.includes(tab as Tab) ? (tab as Tab) : "type"}

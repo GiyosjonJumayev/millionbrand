@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { db, audit, UPLOAD_DIR } from "./db";
 import { HttpError, type User } from "./auth";
-import { brandById, type Brand } from "./brands";
+import { brandById, type Brand, type sanitizeBrand } from "./brands";
 import { checkedLinks, linkCheck, linkKey, onlyLinks, pageLinks, telLink } from "./links";
 import { blocksOf, designOf } from "./pages";
 
@@ -105,6 +105,21 @@ export function holdProfile(user: User, b: Brand, next: Profile, logo: Logo | nu
   if (wait) data.logo = logo!;
   store(b.id, user.id, data);
   return { now, logo: wait ? null : logo, waiting: !empty(data) };
+}
+
+/** Saves a brand's profile and its new logo, if any. Returns whether anything waits for a check. */
+export function saveProfile(user: User, id: number, b: Omit<ReturnType<typeof sanitizeBrand>, "items" | "main_lang"> & { main_lang: string }, uploaded: Logo | null): boolean {
+  const d = db();
+  return d.transaction(() => {
+    // On a public page a new name, logo, link or phone number waits for an admin; `now` is what is saved at once.
+    const { now, logo, waiting } = holdProfile(user, brandById(id)!, { name: b.name, website: b.website, phone: b.phone, socials: b.socials }, uploaded);
+    d.prepare(
+      `UPDATE brands SET name=?, tagline=?, description=?, category=?, country=?, city=?, website=?, email=?, phone=?, address=?, socials=?, main_lang=?, i18n=?, profile_rev=profile_rev+1, updated_at=datetime('now') WHERE id=?`
+    ).run(now.name, b.tagline, b.description, b.category, b.country, b.city, now.website, b.email, now.phone, b.address, now.socials, b.main_lang, b.i18n, id);
+    if (logo) d.prepare("UPDATE brands SET logo_file = ?, color = ?, logo_version = logo_version + 1 WHERE id = ?").run(logo.file, logo.color, id);
+    audit(user.id, "update", "brand", id, { logoChanged: !!uploaded, waiting });
+    return waiting;
+  })();
 }
 
 /**

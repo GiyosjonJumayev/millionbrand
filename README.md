@@ -95,6 +95,7 @@ npm run test:map             # map pins, filters, near me, owner pin, small-phon
 npm run test:catalog         # prices, photos, stock, limits, order requests, alerts, editor
 npm run test:translate       # automatic translation with a stand-in Claude API (ANTHROPIC_BASE_URL=http://127.0.0.1:3998)
 npm run test:assist          # AI helper: drafting texts, logo checks, editor and sign-up flow (same stand-in API)
+npm run test:import          # import from screenshots and price lists: reading, checking, saving, limits (same stand-in API)
 npm run test:ads             # ad slots: booking, word rules, search and type pages, lanes, clicks, refunds, owner view
 npm run test:digest          # weekly summary: numbers, email and Telegram, once a week, switch-off link, dashboard
 npm run test:places          # city and type pages: spellings, languages, noindex, sitemap, links, ads
