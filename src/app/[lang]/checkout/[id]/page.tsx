@@ -8,6 +8,9 @@ import { LaunchBoost } from "@/components/Upgrades";
 import { localAmount, marketOf, providersFor } from "@/lib/markets";
 import { PayMethods } from "@/components/PayMethods";
 import { PromoForm } from "@/components/PromoForm";
+import { BankOption, InvoiceActions } from "@/components/BankTransfer";
+import { docDate } from "@/components/InvoiceDocs";
+import { bankSettings, buyerDefaults, invoiceNo, invoiceOf, transferFor } from "@/lib/bank";
 import { orderItem } from "@/components/orderItem";
 import type { OrderRow } from "@/lib/growth";
 import { langOf } from "@/i18n/server";
@@ -29,13 +32,15 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
   if (!user) redirect(href(lang, `/login?next=${href(lang, `/checkout/${id}`)}`));
   releaseExpired();
   const o = db().prepare(
-    `SELECT o.*, p.x, p.y, p.w, p.h, COALESCE(o.expires_at, p.expires_at) hold_until, b.name brand, b.country FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
+    `SELECT o.*, p.x, p.y, p.w, p.h, COALESCE(o.expires_at, p.expires_at) hold_until, b.name brand, b.id brand_id, b.country FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
      WHERE o.id = ? AND o.user_id = ?`
-  ).get(id, user.id) as (OrderRow & { x: number; y: number; w: number; h: number; hold_until: string; brand: string; country: string }) | undefined;
+  ).get(id, user.id) as (OrderRow & { x: number; y: number; w: number; h: number; hold_until: string; brand: string; brand_id: number; country: string }) | undefined;
   if (!o) notFound();
   const market = marketOf(o.country);
   const methods = providersFor(market);
   const local = methods.includes("payme") || methods.includes("click");
+  const bank = o.status === "pending" ? transferFor(o) : "off", rules = bankSettings();
+  const found = invoiceOf(o.id), invoice = found?.withdrawn_at ? undefined : found;
   const setupBrand = o.kind === "setup" ? (JSON.parse(o.meta) as { brandId: number }).brandId : 0;
   const again = setupBrand ? `/dashboard/brand/${setupBrand}/setup` : "/advertise";
   const boost = o.kind === "placement" && !!(JSON.parse(o.meta || "{}") as { launchBoost?: boolean }).launchBoost;
@@ -67,17 +72,33 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
           </p>
         )}
       </div>
-      {o.status === "pending" && (
+      {o.status === "pending" && invoice && (
+        <section className="mt-6" data-testid="invoice-waiting">
+          <h2 className="font-display text-2xl font-bold">{fill(t.bank.waitTitle, { amount: num(invoice.amount_uzs, lang), date: docDate(invoice.due_on) })}</h2>
+          <p className="mt-2 text-[15px] text-muted">{t.bank.waitText}</p>
+          <dl className="mt-4 space-y-2 rounded-2xl bg-paper p-5 text-[15px]">
+            {[[t.bank.seller, invoice.seller.name], [t.bank.inn, invoice.seller.inn], [t.bank.account.split(",")[0], invoice.seller.account], [t.bank.bankName, invoice.seller.bank], [t.bank.mfo.split(",")[0], invoice.seller.mfo], [t.bank.purpose, fill(t.bank.purposeVal, { n: invoiceNo(o.id), date: docDate(invoice.issued_on) })]].map(([l, v]) => (
+              <div key={l} className="flex flex-wrap justify-between gap-x-4"><dt className="text-muted">{l}</dt><dd className="min-w-0 break-words font-semibold">{v}</dd></div>
+            ))}
+          </dl>
+          <Link href={href(lang, `/invoice/${o.id}`)} className="btn btn-primary mt-4 w-full">{t.bank.openDocs}</Link>
+          <InvoiceActions orderId={o.id} start={invoice.buyer} />
+        </section>
+      )}
+      {o.status === "pending" && !invoice && (
         <>
           {local && <p className="mt-4 text-sm text-muted">{fill(t.pay.rateNote, { amount: num(o.amount_uzs, lang), rate: num(Math.round((o.amount_uzs * 100) / o.amount_cents), lang) })}</p>}
           {o.kind === "placement" && <LaunchBoost orderId={o.id} on={boost} price={m(LAUNCH_BOOST_CENTS)} full={m(FEATURED_WEEK_CENTS)} brand={o.brand} />}
           {!o.promo_code && <PromoForm orderId={o.id} />}
-          {!methods.length && <p className="mt-6 rounded-2xl bg-paper p-5">{fill(t.pay.noMethods, { country: o.country })}</p>}
-          <PayMethods orderId={o.id} amount={m(o.amount_cents)} amountUzs={num(o.amount_uzs, lang)} methods={methods} expiresAt={o.hold_until} />
+          {!methods.length && bank !== "yes" && <p className="mt-6 rounded-2xl bg-paper p-5">{fill(t.pay.noMethods, { country: o.country })}</p>}
+          <PayMethods orderId={o.id} amount={m(o.amount_cents)} amountUzs={num(o.amount_uzs, lang)} methods={methods} expiresAt={o.hold_until}>
+            {bank === "yes" && <BankOption orderId={o.id} start={buyerDefaults(user.id, o.id, o.brand_id)} amount={num(o.amount_uzs, lang)} sub={fill(t.bank.optSub, { n: rules.days })} />}
+          </PayMethods>
+          {(bank === "small" || bank === "dated") && <p className="mt-2 text-sm text-muted" data-testid="bank-note">{bank === "small" ? fill(t.bank.optSmall, { min: m(rules.min * 100) }) : t.bank.optDated}</p>}
         </>
       )}
       {o.status === "paid" && <Done lang={lang} t={t} text={setupBrand ? t.setup.paidText : c.paid} to={setupBrand ? again : undefined} />}
-      {o.status === "expired" && <Done lang={lang} t={t} text={c.expired} cta={again} />}
+      {o.status === "expired" && <Done lang={lang} t={t} text={invoice ? t.bank.late : c.expired} cta={again} />}
       {o.status === "cancelled" && <Done lang={lang} t={t} text={c.cancelled} cta={again} />}
       {o.status === "refunded" && <Done lang={lang} t={t} text={c.refunded} />}
     </div>

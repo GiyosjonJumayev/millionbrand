@@ -14,7 +14,7 @@ type Existing = { id: number; name: string; logo: string; status: string; hasLog
 export type PriceInfo = { unitCents: number; until: number; left: number; next: number | null };
 export type Start = { brandId?: number; zone?: "centre"; near?: { x: number; y: number } };
 
-export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, ai = false, guest = false, telegram = false }: { initialPkg: string; brands: Existing[]; uzsRate: number; price: PriceInfo; start?: Start; ai?: boolean; guest?: boolean; telegram?: boolean }) {
+export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, ai = false, guest = false, telegram = false, transferFrom = 0 }: { initialPkg: string; brands: Existing[]; uzsRate: number; price: PriceInfo; start?: Start; ai?: boolean; guest?: boolean; telegram?: boolean; transferFrom?: number }) {
   const wall = useRef<WallHandle>(null);
   const { lang, t, href } = useI18n();
   const [isGuest, setIsGuest] = useState(guest);
@@ -259,6 +259,7 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, 
                 <div className="flex justify-between text-sm text-muted"><dt /><dd>{fill(t.pay.approx, { amount: num(centsToUzs(cost, uzsRate), lang) })}</dd></div>
               </dl>
               <p className="mt-3 text-sm text-muted">{fill(a.holdNote, { m: RESERVATION_MINUTES })}</p>
+              {transferFrom > 0 && cost >= transferFrom * 100 && <p className="mt-2 text-sm text-muted">{t.bank.planNote}</p>}
               {error && <p role="alert" className="mt-3 text-[15px] text-red-700">{error}</p>}
               {!isGuest && <button disabled={busy} className="btn btn-primary mt-4 w-full text-lg" onClick={pay}>{busy ? a.holding : fill(a.pay, { price: m(cost) })}</button>}
               <button className="btn mt-2 w-full text-muted" onClick={() => setStep(1)}>{a.back}</button>

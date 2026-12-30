@@ -1,8 +1,10 @@
 import { orderItem } from "@/components/orderItem";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { money } from "@/lib/config";
+import { bankSettings, invoiceNo, invoiceOf } from "@/lib/bank";
 import { canManage } from "@/lib/team";
 import { PrintButton } from "@/components/PrintButton";
 import { langOf } from "@/i18n/server";
@@ -14,7 +16,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/receipt/[id]">)
   return { title: t.pay.receipt, robots: { index: false } };
 }
 
-const PROVIDER: Record<string, string> = { payme: "Payme", click: "Click", stripe: "Stripe", demo: "Test" };
+const PROVIDER: Record<string, string> = { payme: "Payme", click: "Click", stripe: "Stripe", demo: "Test", bank: "" };
 
 export default async function Receipt(props: PageProps<"/[lang]/receipt/[id]">) {
   const { lang, t } = await langOf(props.params);
@@ -31,8 +33,12 @@ export default async function Receipt(props: PageProps<"/[lang]/receipt/[id]">) 
   const pay = db().prepare("SELECT provider, provider_ref FROM payments WHERE order_id = ? AND status IN ('succeeded','refunded') ORDER BY id DESC").get(id) as { provider: string; provider_ref: string } | undefined;
   const p = t.pay;
   const date = (s: string | null) => (s ? new Date(s.replace(" ", "T") + "Z").toLocaleDateString(INTL[lang], { dateStyle: "long" }) : "—");
-  const seller = [process.env.COMPANY_NAME || p.sellerFallback, process.env.COMPANY_ADDRESS, process.env.COMPANY_TAX_ID ? `INN / STIR: ${process.env.COMPANY_TAX_ID}` : ""].filter(Boolean);
-  const local = pay?.provider === "payme" || pay?.provider === "click";
+  const invoice = invoiceOf(id);
+  const byBank = pay?.provider === "bank" && invoice;
+  const own = byBank ? invoice.seller : bankSettings();
+  const seller = [own.name || p.sellerFallback, own.address, own.inn ? `INN / STIR: ${own.inn}` : ""].filter(Boolean);
+  const buyer = byBank ? [invoice.buyer.name, invoice.buyer.address, `INN / STIR: ${invoice.buyer.inn}`] : [o.buyer, o.buyer_email];
+  const local = pay?.provider === "payme" || pay?.provider === "click" || pay?.provider === "bank";
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 print:py-0">
@@ -45,7 +51,7 @@ export default async function Receipt(props: PageProps<"/[lang]/receipt/[id]">) 
       </div>
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         <div><h2 className="text-sm font-semibold uppercase text-muted">{p.seller}</h2>{seller.map((l) => <p key={l}>{l}</p>)}</div>
-        <div><h2 className="text-sm font-semibold uppercase text-muted">{p.buyer}</h2><p>{o.buyer}</p><p>{o.buyer_email}</p></div>
+        <div><h2 className="text-sm font-semibold uppercase text-muted">{p.buyer}</h2>{buyer.map((l) => <p key={l}>{l}</p>)}</div>
       </div>
       <table className="mt-8 w-full text-left text-[15px]">
         <thead className="border-b border-line text-sm text-muted"><tr><th className="py-2">{p.item}</th><th className="text-right">{p.amountUsd}</th></tr></thead>
@@ -63,8 +69,9 @@ export default async function Receipt(props: PageProps<"/[lang]/receipt/[id]">) 
         {local && <div className="flex justify-between"><dt className="text-muted">{p.amountUzs}</dt><dd className="font-semibold">{num(o.amount_uzs, lang)} {p.som}</dd></div>}
         <div className="flex justify-between"><dt className="text-muted">{p.status}</dt><dd className="font-semibold">{t.dashboard.orderStatus[o.status] ?? o.status}</dd></div>
         <div className="flex justify-between"><dt className="text-muted">{p.paidOn}</dt><dd>{date(o.paid_at)}</dd></div>
-        {pay && <div className="flex justify-between"><dt className="text-muted">{p.paidWith}</dt><dd>{PROVIDER[pay.provider] ?? pay.provider}</dd></div>}
-        {pay && <div className="flex justify-between gap-4"><dt className="text-muted">{p.ref}</dt><dd className="break-all text-right font-mono text-sm">{pay.provider_ref}</dd></div>}
+        {pay && <div className="flex justify-between"><dt className="text-muted">{p.paidWith}</dt><dd>{PROVIDER[pay.provider] || (pay.provider === "bank" ? t.bank.method : pay.provider)}</dd></div>}
+        {pay && <div className="flex justify-between gap-4"><dt className="text-muted">{p.ref}</dt><dd className="break-all text-right font-mono text-sm">{byBank ? `${invoiceNo(id)}${invoice.doc_no ? ` / ${invoice.doc_no}` : ""}` : pay.provider_ref}</dd></div>}
+        {byBank && <div className="pt-2 print:hidden"><Link href={href(lang, `/invoice/${id}`)} className="font-semibold text-brand-600 hover:underline">{t.bank.openDocs}</Link></div>}
       </dl>
     </div>
   );
