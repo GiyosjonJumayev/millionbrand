@@ -25,6 +25,7 @@ export function exportAccount(userId: number) {
     photos: many("SELECT id, brand_id, file, caption, created_at FROM brand_photos WHERE brand_id IN (:ids)"),
     placements: many("SELECT id, brand_id, x, y, w, h, status, created_at FROM placements WHERE brand_id IN (:ids)"),
     orders: d.prepare("SELECT id, kind, units, amount_cents, currency, status, created_at, paid_at, refunded_at FROM orders WHERE user_id = ?").all(userId),
+    bank_invoices: d.prepare("SELECT i.order_id, i.buyer, i.amount_uzs, i.issued_on, i.due_on, i.paid_on FROM bank_invoices i JOIN orders o ON o.id = i.order_id WHERE o.user_id = ?").all(userId),
     leads: many("SELECT * FROM leads WHERE brand_id IN (:ids)"),
     messages: many("SELECT * FROM enquiries WHERE brand_id IN (:ids)"),
     bookings: many("SELECT id, brand_id, service, minutes, starts_at, ends_at, tz, name, phone, email, guests, note, status, cancelled_by, created_at FROM bookings WHERE brand_id IN (:ids)"),
@@ -71,6 +72,8 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
     // Unpaid orders by this person or for their brands give back the wall space, dates and ad places they hold.
     const open = d.prepare("SELECT o.id FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id WHERE o.status = 'pending' AND (o.user_id = ? OR b.user_id = ?)").all(userId, userId) as { id: number }[];
     for (const o of open) cancelUnpaid(o.id);
+    // Invoices that were paid stay for accounting; the others go with the company details in them.
+    d.prepare("DELETE FROM bank_invoices WHERE paid_on IS NULL AND order_id IN (SELECT id FROM orders WHERE user_id = ?)").run(userId);
     for (const id of ids) {
       d.prepare("UPDATE brands SET status = 'hidden', email = '', phone = '', whatsapp = '', updated_at = datetime('now') WHERE id = ?").run(id);
       dropChanges(id);

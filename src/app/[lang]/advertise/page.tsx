@@ -4,6 +4,7 @@ import { managedBrands } from "@/lib/team";
 import { priceStep, uzsPerUsd } from "@/lib/config";
 import { inventoryStats } from "@/lib/inventory";
 import { db } from "@/lib/db";
+import { bankSettings } from "@/lib/bank";
 import { AdvertiseFlow, type Start } from "@/components/AdvertiseFlow";
 import { langOf } from "@/i18n/server";
 import { aiOn } from "@/lib/translate";
@@ -34,5 +35,6 @@ export default async function Advertise(props: PageProps<"/[lang]/advertise">) {
     }
   }
   if (sp.zone === "centre") start.zone = "centre";
-  return <AdvertiseFlow initialPkg={pkg} brands={brands} uzsRate={uzsPerUsd()} price={priceStep(inventoryStats().sold)} start={start} ai={aiOn()} guest={!user} telegram={telegramEnabled()} />;
+  const bank = bankSettings();
+  return <AdvertiseFlow initialPkg={pkg} brands={brands} uzsRate={uzsPerUsd()} price={priceStep(inventoryStats().sold)} start={start} ai={aiOn()} guest={!user} telegram={telegramEnabled()} transferFrom={bank.on ? bank.min : 0} />;
 }

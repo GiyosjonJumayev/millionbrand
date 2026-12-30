@@ -17,8 +17,8 @@ export function RefundsDue({ lang, t }: { lang: Locale; t: Dict }) {
         {rows.map((r) => (
           <li key={`${r.order_id}-${r.provider}`} className="flex flex-wrap items-center gap-3 py-3 text-[15px]">
             <Link className="font-semibold underline" href={href(lang, `/receipt/${r.order_id}`)}>#{r.order_id}</Link>
-            <span className="min-w-[12rem] flex-1">{r.brand} · {r.amount} · {r.step === "refund" ? p.dueLate : fill(p.dueReturn, { provider: r.provider === "payme" ? "Payme" : "Click" })}</span>
-            {r.step === "refund" ? <RefundButton orderId={r.order_id} /> : r.provider === "click" && <MarkReturned orderId={r.order_id} />}
+            <span className="min-w-[12rem] flex-1">{r.brand} · {r.amount} · {r.step === "refund" ? p.dueLate : r.provider === "bank" ? t.bank.dueReturn : fill(p.dueReturn, { provider: r.provider === "payme" ? "Payme" : "Click" })}</span>
+            {r.step === "refund" ? <RefundButton orderId={r.order_id} /> : r.provider !== "payme" && <MarkReturned orderId={r.order_id} />}
           </li>
         ))}
       </ul>

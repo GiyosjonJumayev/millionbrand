@@ -4,9 +4,10 @@ import { notifyBrandTeam, sendTelegram } from "./telegram";
 import { money } from "./config";
 import { refundsDue } from "./reconcile";
 import { brandById } from "./brands";
+import { invoiceNo, invoiceOf, transfersWaiting } from "./bank";
 import { setupById, setupRules, setupsWaiting, type Setup } from "./setups";
 import { getDict } from "@/i18n/dict";
-import { fill, INTL, isLocale, type Locale } from "@/i18n/config";
+import { fill, INTL, isLocale, num, type Locale } from "@/i18n/config";
 
 /*
  * Messages about orders: the buyer hears when money arrives, when the logo goes live and when it is
@@ -106,6 +107,28 @@ export async function tellSetupAdmins(s: Setup, key: "adminNew" | "adminFree" | 
   });
 }
 
+/** About an invoice for a bank transfer, to the buyer: by email, and on Telegram to the brand's team. */
+export async function tellInvoiceBuyer(orderId: number, key: "issued" | "due" | "extended" | "cancelled") {
+  const i = invoiceOf(orderId);
+  if (!i) return;
+  const o = db().prepare("SELECT o.user_id, p.brand_id FROM orders o JOIN placements p ON p.id = o.placement_id WHERE o.id = ?").get(orderId) as { user_id: number; brand_id: number };
+  const say: Say = (l) => {
+    const m = getDict(l).bank.mail, s = i.seller;
+    const vals = { n: invoiceNo(orderId), brand: i.brand, amount: num(i.amount_uzs, l), date: i.due_on.split("-").reverse().join("."), seller: s.name, inn: s.inn, account: s.account, bank: s.bank, mfo: s.mfo, url: `${siteUrl()}/${l}/invoice/${orderId}` };
+    return { subject: fill(m[key][0], vals), body: fill(m[key][1], vals) };
+  };
+  await Promise.all([mailUser(o.user_id, say), notifyBrandTeam(o.brand_id, (l) => say(langOf(l)).body)]);
+}
+
+/** A company asked for an invoice: admins know which money to look for. */
+export async function tellInvoiceAdmins(orderId: number) {
+  const i = invoiceOf(orderId);
+  if (i) await tellAdmins((l) => {
+    const m = getDict(l).bank.mail, vals = { n: invoiceNo(orderId), brand: i.brand, company: i.buyer.name, inn: i.buyer.inn, amount: num(i.amount_uzs, l), date: i.due_on.split("-").reverse().join("."), url: `${siteUrl()}/${l}/admin/transfers` };
+    return { subject: fill(m.admin[0], vals), body: fill(m.admin[1], vals) };
+  });
+}
+
 /** The review is done: tells the owner by email and the brand's team on Telegram. */
 export async function announceDecision(placementId: number, decision: "approved" | "rejected", notes: string, site: string) {
   const b = db().prepare("SELECT b.id, b.name, b.slug, b.user_id FROM placements p JOIN brands b ON b.id = p.brand_id WHERE p.id = ?").get(placementId) as { id: number; name: string; slug: string; user_id: number };
@@ -129,6 +152,7 @@ export function waitingForAdmin() {
     reviews: n("SELECT COUNT(*) n FROM reviews WHERE status = 'pending'"),
     reports: n("SELECT COUNT(*) n FROM reports WHERE status = 'open'"),
     setups: setupsWaiting(),
+    transfers: transfersWaiting(),
     refunds: refundsDue().length,
   };
 }

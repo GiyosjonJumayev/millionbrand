@@ -69,6 +69,7 @@ jobs:
           npm run test:agents
           npm run test:setups
           npm run test:share
+          npm run test:bank
           npm run test:print
           npm run test:booking
       - name: Server log

@@ -259,3 +259,11 @@ CREATE TABLE bookings (
 );
 CREATE INDEX bookings_brand ON bookings(brand_id, starts_at);
 CREATE INDEX bookings_status ON bookings(status, starts_at);
+
+-- Bank transfer: the invoice and contract of an order; seller and buyer details as they were when it was made
+CREATE TABLE bank_invoices (
+  order_id BIGINT PRIMARY KEY REFERENCES orders(id), seller JSONB NOT NULL, buyer JSONB NOT NULL, brand TEXT NOT NULL,
+  amount_uzs BIGINT NOT NULL, issued_on DATE NOT NULL, due_on DATE NOT NULL, doc_no TEXT NOT NULL DEFAULT '', paid_on DATE,
+  reminded BOOLEAN NOT NULL DEFAULT false, returned_at TIMESTAMPTZ, withdrawn_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX bank_invoices_due ON bank_invoices(due_on);

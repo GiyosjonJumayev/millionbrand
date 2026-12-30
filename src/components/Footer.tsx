@@ -20,7 +20,7 @@ export function Footer({ lang, t }: { lang: Locale; t: Dict }) {
     [f.trust, [[f.rules, "/legal#rules"], [f.terms, "/legal#terms"], [f.privacy, "/legal#privacy"], [f.refunds, "/legal#refunds"]]],
   ];
   return (
-    <footer className="mt-auto bg-ink text-white/80">
+    <footer className="mt-auto bg-ink text-white/80 print:hidden">
       <div className="wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <div className="flex items-center gap-2 font-display text-xl font-extrabold text-white"><Mark /> Million Brands</div>

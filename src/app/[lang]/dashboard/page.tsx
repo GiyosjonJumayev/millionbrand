@@ -43,9 +43,9 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
   const unread = newLeadCount(user.id);
   const tg = db().prepare("SELECT telegram_chat_id FROM users WHERE id = ?").get(user.id) as { telegram_chat_id: string | null };
   const orders = db().prepare(
-    `SELECT o.*, b.name brand, b.id brand_id, p.w, p.h FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
+    `SELECT o.*, b.name brand, b.id brand_id, p.w, p.h, EXISTS (SELECT 1 FROM bank_invoices i WHERE i.order_id = o.id AND i.withdrawn_at IS NULL) invoiced FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
      WHERE o.user_id = ? ORDER BY o.id DESC LIMIT 50`
-  ).all(user.id) as { id: number; status: string; amount_cents: number; units: number; created_at: string; brand: string; brand_id: number; w: number; h: number; kind: string; meta: string }[];
+  ).all(user.id) as { id: number; status: string; amount_cents: number; units: number; created_at: string; brand: string; brand_id: number; w: number; h: number; kind: string; meta: string; invoiced: number }[];
   // Payme and Click send people back here whether they paid or not, so the order itself says what happened.
   const back = sp.paid ? orders.find((o) => o.id === Number(sp.paid)) : undefined;
   const credit = creditBalance(user.id);
@@ -190,8 +190,8 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                     <td>{o.brand}</td>
                     <td>{o.kind === "placement" ? `${o.w} × ${o.h}` : orderItem(o, t)}</td>
                     <td>{money(o.amount_cents, INTL[lang])}</td>
-                    <td>{o.status === "pending" ? <Link href={href(lang, `/checkout/${o.id}`)} className="font-semibold text-brand-600 hover:underline">{d.finish}</Link> : d.orderStatus[o.status] ?? o.status}</td>
-                    <td>{o.status !== "pending" && <Link href={href(lang, `/receipt/${o.id}`)} className="text-brand-600 hover:underline">{t.pay.receipt}</Link>}</td>
+                    <td>{o.status === "pending" ? <Link href={href(lang, `/checkout/${o.id}`)} className="font-semibold text-brand-600 hover:underline">{o.invoiced ? t.bank.waitingShort : d.finish}</Link> : d.orderStatus[o.status] ?? o.status}</td>
+                    <td>{o.status !== "pending" && <Link href={href(lang, `/receipt/${o.id}`)} className="text-brand-600 hover:underline">{t.pay.receipt}</Link>}{o.status === "pending" && !!o.invoiced && <Link href={href(lang, `/invoice/${o.id}`)} className="text-brand-600 hover:underline">{t.bank.invoice}</Link>}</td>
                   </tr>
                 ))}
               </tbody>

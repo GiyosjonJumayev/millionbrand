@@ -30,6 +30,11 @@ export function reconcile(limit = 300): PayRow[] {
     const o = order(p.order_id);
     rows.push({ provider: p.provider, ref: p.provider_ref, order_id: p.order_id, brand: o.brand, created: p.created_at, amount: `${(p.amount_cents / 100).toFixed(2)} USD`, provider_status: p.status, order_status: o.status, issue: p.status === "succeeded" && o.status !== "paid" ? "paidNotMarked" : null });
   }
+  for (const p of d.prepare("SELECT p.*, i.amount_uzs, i.doc_no, i.paid_on, i.returned_at FROM payments p JOIN bank_invoices i ON i.order_id = p.order_id WHERE p.provider = 'bank' ORDER BY p.id DESC LIMIT ?").all(limit) as { order_id: number; status: string; amount_uzs: number; doc_no: string; paid_on: string; returned_at: string | null }[]) {
+    const o = order(p.order_id);
+    const issue: Issue = o.status === "refunded" ? (p.returned_at ? null : "refundAtProvider") : o.status !== "paid" ? "paidNotMarked" : null;
+    rows.push({ provider: "bank", ref: `MB-${p.order_id}${p.doc_no ? ` / ${p.doc_no}` : ""}`, order_id: p.order_id, brand: o.brand, created: p.paid_on, amount: `${p.amount_uzs.toLocaleString("en-US")} UZS`, provider_status: p.returned_at ? "returned" : "received", order_status: o.status, issue });
+  }
   // Paid orders that no provider confirmed.
   for (const o of d.prepare(
     `SELECT o.id, o.paid_at, o.amount_cents, b.name brand FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
@@ -44,7 +49,7 @@ export type RefundDue = { order_id: number; brand: string; provider: string; amo
 
 /**
  * Money that must go back to a buyer and hasn't yet:
- * "return" is refunded here, but Payme or Click still holds the payment (send it back in their cabinet);
+ * "return" is refunded here, but Payme, Click or our bank account still holds the payment (send it back there);
  * "refund" was paid after the spot or date was gone, so the order itself must be refunded first.
  */
 export function refundsDue(): RefundDue[] {
@@ -53,6 +58,8 @@ export function refundsDue(): RefundDue[] {
   const brand = "JOIN orders o ON o.id = t.order_id JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id";
   const payme = d.prepare(`SELECT t.order_id, t.amount, b.name brand FROM payme_transactions t ${brand} WHERE t.state = 2 AND o.status = 'refunded'`).all() as { order_id: number; amount: number; brand: string }[];
   const click = d.prepare(`SELECT t.order_id, t.amount, b.name brand FROM click_transactions t ${brand} WHERE t.status = 'completed' AND t.returned_at IS NULL AND o.status = 'refunded'`).all() as { order_id: number; amount: number; brand: string }[];
+  const bank = d.prepare(`SELECT t.order_id, t.amount_uzs amount, b.name brand FROM bank_invoices t ${brand} WHERE t.returned_at IS NULL AND o.status = 'refunded'
+    AND EXISTS (SELECT 1 FROM payments y WHERE y.order_id = o.id AND y.provider = 'bank')`).all() as { order_id: number; amount: number; brand: string }[];
   const late = d.prepare(
     `SELECT DISTINCT o.id order_id, o.amount_cents, b.name brand, COALESCE((SELECT provider FROM payments y WHERE y.order_id = o.id AND y.status = 'succeeded' LIMIT 1), '') provider
      FROM audit_log a JOIN orders o ON o.id = a.entity_id JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
@@ -62,5 +69,6 @@ export function refundsDue(): RefundDue[] {
     ...late.map((r) => ({ order_id: r.order_id, brand: r.brand, provider: r.provider, amount: `$${(r.amount_cents / 100).toFixed(2)}`, step: "refund" as const })),
     ...payme.map((r) => ({ order_id: r.order_id, brand: r.brand, provider: "payme", amount: uzs(r.amount / 100), step: "return" as const })),
     ...click.map((r) => ({ order_id: r.order_id, brand: r.brand, provider: "click", amount: uzs(r.amount), step: "return" as const })),
+    ...bank.map((r) => ({ order_id: r.order_id, brand: r.brand, provider: "bank", amount: uzs(r.amount), step: "return" as const })),
   ];
 }

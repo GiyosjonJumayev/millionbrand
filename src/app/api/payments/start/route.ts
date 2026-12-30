@@ -3,6 +3,7 @@ import { handle, requireUser, HttpError } from "@/lib/auth";
 import { releaseExpired } from "@/lib/inventory";
 import { isEnabled, startCheckout } from "@/lib/payments";
 import { marketOf, providersFor } from "@/lib/markets";
+import { invoiced } from "@/lib/bank";
 import { isLocale } from "@/i18n/config";
 
 // The buyer picked a payment method on the checkout page: returns where to send them.
@@ -18,6 +19,7 @@ export const POST = handle(async (req: Request) => {
   // Payme and Click take Uzbek cards only: other countries' brands pay by card.
   if (!(providersFor(marketOf(o.country)) as string[]).includes(provider)) throw new HttpError(404, "Not available.");
   if (o.status !== "pending") throw new HttpError(409, "This order can no longer be paid.");
+  if (invoiced(o.id)) throw new HttpError(409, "This order has an invoice for a bank transfer.");
   const l = isLocale(lang) ? lang : "uz";
   const site = process.env.SITE_URL ?? new URL(req.url).origin;
   const c = await startCheckout(provider, o, `${site}/${l}`, l);
