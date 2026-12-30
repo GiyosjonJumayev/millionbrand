@@ -92,6 +92,10 @@ export type PlanPeriod = keyof typeof PLAN_DAYS;
 export const PAGE_LIMITS = { free: { photos: 4, sections: 2 }, plus: { photos: 24, sections: 12 }, pro: { photos: 60, sections: 30 } } as const;
 /** Products and services a brand can list on each page plan. */
 export const CATALOG_LIMITS = { free: 12, plus: 120, pro: 500 } as const;
+/** Import from screenshots and price lists: how much is read at once, and how often one person may ask in a day. */
+export const IMPORT_MAX_FILES = 12;
+export const IMPORT_MAX_TEXT = 20_000;
+export const IMPORTS_A_DAY = 10;
 /** Setting up a page for its owner: the starting price and the working days we promise. Admins change both in Admin → Page set-up. */
 export const SETUP_CENTS = 1900;
 export const SETUP_DAYS = 3;

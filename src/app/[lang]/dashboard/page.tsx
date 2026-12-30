@@ -13,6 +13,7 @@ import { newLeadCount } from "@/lib/leads";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
 import { RefreshUntilPaid } from "@/components/RefreshUntilPaid";
+import { ImportOffer } from "@/components/ImportOffer";
 import { SetupOffer } from "@/components/SetupBar";
 import { SpotNudge } from "@/components/SpotNudge";
 import { langOf } from "@/i18n/server";
@@ -135,6 +136,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                 <Link href={href(lang, `/dashboard/brand/${b.id}/promote`)} className="btn btn-ghost">{t.owner.promote}</Link>
                 <Link href={href(lang, `/dashboard/brand/${b.id}/team`)} className="btn btn-ghost">{t.owner.team}</Link>
               </div>
+              <ImportOffer lang={lang} t={t} brand={b} place="card" />
               <SetupOffer lang={lang} t={t} id={b.id} card />
               <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="min-w-0">

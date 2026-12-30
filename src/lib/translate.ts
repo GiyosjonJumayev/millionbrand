@@ -21,6 +21,10 @@ export const anthropic = () => (g.__mbai ??= new Anthropic({ maxRetries: 1, time
 
 const NAMES: Record<Locale, string> = { uz: "Uzbek (Latin script)", ru: "Russian", en: "English", kk: "Kazakh (Cyrillic script)", tr: "Turkish" };
 
+const LANG: Record<Locale, string> = { uz: "Uzbek in Latin script, with the letters o‘ and g‘ and the ’ sign", ru: "Russian", en: "English", kk: "Kazakh in Cyrillic script", tr: "Turkish" };
+/** The language to write in, as Claude is told it. */
+export const langName = (l: string) => (isLocale(l) ? LANG[l] : LANG.en);
+
 const key = (from: string, text: string) => crypto.createHash("sha256").update(`${from}\n${text.trim()}`).digest("hex").slice(0, 32);
 
 /** A remembered machine translation of `text` (written in `from`) into `lang`, if there is one. */

@@ -8,6 +8,7 @@ import { inventoryStats } from "@/lib/inventory";
 import { MARKETS, providersFor } from "@/lib/markets";
 import { setupRules } from "@/lib/setups";
 import { telegramEnabled } from "@/lib/telegram";
+import { aiOn } from "@/lib/translate";
 import { getHelp, TOPICS, type QuestionId, type TopicId } from "@/i18n/help";
 import type { Dict } from "@/i18n/dict";
 import { alternates, langOf } from "@/i18n/server";
@@ -47,7 +48,7 @@ export default async function Help(props: PageProps<"/[lang]/help">) {
     bankMin: m(bank.min * 100), bankDays: bank.days, bankMethod: t.bank.optTitle,
   };
   const names = pageName(t);
-  const hidden: QuestionId[] = [...(telegramEnabled() ? [] : ["telegram", "tg"] as const), ...(bank.on ? [] : ["company"] as const)];
+  const hidden: QuestionId[] = [...(telegramEnabled() ? [] : ["telegram", "tg"] as const), ...(bank.on ? [] : ["company"] as const), ...(aiOn() ? [] : ["import"] as const)];
   const topics: HelpTopic[] = (Object.keys(TOPICS) as TopicId[]).map((id) => ({
     id: `topic-${id}`,
     title: h.topics[id],
