@@ -38,13 +38,12 @@ export const drawable = (s: string) =>
   s.replace(/[^\u0020-\u007e\u00a0-\u024f\u02bb\u02bc\u0400-\u052f\u1e00-\u1eff\u2010-\u2014\u2018-\u201e\u2022\u2026\u20ac\u2116\u2122]/g, "").replace(/\s+/g, " ").trim();
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
-async function logoData(b: Brand): Promise<string | null> {
+export async function logoPng(b: Brand): Promise<Buffer | null> {
   if (!b.logo_file) return null;
   const file = path.join(UPLOAD_DIR, path.basename(b.logo_file));
   if (!fs.existsSync(file)) return null;
   const sharp = (await import("sharp")).default;
-  const png = await sharp(file, { density: 200 }).resize(720, 720, { fit: "contain", background: "#ffffff" }).flatten({ background: "#ffffff" }).png().toBuffer();
-  return `data:image/png;base64,${png.toString("base64")}`;
+  return sharp(file, { density: 200 }).resize(720, 720, { fit: "contain", background: "#ffffff" }).flatten({ background: "#ffffff" }).png().toBuffer();
 }
 
 /** Steady per tile, so the same wall comes out every time. */
@@ -58,7 +57,8 @@ export async function shareImage(b: Brand, format: ShareFormat, onWall: boolean,
   const tile = story ? { c: 2, r: 4, n: 8 } : { c: 1, r: 1, n: 5 };
   const rows = story ? 12 : 7;
   const tint = HEX.test(b.color.toLowerCase()) ? b.color.toLowerCase() : "#2f5bea";
-  const logo = await logoData(b);
+  const png = await logoPng(b);
+  const logo = png && `data:image/png;base64,${png.toString("base64")}`;
   const name = clip(drawable(b.name), 60);
   const headline = onWall ? t.posts.headlineWall : t.posts.headlinePage;
   /** Full size up to `fits` letters, then smaller, but never under `least`: longer text wraps instead. */
