@@ -534,6 +534,17 @@ const uz: Dict = {
     liveNote: "Obunachilaringizga ayting: Telegram va Instagram uchun rasmlar tayyor.\n{url}",
     formats: { post: "Post (Telegram, Instagram)", story: "Hikoya (story)" },
   },
+  print: {
+    title: "Chop etish uchun plakat va stikerlar",
+    text: "QR kodni mijozlar ko‘radigan joyga qo‘ying. Har birida logotipingiz va rangingiz bor. Bu A4 o‘lchamli PDF: o‘zingiz chop eting yoki bosmaxonaga bering.",
+    sayLabel: "Nima deb yozilsin",
+    says: { page: "Skanerlang va sahifamizga kiring", menu: "Skanerlang va menyuni ko‘ring", items: "Skanerlang: mahsulotlar va narxlar", review: "Skanerlang va fikringizni yozing" },
+    hint: "Telefon kamerasini kodga qarating",
+    formats: { poster: "A4 plakat", card: "Stol kartochkalari", sticker: "Stikerlar" },
+    how: { poster: "Eshik, vitrina yoki devor uchun.", card: "Bir varaqda ikkita. Qalin qog‘ozga chop eting, varaqni o‘rtasidan kesing va har bir kartochkani ikkiga buklang: u ikki tomondan o‘qiladi.", sticker: "Bir varaqda oltita, har biri 8,5 sm. Yopishqoq qog‘ozga chop eting: qadoq, kassa yoki eshik uchun." },
+    download: "PDF yuklab olish",
+    tip: "100% o‘lchamda chop eting (“Haqiqiy o‘lcham”). Ko‘p nusxa chiqarishdan oldin bittasini chop etib, telefoningiz bilan skanerlab ko‘ring.",
+  },
   tg: {
     enquiry: "{brand} uchun yangi xabar\n\nKimdan: {name}\n{contact}\n\n{message}",
     approved: "Xushxabar: {brand} endi devorda.\n{url}",

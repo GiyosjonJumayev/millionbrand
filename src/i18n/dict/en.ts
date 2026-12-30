@@ -535,6 +535,17 @@ const en = {
     liveNote: "Tell your followers: pictures for Telegram and Instagram are ready here.\n{url}",
     formats: { post: "Post (Telegram, Instagram)", story: "Story" },
   },
+  print: {
+    title: "Posters and stickers to print",
+    text: "Put your QR code where customers can see it. Each one has your logo and colour, and comes as an A4 PDF for your own printer or a print shop.",
+    sayLabel: "What it says",
+    says: { page: "Scan to visit our page", menu: "Scan to see our menu", items: "Scan to see products and prices", review: "Scan to leave a review" },
+    hint: "Point your phone camera at the code",
+    formats: { poster: "A4 poster", card: "Table cards", sticker: "Stickers" },
+    how: { poster: "For the door, window or wall.", card: "Two on a sheet. Print on thick paper, cut down the middle and fold each card in half: it reads from both sides.", sticker: "Six on a sheet, 8.5 cm each. Print on sticky paper for packaging, the till or the door." },
+    download: "Download PDF",
+    tip: "Print at 100% size (“Actual size”). Before you print many, print one and scan it with your phone.",
+  },
   tg: {
     enquiry: "New message for {brand}\n\nFrom: {name}\n{contact}\n\n{message}",
     approved: "Good news: {brand} is now live on the wall.\n{url}",
