@@ -48,7 +48,8 @@ export function PayMethods({ orderId, amount, amountUzs, methods, expiresAt, chi
 
   return (
     <div className="mt-6 space-y-4">
-      <p className={`text-[15px] ${left < 120000 ? "text-red-700" : "text-muted"}`} role="timer">
+      {/* The server renders this a moment before the browser does, so the seconds can differ. */}
+      <p className={`text-[15px] ${left < 120000 ? "text-red-700" : "text-muted"}`} role="timer" suppressHydrationWarning>
         {left > 0 ? fill(c.held, { t: `${mm}:${String(ss).padStart(2, "0")}` }) : c.holdOver}
       </p>
       {(methods.some((m) => m !== "demo") || children) && (
