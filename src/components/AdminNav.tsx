@@ -3,13 +3,14 @@ import { href, type Locale } from "@/i18n/config";
 import { ShowActiveTab } from "./ShowActiveTab";
 import type { Dict } from "@/i18n/dict/en";
 import { waitingListings } from "@/lib/listings";
+import { addressesWaiting } from "@/lib/domains";
 import { setupsWaiting } from "@/lib/setups";
 import { openCount } from "@/lib/problems";
 import { getAlerts } from "@/i18n/alerts";
 import { transfersWaiting } from "@/lib/bank";
 
-export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "home" | "setups" | "listings" | "gifts" | "users" | "payments" | "transfers" | "revenue" | "growth" | "agents" | "audit" | "security" | "launch" | "alerts" }) {
-  const waiting: Record<string, number> = { listings: waitingListings(), setups: setupsWaiting(), transfers: transfersWaiting(), alerts: openCount() };
+export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "home" | "setups" | "listings" | "gifts" | "users" | "payments" | "transfers" | "addresses" | "revenue" | "growth" | "agents" | "audit" | "security" | "launch" | "alerts" }) {
+  const waiting: Record<string, number> = { listings: waitingListings(), setups: setupsWaiting(), transfers: transfersWaiting(), addresses: addressesWaiting(), alerts: openCount() };
   const tabs = [
     ["home", t.admin.title, ""],
     ["launch", t.ops.tab, "/launch"],
@@ -21,6 +22,7 @@ export function AdminNav({ lang, t, active }: { lang: Locale; t: Dict; active: "
     ["revenue", t.revenue.adminTab, "/revenue"],
     ["payments", t.pay.payments, "/payments"],
     ["transfers", t.bank.tab, "/transfers"],
+    ["addresses", t.address.admin, "/addresses"],
     ["growth", t.growth.adminTab, "/growth"],
     ["agents", t.agents.tab, "/agents"],
     ["audit", t.trust.audit, "/audit"],

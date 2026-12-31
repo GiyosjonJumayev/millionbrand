@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { ownAddress } from "./hosts";
 import { db } from "./db";
 import { reportError } from "./problems";
 import { tError } from "@/i18n/dict";
@@ -183,6 +184,10 @@ export function langFrom(req: unknown) {
 // (src/app/[lang]/page.tsx): refresh it on the next visit after one succeeds.
 const HOME_INPUTS = /^\/api\/(admin|brands|listings|orders|payments|cron)\//;
 
+/** What a page on its owner's own web address needs. Everything else, signing in first of all, stays on the main site. */
+const OWN_ADDRESS_APIS = /^\/api\/(assistant|leads|enquiries|reports|bookings(\/.*)?|brands\/\d+\/order)$/;
+const closedHere = (req: Request) => !OWN_ADDRESS_APIS.test(new URL(req.url).pathname) && !!ownAddress(req.headers.get("host"));
+
 /**
  * Refuses a state-changing request sent from another website. Cookies are SameSite=Lax, which
  * already stops most of these; this is a second lock. Requests without an Origin header (curl,
@@ -206,6 +211,7 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
   return async (...args: A): Promise<Response> => {
     try {
       if (args[0] instanceof Request && crossSite(args[0])) throw new HttpError(403, "This request came from another website.");
+      if (args[0] instanceof Request && closedHere(args[0])) throw new HttpError(404, "Not available.");
       const res = await fn(...args);
       const req = args[0];
       if (req instanceof Request && req.method !== "GET" && res.ok && HOME_INPUTS.test(new URL(req.url).pathname)) revalidatePath("/[lang]", "page");

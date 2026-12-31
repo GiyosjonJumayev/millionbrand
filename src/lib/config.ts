@@ -86,6 +86,8 @@ export const PAGE_PLANS = {
   plus: { month: 400, year: PAGE_PLUS_YEAR_CENTS },
   pro: { month: 900, year: 7900 },
 } as const;
+/** A page's own web address, such as www.mybrand.uz, for a year. The owner buys the address itself elsewhere. */
+export const ADDRESS_YEAR_CENTS = 1900;
 export const PLAN_DAYS = { month: 30, year: 365 } as const;
 export type PaidPlan = keyof typeof PAGE_PLANS;
 export type PlanPeriod = keyof typeof PLAN_DAYS;

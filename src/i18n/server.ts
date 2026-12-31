@@ -9,6 +9,12 @@ export async function langOf(params: Promise<{ lang: string }>): Promise<{ lang:
   return { lang, t: getDict(lang) };
 }
 
+/** The same for a page on its owner's own web address, where each language is one path. */
+export const ownAlternates = (url: string, lang: Locale) => ({
+  canonical: `${url}/${lang}`,
+  languages: Object.fromEntries([...LOCALES.map((l) => [l, `${url}/${l}`]), ["x-default", `${url}/`]]),
+});
+
 /** hreflang alternates for a page path, for search engines. */
 export const alternates = (lang: Locale, path: string) => ({
   canonical: href(lang, path),

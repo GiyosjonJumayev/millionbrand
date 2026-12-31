@@ -879,6 +879,31 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS bank_invoices_due ON bank_invoices(due_on);
   `);
 
+  // A page's own web address (lib/domains.ts). The paid time is on the brand, so changing the address doesn't touch it.
+  if (!has("brands", "address_until")) addCol("ALTER TABLE brands ADD COLUMN address_until TEXT");
+  if (!has("brands", "address_reminded")) addCol("ALTER TABLE brands ADD COLUMN address_reminded TEXT");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS brand_addresses (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER REFERENCES brands(id) ON DELETE SET NULL,
+      host TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','records','live','declined','removing')),
+      token TEXT NOT NULL,
+      cname TEXT NOT NULL DEFAULT '',
+      txt_name TEXT NOT NULL DEFAULT '',
+      txt_value TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      seen TEXT NOT NULL DEFAULT '{}',
+      checked_at TEXT,
+      down_since TEXT,
+      down_told INTEGER NOT NULL DEFAULT 0,
+      live_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS brand_addresses_host ON brand_addresses(host) WHERE status != 'declined';
+    CREATE UNIQUE INDEX IF NOT EXISTS brand_addresses_brand ON brand_addresses(brand_id) WHERE status != 'removing';
+  `);
+
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
     SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e

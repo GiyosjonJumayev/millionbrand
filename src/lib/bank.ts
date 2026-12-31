@@ -22,7 +22,7 @@ export type Invoice = {
 };
 
 /** Upgrades tied to dates are left out: the dates would start, or block other buyers, before the money arrives. */
-const KINDS = ["placement", "featured", "plus", "pro", "setup"];
+const KINDS = ["placement", "featured", "plus", "pro", "setup", "address"];
 /** Money sent on the last day can take a day or two to show in the account. */
 const GRACE_DAYS = 2;
 /** An invoice holds space for days without payment, so one person, and everyone together, can hold only so much. */
