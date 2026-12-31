@@ -145,6 +145,17 @@ try {
   await watch();
   ok(await got(/✅ Fixed: The daily job/), "and when it runs again");
 
+  // One part of the daily job breaks: the rest still runs, and admins hear which part it was
+  const spot = db.prepare("SELECT id, featured_until, featured_reminded FROM brands WHERE status = 'live' LIMIT 1").get();
+  const calm = () => { db.exec("DROP TRIGGER IF EXISTS test_break"); db.prepare("UPDATE brands SET featured_until = ?, featured_reminded = ? WHERE id = ?").run(spot.featured_until, spot.featured_reminded, spot.id); };
+  cleanup.push(calm);
+  db.prepare("UPDATE brands SET featured_until = datetime('now', '+1 day'), featured_reminded = NULL WHERE id = ?").run(spot.id);
+  db.exec("CREATE TRIGGER test_break BEFORE UPDATE OF featured_reminded ON brands WHEN NEW.featured_reminded IS NOT NULL BEGIN SELECT RAISE(ABORT, 'broken on purpose'); END");
+  const broken = await (await anon.post("/api/cron/daily", { headers: { authorization: `Bearer ${CRON}` } })).json();
+  calm();
+  ok(broken.ok && broken.failed.join() === "featured" && /^millionbrands-/.test(broken.backup ?? ""), "one broken part of the daily job doesn't stop the backup");
+  ok(await got(/cron\/daily \(featured\)/), "and admins hear which part broke");
+
   // No Telegram, or Telegram refuses: email instead
   refuse = true;
   db.prepare("DELETE FROM problems").run();

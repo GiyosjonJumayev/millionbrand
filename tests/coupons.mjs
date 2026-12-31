@@ -210,6 +210,10 @@ try {
   await w.goto(`${B}/en/dashboard/brand/${a.id}/site`);
   ok(await w.locator("text=Visitors can take a coupon here.").first().isVisible() && (await w.locator("[data-testid=take-coupon]").count()) === 0, "the editor's preview shows it, but gives none away");
   const m = await open(a.c, phone);
+  db.prepare("INSERT INTO analytics_events (brand_id, day, type, count) VALUES (?, date('now'), 'impression', 1) ON CONFLICT(brand_id, day, type) DO UPDATE SET count = 1").run(a.id);
+  db.prepare("INSERT INTO analytics_events (brand_id, day, type, count) VALUES (?, date('now'), 'profile_view', 40) ON CONFLICT(brand_id, day, type) DO UPDATE SET count = 40").run(a.id);
+  await m.goto(`${B}/en/dashboard/brand/${a.id}/stats`);
+  ok((await m.evaluate(() => document.documentElement.scrollWidth)) <= 375, "statistics fit a phone when more people open the page than see its logo");
   for (const lang of ["uz", "ru", "en"]) {
     await m.goto(`${B}/${lang}/dashboard/brand/${a.id}/offers`);
     ok((await m.evaluate(() => document.documentElement.scrollWidth)) <= 375, `${lang}: the owner's page fits a phone`);

@@ -280,7 +280,8 @@ export function refundOrder(orderId: number, actorId: number | null, note = "") 
       d.prepare("DELETE FROM ad_units WHERE placement_id = ?").run(o.placement_id);
       d.prepare("UPDATE placements SET status = 'cancelled' WHERE id = ?").run(o.placement_id);
       undoLaunchBoost(o, (d.prepare("SELECT brand_id FROM placements WHERE id = ?").get(o.placement_id) as { brand_id: number }).brand_id);
-    } else undoUpgrade(o);
+    } else if (!d.prepare("SELECT 1 FROM audit_log WHERE entity = 'order' AND entity_id = ? AND action = 'paid_after_expiry_needs_refund'").get(orderId)) undoUpgrade(o);
+    // Otherwise the money came too late and nothing was given for it: taking days away would shorten what another order paid for.
     d.prepare("UPDATE orders SET status = 'refunded', refunded_at = datetime('now') WHERE id = ?").run(orderId);
     returnCredit(orderId);
     revokeReferral(orderId);

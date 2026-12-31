@@ -163,6 +163,12 @@ try {
   const pro = await buy({ kind: "pro", period: "year", weeks: 1 });
   ok((await ask(up, pro)).ok() && Date.parse(order(pro).expires_at) > Date.now() + 7 * 864e5, "a page plan can wait for a transfer");
   ok((await text(up.c, `/en/invoice/${pro}`)).includes("Page Pro, 1 year") && (await act(pro, "paid", { paidOn: day() })).ok() && !!db.prepare("SELECT pro_until FROM brands WHERE id = ?").get(up.brand).pro_until, "and starts when the money arrives");
+  // Money for an invoice that was cancelled buys nothing, so sending it back must not shorten what another order paid for.
+  const until = () => db.prepare("SELECT pro_until FROM brands WHERE id = ?").get(up.brand).pro_until;
+  const paidUntil = until(), late = await buy({ kind: "pro", period: "year", weeks: 1 });
+  ok((await ask(up, late)).ok() && (await act(late, "cancel")).ok() && (await (await act(late, "paid", { paidOn: day() })).json()).needsRefund && until() === paidUntil, "money for a cancelled page plan gives no time");
+  ok((await refund(late)).ok() && order(late).status === "refunded" && until() === paidUntil, "and refunding it takes none away");
+  ok((await refund(pro)).ok() && Date.parse(until()) < Date.now() + 864e5, "refunding the plan that did start ends it");
   const sponsor = await buy({ kind: "sponsor", weeks: 1 });
   ok((await ask(up, sponsor)).status() === 404 && (await text(up.c, `/en/checkout/${sponsor}`)).includes('data-testid="bank-note"'), "adverts with dates can't, and checkout says so");
 
@@ -201,6 +207,7 @@ try {
     })));
   };
   await look("checkout-form", w.c, `/checkout/${w1}`, (v) => v.click('[data-testid="bank-option"] summary'));
+  await look("cancelled", big.c, `/checkout/${many[0]}`);
   await p.goto(`${B}/en/checkout/${w1}`);
   await p.click('[data-testid="bank-option"] summary');
   for (const [k, v] of Object.entries({ name: "\"Navro‘z Choy\" MChJ", inn: "302345678", address: "Toshkent sh., Chilonzor 5", director: "Aliyev Bobur Karimovich" })) await p.fill(`#co-${k}`, v);

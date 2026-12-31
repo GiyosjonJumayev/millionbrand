@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import * as z from "zod/v4";
 import { db } from "./db";
+import { reportError } from "./problems";
 import { LOCALES, isLocale, type Locale } from "@/i18n/config";
 
 /**
@@ -154,7 +155,11 @@ export function autoTranslateBrand(id: number): Promise<number> {
 
 /** Same as autoTranslateBrand, for use after a response is sent: never throws. */
 export async function translateLater(id: number) {
-  try { await autoTranslateBrand(id); } catch (e) { console.error("auto-translate failed", id, e instanceof Error ? e.message : e); }
+  try { await autoTranslateBrand(id); } catch (e) {
+    console.error("auto-translate failed", id, e instanceof Error ? e.message : e);
+    // The owner sees nothing wrong, so an admin has to hear that translation stopped working.
+    reportError(e, undefined, "/auto-translate");
+  }
 }
 
 /** Shows a remembered translation of `text`, or the text itself. `auto` says whether it was translated. */
