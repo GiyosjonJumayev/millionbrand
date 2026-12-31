@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "./db";
 import { couponTotals, currencyOf } from "./coupons";
+import { followerCount, newFollowers } from "./followers";
 import { formatPrice } from "./price";
 import { managedBrands } from "./team";
 import { sendMail } from "./mail";
@@ -21,7 +22,7 @@ const CONTACTS = ["website_click", "contact_click", "whatsapp_click", "call_clic
 export type BrandWeek = {
   id: number; name: string; slug: string;
   views: [number, number]; clicks: [number, number]; visits: [number, number]; contacts: [number, number];
-  leads: number; waiting: number; reviews: number; coupons: number; couponSum: number; currency: string; adViews: number; adClicks: number;
+  leads: number; waiting: number; reviews: number; coupons: number; couponSum: number; followersNew: number; followers: number; currency: string; adViews: number; adClicks: number;
   tip: "photos" | "about" | "catalog" | "verify" | "featured" | "spot" | null;
 };
 
@@ -51,7 +52,7 @@ export function weekFor(userId: number): BrandWeek[] {
       leads: count("SELECT COUNT(*) n FROM leads WHERE brand_id = ? AND created_at > datetime('now', '-7 days')", b.id),
       waiting: count("SELECT COUNT(*) n FROM leads WHERE brand_id = ? AND status = 'new'", b.id),
       reviews: count("SELECT COUNT(*) n FROM reviews WHERE brand_id = ? AND status = 'approved' AND created_at > datetime('now', '-7 days')", b.id),
-      coupons: coupons.used, couponSum: coupons.sum, currency: currencyOf(b),
+      coupons: coupons.used, couponSum: coupons.sum, currency: currencyOf(b), followersNew: newFollowers(b.id, 7), followers: followerCount(b.id),
       adViews: ads.v, adClicks: ads.c, tip,
     };
   });
@@ -77,6 +78,7 @@ export function digestText(weeks: BrandWeek[], lang: Locale, site: string, offUr
     parts.push(`${t.contacts}: ${n(w.contacts[0])}${trend(w.contacts)}`);
     if (w.leads || w.waiting) parts.push(fill(t.leads, { n: n(w.leads), waiting: n(w.waiting) }));
     if (w.coupons) parts.push(fill(w.couponSum ? getDict(lang).coupons.digestSum : getDict(lang).coupons.digest, { n: n(w.coupons), sum: formatPrice(w.couponSum, w.currency, lang) }));
+    if (w.followersNew) parts.push(fill(getDict(lang).follow.digest, { n: n(w.followersNew), total: n(w.followers) }));
     if (w.reviews) parts.push(fill(t.reviews, { n: n(w.reviews) }));
     if (w.adViews || w.adClicks) parts.push(fill(t.ads, { views: n(w.adViews), clicks: n(w.adClicks) }));
     if (w.waiting) parts.push(`${t.answer}: ${site}/${lang}/dashboard/inbox`);

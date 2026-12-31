@@ -11,23 +11,33 @@ export const telegramEnabled = () => !!(TOKEN() && process.env.TELEGRAM_BOT_NAME
 /** Telegram's API address; tests point TELEGRAM_API at a local stand-in. */
 const API = () => (process.env.TELEGRAM_API ?? "https://api.telegram.org").replace(/\/$/, "");
 
-/** Sends one message. Never throws; returns false when Telegram didn't take it (no bot, blocked bot, no connection). */
-export async function sendTelegram(chatId: string, text: string, extra: Record<string, unknown> = {}): Promise<boolean> {
-  if (!TOKEN()) return false;
+/** `status` is 0 when Telegram couldn't be reached; `error` is Telegram's own explanation. */
+export type TelegramResult = { ok: boolean; status: number; error: string };
+
+/** Calls one method of the bot API. Never throws. */
+export async function callTelegram(method: string, body: Record<string, unknown>): Promise<TelegramResult> {
+  if (!TOKEN()) return { ok: false, status: 0, error: "no bot" };
   try {
-    const res = await fetch(`${API()}/bot${TOKEN()}/sendMessage`, {
+    const res = await fetch(`${API()}/bot${TOKEN()}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true, ...extra }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) console.error("telegram send failed", res.status);
-    return res.ok;
+    if (res.ok) return { ok: true, status: res.status, error: "" };
+    const j = (await res.json().catch(() => null)) as { description?: string } | null;
+    console.error("telegram call failed", method, res.status);
+    return { ok: false, status: res.status, error: j?.description ?? "" };
   } catch (e) {
-    console.error("telegram send failed", e instanceof Error ? e.message : e);
-    return false;
+    const error = e instanceof Error ? e.message : String(e);
+    console.error("telegram call failed", method, error);
+    return { ok: false, status: 0, error };
   }
 }
+
+/** Sends one message. Never throws; returns false when Telegram didn't take it (no bot, blocked bot, no connection). */
+export const sendTelegram = async (chatId: string, text: string, extra: Record<string, unknown> = {}): Promise<boolean> =>
+  (await callTelegram("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true, ...extra })).ok;
 
 /** A one-time link that connects the signed-in user's Telegram chat when they press Start. */
 export function linkUrl(userId: number) {

@@ -57,10 +57,11 @@ const en = {
     daily: ["The daily job didn't run", "No backup, reminders or weekly summaries for more than a day. On GitHub open Actions → daily and see why it stopped."],
     backup: ["No fresh backup", "The daily job ran but made no copy of the database. Press “Back up now” in Admin → Launch and read the error."],
     disk: ["The disk is almost full: {mb} MB left", "When it fills up, the site stops saving orders and pictures. Make the volume bigger in Railway."],
+    followers: ["Offers don't reach followers", "Telegram refuses our bot. Check TELEGRAM_BOT_TOKEN in the Railway settings. If you made a new token in BotFather, enter it there. Offers wait for a day, then they are dropped."],
   } as Record<string, [string, string]>,
 };
 export type AlertWords = typeof en;
-export type AlertKind = "error" | "database" | "down" | "checkout" | "callback" | "refused" | "refund" | "mismatch" | "stalled" | "mail" | "daily" | "backup" | "disk";
+export type AlertKind = "error" | "database" | "down" | "checkout" | "callback" | "refused" | "refund" | "mismatch" | "stalled" | "mail" | "daily" | "backup" | "disk" | "followers";
 
 const ru: AlertWords = {
   tab: "Неполадки",
@@ -114,6 +115,7 @@ const ru: AlertWords = {
     daily: ["Ежедневная задача не сработала", "Больше суток нет резервной копии, напоминаний и еженедельных сводок. На GitHub откройте Actions → daily и посмотрите, почему она остановилась."],
     backup: ["Нет свежей резервной копии", "Ежедневная задача сработала, но копию базы не сделала. Нажмите «Сделать копию» в разделе «Админ → Запуск» и прочитайте ошибку."],
     disk: ["Диск почти заполнен: осталось {mb} МБ", "Когда место закончится, сайт перестанет сохранять заказы и картинки. Увеличьте диск (volume) в Railway."],
+    followers: ["Акции не доходят до подписчиков", "Telegram не принимает нашего бота. Проверьте TELEGRAM_BOT_TOKEN в настройках Railway. Если вы получили новый токен в BotFather, впишите его туда. Акции ждут отправки сутки, потом сообщение отменяется."],
   },
 };
 
@@ -169,6 +171,7 @@ const uz: AlertWords = {
     daily: ["Kundalik vazifa ishlamadi", "Bir kundan ko‘p vaqtdan beri zaxira nusxa, eslatma va haftalik hisobot yo‘q. GitHub’da Actions → daily bo‘limini ochib, nega to‘xtaganini ko‘ring."],
     backup: ["Yangi zaxira nusxa yo‘q", "Kundalik vazifa ishladi, lekin bazadan nusxa olmadi. «Admin → Ishga tushirish»da «Hozir nusxa olish»ni bosing va xatoni o‘qing."],
     disk: ["Disk deyarli to‘ldi: {mb} MB qoldi", "Joy tugasa, sayt buyurtma va rasmlarni saqlay olmay qoladi. Railway’da diskni (volume) kattalashtiring."],
+    followers: ["Aksiyalar obunachilarga yetib bormayapti", "Telegram botimizni qabul qilmayapti. Railway sozlamalarida TELEGRAM_BOT_TOKEN’ni tekshiring. BotFather’da yangi token olgan bo‘lsangiz, uni o‘sha yerga yozing. Aksiya bir kun kutadi, keyin xabar bekor qilinadi."],
   },
 };
 

@@ -20,7 +20,7 @@ export type Problem = {
 };
 
 /** Found by a check that also sees when it is over. Everything else is a single event and closes after a quiet day. */
-export const STATE_KINDS: AlertKind[] = ["disk", "mismatch", "stalled", "mail", "daily", "backup"];
+export const STATE_KINDS: AlertKind[] = ["disk", "mismatch", "stalled", "mail", "daily", "backup", "followers"];
 
 const REMIND_HOURS = 24;
 const RETRY_HOURS = 1;
