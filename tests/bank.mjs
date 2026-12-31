@@ -31,10 +31,12 @@ const shop = async (name, country = "Uzbekistan") => {
   const brand = (await (await c.post("/api/brands", { multipart: { data: JSON.stringify({ name: `${name} ${uniq()}`, category: "food-drink", city: "Tashkent", country, phone: "+998 71 200 00 11", rights_confirmed: true, main_lang: "en" }), logo: { name: "logo.png", mimeType: "image/png", buffer: LOGO } } })).json()).id;
   return { c, email, brand, id: db.prepare("SELECT id FROM users WHERE email = ?").get(email).id };
 };
-/** Free blocks for this test, found the way a buyer's browser would. */
+/** Free blocks for this test. Looks for a free place first: orders are limited per hour, so a big spot can't be found by trying. */
 const hold = async (s, w = 10, h = 10) => {
-  for (let i = 0; i < 400; i++) {
+  const taken = db.prepare("SELECT 1 FROM placements WHERE status IN ('reserved','in_review','live') AND x < ? AND x + w > ? AND y < ? AND y + h > ? LIMIT 1");
+  for (let i = 0; i < 20000; i++) {
     const x = Math.floor(Math.random() * (390 - w)), y = Math.floor(Math.random() * (1000 - h));
+    if (taken.get(x + w, x, y + h, y)) continue;
     const r = await s.c.post("/api/orders", { data: { brandId: s.brand, x, y, w, h, lang: "en" } });
     if (r.ok()) return (await r.json()).orderId;
     if (r.status() !== 409) throw new Error(await r.text());
