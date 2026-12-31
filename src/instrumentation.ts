@@ -1,10 +1,12 @@
 import type { Instrumentation } from "next";
 
-/** Runs once when the server starts: sends booking reminders (lib/booking.ts), looks at owners' web addresses (lib/addressJobs.ts) and watches for problems (lib/watch.ts). */
+/** Runs once when the server starts: sends booking reminders (lib/booking.ts) and new offers to followers (lib/followers.ts), looks at owners' web addresses (lib/addressJobs.ts) and watches for problems (lib/watch.ts). */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { startReminders } = await import("./lib/booking");
   startReminders();
+  const { startNews } = await import("./lib/followers");
+  startNews();
   const { startAddressChecks } = await import("./lib/addressJobs");
   startAddressChecks();
   if (process.env.NODE_ENV !== "production" || process.env.NEXT_PHASE === "phase-production-build") return;

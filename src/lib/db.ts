@@ -859,6 +859,36 @@ function migrate(db: Database.Database) {
     );
   `);
 
+  // People who follow a brand on Telegram and get its new offers (lib/followers.ts). `tell` = 1: the offer waits to be sent;
+  // `news_id`: the message it went out in. `last_id` is how far that message got in the list of followers.
+  if (!has("brand_offers", "tell")) addCol("ALTER TABLE brand_offers ADD COLUMN tell INTEGER NOT NULL DEFAULT 0");
+  if (!has("brand_offers", "news_id")) addCol("ALTER TABLE brand_offers ADD COLUMN news_id INTEGER");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS brand_followers (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      chat_id TEXT NOT NULL,
+      lang TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (brand_id, chat_id)
+    );
+    CREATE INDEX IF NOT EXISTS brand_followers_chat ON brand_followers(chat_id);
+    CREATE INDEX IF NOT EXISTS brand_followers_order ON brand_followers(brand_id, id);
+    CREATE INDEX IF NOT EXISTS brand_offers_tell ON brand_offers(brand_id) WHERE tell = 1;
+    CREATE TABLE IF NOT EXISTS follower_news (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      last_id INTEGER NOT NULL DEFAULT 0,
+      max_id INTEGER NOT NULL,
+      sent INTEGER NOT NULL DEFAULT 0,
+      tries INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      done_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS follower_news_brand ON follower_news(brand_id, created_at);
+    CREATE INDEX IF NOT EXISTS follower_news_open ON follower_news(id) WHERE done_at IS NULL;
+  `);
+
   // The AI assistant on a page (lib/assistant.ts): visitors' chats, and how many answers each page used in a month.
   if (!has("brands", "assistant")) addCol("ALTER TABLE brands ADD COLUMN assistant TEXT NOT NULL DEFAULT '{}'");
   db.exec(`

@@ -8,6 +8,7 @@ import { fill, href } from "@/i18n/config";
 import { PrizeFound, ReplyForm, ReviewForm } from "@/components/Community";
 import { ReviewList } from "@/components/page/ReviewList";
 import { activeOffers, approvedReviews, myReview, prizeOn } from "@/lib/community";
+import { userFollows } from "@/lib/followers";
 import { couponStates, deviceId } from "@/lib/coupons";
 import { canManage } from "@/lib/team";
 import { photoUrl, publicPage } from "@/lib/pages";
@@ -53,6 +54,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
   const open = isUnclaimed(b);
   const { plan, design, blocks, auto } = publicPage(b, lang);
   const page = pageData(b, lang, t, auto);
+  if (user && page.follow) page.following = userFollows(user.id, b.id);
   const { photos, rating } = page;
   const owned = user && user.id === b.user_id;
   const manager = canManage(user, b);

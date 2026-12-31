@@ -2,6 +2,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { CouponNumbers } from "@/components/CouponNumbers";
 import { couponTotals, currencyOf } from "@/lib/coupons";
+import { FollowerNumbers } from "@/components/FollowerNumbers";
+import { followerCount, newFollowers } from "@/lib/followers";
 import { BrandTabs } from "@/components/BrandTabs";
 import { langOf } from "@/i18n/server";
 import { fill, href, num } from "@/i18n/config";
@@ -34,6 +36,7 @@ export default async function Stats(props: PageProps<"/[lang]/dashboard/brand/[i
     return { day, imp: daily.find((r) => r.day === day && r.type === "impression")?.count ?? 0 };
   });
   const coupons = couponTotals(brand.id, days);
+  const followers = followerCount(brand.id);
   const max = Math.max(1, ...series.map((s) => s.imp));
   const enquiries = (db().prepare("SELECT COUNT(*) n FROM enquiries WHERE brand_id = ? AND created_at >= ?").get(brand.id, iso((days - 1) * 864e5)) as { n: number }).n;
   const steps = TYPES.map((k, i) => ({ k, label: o.funnelSteps[i], n: now[k] }));
@@ -73,6 +76,13 @@ export default async function Stats(props: PageProps<"/[lang]/dashboard/brand/[i
           <section className="mt-6" aria-labelledby="stats-coupons" data-testid="stats-coupons">
             <h2 id="stats-coupons" className="mb-3 font-display text-xl font-bold">{t.coupons.results}</h2>
             <CouponNumbers n={coupons} currency={currencyOf(brand)} lang={lang} t={t} />
+          </section>
+        )}
+
+        {followers > 0 && (
+          <section className="mt-6" aria-labelledby="stats-followers" data-testid="stats-followers">
+            <h2 id="stats-followers" className="mb-3 font-display text-xl font-bold">{t.follow.title}</h2>
+            <FollowerNumbers total={followers} fresh={newFollowers(brand.id, days)} days={days} lang={lang} t={t} />
           </section>
         )}
 

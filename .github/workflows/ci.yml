@@ -81,6 +81,7 @@ jobs:
           npm run test:alerts
           npm run test:booking
           npm run test:coupons
+          npm run test:follow
           npm run test:address
       - name: Server log
         if: failure()

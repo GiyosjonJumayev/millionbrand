@@ -1,6 +1,7 @@
 import { isUnclaimed, localize, logoUrl, placementsFor, type Brand } from "./brands";
 import { publicBooking } from "./booking";
 import { publicCatalog } from "./catalog";
+import { canFollow, followUrl } from "./followers";
 import { reviewSummary } from "./community";
 import { citySlug } from "./places";
 import { limitsFor, photosOf, photoUrl } from "./pages";
@@ -39,6 +40,7 @@ export function pageData(b: Brand, lang: Locale, t: Dict, auto = false, base = "
     orders: b.status === "live" && b.orders_on !== 0,
     booking: publicBooking(b, lang),
     rating: reviewSummary(b.id),
+    follow: canFollow(b) ? followUrl(b.id, lang) : "", following: false,
     onWall: placementsFor(b.id).some((p) => p.status === "live"), wallHref: `${href(lang, "/")}/?at=${b.slug}#wall`,
   };
 }

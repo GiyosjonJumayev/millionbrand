@@ -9,6 +9,7 @@ import { activeOffers } from "./community";
 import { ASSISTANT_CHAT_MAX, ASSISTANT_NOTES_MAX, ASSISTANT_QUESTION_MAX, assistantAllowance } from "./config";
 import { audit, db } from "./db";
 import { sendMail } from "./mail";
+import { hasContact } from "./links";
 import { pageData } from "./pageData";
 import { planOf, publicPage } from "./pages";
 import { formatPrice } from "./price";
@@ -42,19 +43,13 @@ export const assistantReady = (b: Brand) =>
 
 // ---------- What the owner tells it ----------
 
-const LINKY = /https?:|www\.|t\.me|\w\.(?:com|uz|ru|net|org|info|xyz|me|io|kz|kg|tr)\b|(?:^|\s)@\w{4,}/i;
-/** Phone and card numbers, told apart from prices such as "1 500 000" and from dates. */
-export function hasNumber(s: string) {
-  const runs = s.replace(/\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/g, " ").match(/\+?\d(?:[ \t().\-–]{0,2}\d){8,}/g) ?? [];
-  return runs.some((r) => r.startsWith("+") || r.split(/[-–]/).some((x) => !/^\s*\d{1,3}(?:[ .]\d{3}){0,3}\s*$/.test(x) || x.replace(/\D/g, "").length > 10));
-}
 const clean = (v: unknown, max: number) => String(v ?? "").replace(/\r\n/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, max);
 
 /** Links and numbers on a public page wait for an admin's check, so they can't come in through the notes either. */
 function cleanNotes(v: unknown) {
   const notes = clean(v, ASSISTANT_NOTES_MAX + 1);
   if (notes.length > ASSISTANT_NOTES_MAX) throw new HttpError(400, "These notes are too long. Please shorten them.");
-  if (LINKY.test(notes) || hasNumber(notes)) throw new HttpError(400, "Leave links, phone numbers and card numbers out of the notes. Put contacts on your page instead.");
+  if (hasContact(notes)) throw new HttpError(400, "Leave links, phone numbers and card numbers out of the notes. Put contacts on your page instead.");
   return notes;
 }
 
@@ -73,7 +68,7 @@ export function answerMissed(b: Brand, userId: number, id: number, answer: unkno
   if (text.length < 2) throw new HttpError(400, "Please write an answer.");
   const old = assistantOf(b);
   // A visitor's own number or link in the question isn't the owner's to fix; it is left out.
-  const question = LINKY.test(q.body) || hasNumber(q.body) ? "" : q.body.replace(/\s+/g, " ");
+  const question = hasContact(q.body) ? "" : q.body.replace(/\s+/g, " ");
   const notes = cleanNotes([old.notes, [question, text].filter(Boolean).join("\n")].filter(Boolean).join("\n\n"));
   db().transaction(() => {
     db().prepare("UPDATE brands SET assistant = ? WHERE id = ?").run(JSON.stringify({ ...old, notes }), b.id);
@@ -125,6 +120,7 @@ export function factsFor(b: Brand, notes = assistantOf(b).notes) {
     opening_hours: p.hours, address: p.place, phone: p.phone, whatsapp: p.whatsapp, email: p.email, website: p.website, social: p.socials.map(([k, v]) => `${k}: ${v}`),
     notice: design.notice.on ? design.notice.text : "",
     offers: activeOffers(b.id).map((o) => some({ title: o.title, details: o.details, code: o.code, how_to_get: o.coupon ? `Personal coupon: take it with the "${t.coupons.get}" button in the "${t.growth.offersTitle}" section of this page, then show it in the shop.` : "", valid_until: o.ends_at })),
+    new_offers_on_telegram: p.follow ? `Press "${t.follow.button}" at the top of this page, then Start in Telegram, to be told about new offers.` : "",
     products_and_services: p.items.map((i) => some({ name: i.name, group: i.grp, price: price(i) || "not given", description: brief ? i.description.slice(0, 120) : i.description, sold_out: i.available ? undefined : true })),
     online_booking: s && p.booking ? some({
       services: p.booking.services.map((x) => some({ name: x.name, minutes: x.minutes, price: x.price })),

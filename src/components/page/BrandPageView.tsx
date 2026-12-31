@@ -250,7 +250,7 @@ export function BrandPageView({ page: p, design: d, blocks, slots, t, lang, prev
 
   function heroArea() {
     const logo = (cls: string) => <Pic src={p.logo} fit="contain" className={`shrink-0 rounded-2xl bg-white shadow-xl ring-4 ring-white ${cls}`} />;
-    const share = (tone: "dark" | "light") => p.live && <div className="mt-4"><SaveShare slug={p.slug} name={p.name} onWall={p.onWall} tone={tone} /></div>;
+    const share = (tone: "dark" | "light") => p.live && <div className="mt-4"><SaveShare slug={p.slug} name={p.name} onWall={p.onWall} follow={p.follow} following={p.following} tone={tone} /></div>;
     const lead = narrow ? buttons : buttons.slice(0, 2);
     const actions = (dark: boolean, center = false) => lead.length > 0 && (
       <div className={`mt-5 ${center && !narrow ? "flex justify-center" : ""}`}><PageButtons brandId={p.id} buttons={lead} card={card} variant={narrow ? "stack" : "hero"} onDark={dark && !narrow} /></div>

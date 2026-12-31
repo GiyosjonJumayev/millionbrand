@@ -2,6 +2,7 @@ import QRCode from "qrcode";
 import { BrandTabs } from "@/components/BrandTabs";
 import { CopyField } from "@/components/CopyField";
 import { CouponNumbers } from "@/components/CouponNumbers";
+import { FollowerNumbers } from "@/components/FollowerNumbers";
 import { OfferManager } from "@/components/OfferManager";
 import { RenewTill } from "@/components/RenewTill";
 import { settingsOf } from "@/lib/booking";
@@ -9,6 +10,7 @@ import { clock, localAt } from "@/lib/bookingRules";
 import { activeOffers } from "@/lib/community";
 import { couponTotals, currencyOf, lastUsed, tillKey, totalsByOffer } from "@/lib/coupons";
 import { showCode, showDate } from "@/lib/couponRules";
+import { canFollow, followerCount, followUrl, newFollowers, newsByOffer } from "@/lib/followers";
 import { siteUrl } from "@/lib/mail";
 import { formatPrice } from "@/lib/price";
 import { langOf } from "@/i18n/server";
@@ -26,6 +28,7 @@ export default async function Offers(props: PageProps<"/[lang]/dashboard/brand/[
   const g = t.coupons;
   const totals = totalsByOffer(brand.id);
   const used = lastUsed(brand.id);
+  const followers = canFollow(brand) ? followerCount(brand.id) : 0;
   const currency = currencyOf(brand);
   const { tz } = settingsOf(brand);
   const till = totals.length ? href(lang, `/till/${tillKey(brand.id)}`) : "";
@@ -44,7 +47,19 @@ export default async function Offers(props: PageProps<"/[lang]/dashboard/brand/[
             <CouponNumbers n={couponTotals(brand.id, 30)} currency={currency} lang={lang} t={t} />
           </section>
         )}
-        <OfferManager brandId={brand.id} offers={activeOffers(brand.id)} counts={Object.fromEntries(totals.map((o) => [o.id, { taken: o.taken, used: o.used }]))} />
+        <OfferManager brandId={brand.id} offers={activeOffers(brand.id)} counts={Object.fromEntries(totals.map((o) => [o.id, { taken: o.taken, used: o.used }]))} followers={followers} news={newsByOffer(brand.id)} />
+        {canFollow(brand) && (
+          <section className="mt-8" aria-labelledby="followers-title" data-testid="followers">
+            <h2 id="followers-title" className="font-display text-2xl font-bold">{t.follow.title}</h2>
+            <p className="mb-3 mt-1 text-muted">{t.follow.lead}</p>
+            <FollowerNumbers total={followers} fresh={newFollowers(brand.id, 30)} days={30} lang={lang} t={t} />
+            <div className="card mt-4 p-5">
+              <h3 className="mb-2 font-semibold">{t.follow.link}</h3>
+              <CopyField id="follow-link" value={followUrl(brand.id, lang)} label={t.follow.link} />
+              <p className="mt-2 text-sm text-muted">{t.follow.linkHint}</p>
+            </div>
+          </section>
+        )}
         {totals.length > 0 && (
           <>
             <section className="card mt-6 p-6" aria-labelledby="till-title" data-testid="till-box">
