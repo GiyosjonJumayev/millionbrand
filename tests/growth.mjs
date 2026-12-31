@@ -12,7 +12,8 @@ import { request } from "playwright";
 const fakeIp = () => ({ "x-forwarded-for": `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}` });
 const B = process.env.BASE_URL ?? "http://localhost:3000";
 const LOGO = fs.readFileSync(fileURLToPath(new URL("./fixtures/logo.png", import.meta.url)));
-const db = new Database(path.join(process.env.DATA_DIR ?? path.join(process.cwd(), "data"), "millionbrands.db"), { readonly: true });
+const db = new Database(path.join(process.env.DATA_DIR ?? path.join(process.cwd(), "data"), "millionbrands.db"));
+db.pragma("busy_timeout = 5000");
 let failed = 0;
 const ok = (c, m) => { console.log(c ? "ok  " : "FAIL", m); if (!c) failed++; };
 const uniq = () => `${Date.now().toString(36)}${crypto.randomBytes(2).toString("hex")}`;
@@ -165,6 +166,16 @@ try {
   ok((await demo.post("/api/cron/daily")).status() === 401, "the daily job needs its secret");
   const cron = await demo.post("/api/cron/daily", { headers: { authorization: "Bearer cronsecret" } });
   ok(cron.ok() && "featuredReminders" in (await cron.json()), "the daily job runs renewal reminders");
+  const soon = db.prepare("SELECT b.id, b.status, b.featured_until, b.featured_reminded, u.email FROM brands b JOIN users u ON u.id = b.user_id WHERE b.status = 'live' LIMIT 1").get();
+  const reminded = () => db.prepare("SELECT featured_reminded r FROM brands WHERE id = ?").get(soon.id).r;
+  const daily = () => demo.post("/api/cron/daily", { headers: { authorization: "Bearer cronsecret" } });
+  db.prepare("UPDATE brands SET status = 'hidden', featured_until = datetime('now', '+1 day'), featured_reminded = NULL WHERE id = ?").run(soon.id);
+  await daily();
+  const quiet = reminded() === null;
+  db.prepare("UPDATE brands SET status = 'live' WHERE id = ?").run(soon.id);
+  await daily();
+  ok(quiet && reminded() !== null, "a hidden page gets no renewal reminder, a live one does");
+  db.prepare("UPDATE brands SET status = ?, featured_until = ?, featured_reminded = ? WHERE id = ?").run(soon.status, soon.featured_until, soon.featured_reminded, soon.id);
 
   // Admin growth page
   const g = await html(admin, "/en/admin/growth");

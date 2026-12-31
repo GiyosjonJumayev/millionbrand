@@ -19,7 +19,7 @@ export async function lookAtAddresses() {
 /** Once for each paid year, two weeks before it ends. */
 export async function remindAddresses() {
   const rows = db().prepare(
-    `SELECT id, address_until until FROM brands WHERE address_until > datetime('now') AND address_until <= datetime('now', '+${REMIND_DAYS} days') AND (address_reminded IS NULL OR address_reminded != address_until)`
+    `SELECT id, address_until until FROM brands WHERE status != 'hidden' AND address_until > datetime('now') AND address_until <= datetime('now', '+${REMIND_DAYS} days') AND (address_reminded IS NULL OR address_reminded != address_until)`
   ).all() as { id: number; until: string }[];
   let sent = 0;
   for (const r of rows) {

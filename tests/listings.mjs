@@ -192,9 +192,17 @@ try {
   // ---------- Undoing ----------
   await shop.c.post(`/api/brands/${usta.id}/logo`, { multipart: { logo: doc, rights: "1" } });
   db.prepare("UPDATE brands SET name = 'Taken over', phone = '+1' WHERE id = ?").run(usta.id);
+  // What came in while the wrong person had the page: a booking, a chat with the assistant, and their settings.
+  db.prepare(`UPDATE brands SET booking = '{"on":true}', assistant = '{"on":true,"notes":"Pay to my card"}' WHERE id = ?`).run(usta.id);
+  db.prepare("INSERT INTO booking_services (brand_id, name, minutes) VALUES (?, 'Oil', 30)").run(usta.id);
+  db.prepare("INSERT INTO bookings (brand_id, service, minutes, starts_at, ends_at, tz, name, phone, status, token) VALUES (?, 'Oil', 30, '2030-01-01 10:00:00', '2030-01-01 10:30:00', 'Asia/Tashkent', 'Customer', '+998901112233', 'confirmed', ?)").run(usta.id, `undo-${u}`);
+  const chat = db.prepare("INSERT INTO assistant_chats (brand_id, token) VALUES (?, ?)").run(usta.id, `undo-${u}`).lastInsertRowid;
+  db.prepare("INSERT INTO assistant_messages (chat_id, role, body) VALUES (?, 'user', 'My phone is +998901112233')").run(chat);
   ok((await act({ action: "undoClaim", id: usta.id })).ok(), "an admin can undo a claim");
   const back = db.prepare("SELECT * FROM brands WHERE id = ?").get(usta.id);
   ok(back.listing === 1 && back.name === `Usta ${u}` && back.phone === "+998 93 500 11 22" && back.logo_file === null, "the page is as it was before", back);
+  const left = ["bookings", "booking_services", "assistant_chats"].filter((t) => db.prepare(`SELECT 1 FROM ${t} WHERE brand_id = ?`).get(usta.id));
+  ok(!left.length && back.booking === "{}" && back.assistant === "{}" && !db.prepare("SELECT 1 FROM assistant_messages WHERE chat_id = ?").get(chat), "bookings, chats and their settings don't pass to the next owner", left);
   ok((await shop.c.get(`/en/dashboard/brand/${usta.id}`)).status() === 404, "the person can't open it any more");
 
   // ---------- Removing ----------
@@ -238,7 +246,7 @@ try {
   await page.click('[data-testid="spot-nudge"] a');
   await page.waitForURL(/advertise\?brand=/);
   await page.getByRole("button", { name: "Find a free spot for me" }).click();
-  await page.waitForTimeout(800);
+  await page.waitForSelector("text=/^Spot chosen at/");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.waitForSelector('[data-testid="logo-needed"]');
   await page.getByRole("button", { name: "Preview", exact: true }).click();

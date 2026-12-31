@@ -112,7 +112,7 @@ function Done({ text, cta, to, label, lang, t }: { text: string; cta?: string; t
   return (
     <div className="mt-6 rounded-2xl bg-paper p-5">
       <p className="text-[17px]">{text}</p>
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         <Link href={href(lang, to ?? "/dashboard")} className="btn btn-primary">{to ? label ?? t.setup.open : t.checkout.toDashboard}</Link>
         {cta && <Link href={href(lang, cta)} className="btn btn-ghost">{t.checkout.again}</Link>}
       </div>

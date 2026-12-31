@@ -10,6 +10,7 @@ import { CURRENCIES, IMPORT_MAX_FILES, IMPORT_MAX_TEXT } from "./config";
 import { isCustom, isEmpty } from "./design";
 import { marketOf } from "./markets";
 import { blocksOf, cleanWhatsapp, limitsFor, photosOf, removeFile, savePage, storeImage } from "./pages";
+import { reportError } from "./problems";
 import { aiOn, anthropic, langName, MODEL } from "./translate";
 
 /**
@@ -248,7 +249,10 @@ Write the tagline, description, item names, groups, captions and sections in ${l
     if (e instanceof HttpError) throw e;
     // An answer cut off in the middle is not valid JSON, so it fails before we can look at why it stopped.
     if (stop === "max_tokens") throw new HttpError(422, "There is too much here to read at once. Send fewer files at a time.");
-    if (!signal.aborted) console.error(JSON.stringify({ level: "error", time: new Date().toISOString(), message: `import: ${e instanceof Error ? e.message : e}` }));
+    if (!signal.aborted) {
+      console.error(JSON.stringify({ level: "error", time: new Date().toISOString(), message: `import: ${e instanceof Error ? e.message : e}` }));
+      reportError(e, "POST", "/api/brands/[id]/import");
+    }
     throw new HttpError(503, FAILED);
   }
 }

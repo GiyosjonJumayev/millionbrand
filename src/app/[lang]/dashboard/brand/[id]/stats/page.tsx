@@ -80,14 +80,15 @@ export default async function Stats(props: PageProps<"/[lang]/dashboard/brand/[i
           <h2 className="font-display text-xl font-bold">{o.funnel}</h2>
           <ol className="mt-4 space-y-2">
             {steps.map((s, i) => {
-              const pct = steps[0].n ? (s.n / steps[0].n) * 100 : 0;
+              // Against the largest step, not the first: a page opened from a QR code has more views than its logo has on the wall.
+              const pct = (s.n / Math.max(1, ...steps.map((x) => x.n))) * 100;
               // Share of the step before. Visitors can also arrive from search or the directory,
               // so a later step can exceed an earlier one; a rate above 100% would mislead.
               const conv = i > 0 && steps[i - 1].n && s.n <= steps[i - 1].n ? ((s.n / steps[i - 1].n) * 100).toFixed(1) + "%" : "";
               return (
                 <li key={s.k} className="grid grid-cols-[150px_minmax(0,1fr)_70px] items-center gap-3 text-[15px] sm:grid-cols-[200px_minmax(0,1fr)_90px]">
                   <span>{s.label}</span>
-                  <span className="h-7 rounded-md bg-paper"><span className="block h-full rounded-md bg-brand-600" style={{ width: `${Math.max(i === 0 && s.n ? 100 : pct, s.n ? 1 : 0)}%` }} /></span>
+                  <span className="h-7 rounded-md bg-paper"><span className="block h-full rounded-md bg-brand-600" style={{ width: `${Math.max(pct, s.n ? 1 : 0)}%` }} /></span>
                   <span className="text-right tabular-nums">{num(s.n, lang)}<span className="block text-xs text-muted">{conv}</span></span>
                 </li>
               );

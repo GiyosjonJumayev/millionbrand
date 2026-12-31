@@ -149,6 +149,7 @@ try {
   ok(/too much here/.test((await post(other, [shot])).error), "an answer that is cut off is never used");
   mode = "down";
   ok(/не смог прочитать файлы/.test((await post(other, [shot], "", { cookie: other.h.cookie.replace("mb_lang=en", "mb_lang=ru") })).error), "an outage gives a message in the owner's language");
+  ok(db.prepare("SELECT 1 FROM problems WHERE kind = 'error' AND key LIKE '%/import'").get(), "and admins get an alert about it");
   mode = "slow";
   const ctl = new AbortController(), fd = new FormData();
   fd.append("files", new Blob([shot.buffer], { type: "image/jpeg" }), "a.jpg");
