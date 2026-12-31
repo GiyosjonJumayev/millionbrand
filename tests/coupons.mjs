@@ -3,6 +3,7 @@
 // Start the app with CRON_SECRET=cronsecret, then: npm run test:coupons. Reads the app's database (DATA_DIR, default ./data).
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -137,6 +138,13 @@ try {
   await a.c.post(`/api/brands/${a.id}/till`);
   ok(key() !== old && (await till({ action: "check", code: c3 }, old)).status() === 404 && (await till({ action: "check", code: c3 })).ok(), "a new link switches the old one off");
   ok((await (await v.get(`/en/till/${old}`)).text()).includes("no longer works"), "and the old page says so");
+
+  // On the owner's own web address the button leads to the main site, which keeps the coupon
+  const host = `www.kupon-${uniq()}.uz`;
+  db.prepare("INSERT INTO brand_addresses (brand_id, host, token, status) VALUES (?,?,?,'live')").run(a.id, host, crypto.randomBytes(16).toString("hex"));
+  db.prepare("UPDATE brands SET address_until = datetime('now', '+1 day') WHERE id = ?").run(a.id);
+  const ownPage = await new Promise((done, fail) => http.get(`${B}/en`, { headers: { host } }, (res) => { let s = ""; res.on("data", (x) => (s += x)); res.on("end", () => done(seen(s))); }).on("error", fail));
+  ok(ownPage.includes('data-testid="take-there"') && ownPage.includes(`/en/b/${a.slug}#offers-title`) && !ownPage.includes('data-testid="take-coupon"'), "on the owner's own web address, the button leads to the coupon on the main site");
 
   // In the browser: a customer takes one, the shop's camera reads it
   const cust = await open(null, phone);

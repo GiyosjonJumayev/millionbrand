@@ -6,6 +6,7 @@ import { HttpError } from "./auth";
 import { announcePaid } from "./notices";
 import { invoiced } from "./bank";
 import { setupPayable } from "./setups";
+import { addressOffered } from "./domains";
 import { earnCommission, revokeCommission } from "./agents";
 import { activateUpgrade, holdSpotlight, startLaunchBoost, undoLaunchBoost, reapplyCredit, releaseSponsorship, returnCredit, rewardReferral, revokeReferral, undoUpgrade, useCredit, holdSponsorship, type OrderRow } from "./growth";
 
@@ -109,13 +110,13 @@ export function reserve(userId: number, brandId: number, r: Rect) {
  * Opens an order for an upgrade of a brand already on the wall. The order points at the
  * brand's live placement only to keep one orders table; it never touches wall units.
  */
-export function reserveUpgrade(userId: number, brandId: number, kind: "featured" | "sponsor" | "spotlight" | "plus" | "pro" | "ad" | "setup", weeks: number, category: string, weekCents: number, day?: string, ad?: { kind: AdKind; target: string }, period?: PlanPeriod, setupId?: number) {
+export function reserveUpgrade(userId: number, brandId: number, kind: "featured" | "sponsor" | "spotlight" | "plus" | "pro" | "ad" | "setup" | "address", weeks: number, category: string, weekCents: number, day?: string, ad?: { kind: AdKind; target: string }, period?: PlanPeriod, setupId?: number) {
   releaseExpired();
   const d = db();
   let p = d.prepare("SELECT id FROM placements WHERE brand_id = ? AND status = 'live' ORDER BY id DESC LIMIT 1").get(brandId) as { id: number } | undefined;
   // A page plan or page set-up is about the page, so a claimed starter page can buy one before it has a place on the wall. Orders
   // must point at a placement: an empty, cancelled one stands in, and nothing on the wall ever reads it.
-  if (!p && (kind === "plus" || kind === "pro" || kind === "setup")) {
+  if (!p && (kind === "plus" || kind === "pro" || kind === "setup" || kind === "address")) {
     p = d.prepare("SELECT id FROM placements WHERE brand_id = ? AND w = 0 LIMIT 1").get(brandId) as { id: number } | undefined
       ?? { id: Number(d.prepare("INSERT INTO placements (brand_id, x, y, w, h, status) VALUES (?, 0, 0, 0, 0, 'cancelled')").run(brandId).lastInsertRowid) };
   }
@@ -222,6 +223,7 @@ export function ensureHeld(orderId: number, minutes = 30, transfer = false): boo
         try { holdSpotlight(orderId, meta.brandId, meta.day); } catch { return false; }
       }
       if (o.kind === "setup" && !setupPayable(o)) return false;
+      if (o.kind === "address" && !addressOffered(meta.brandId)) return false;
       if (!reapplyCredit(orderId)) { releaseSponsorship(orderId); return false; }
       if (o.kind === "sponsor") holdSponsorship(orderId, meta.brandId, meta.category, meta.weeks);
       if (o.kind === "ad") {

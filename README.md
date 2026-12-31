@@ -53,6 +53,7 @@ The whole site is in **Uzbek (default), Russian and English**. Every page lives 
 | Visitors | Category and city lenses that light up matching brands on the wall, a one-time hint for first visitors, brand of the day, newest brands, saved brands (kept on the device, no account), skip link. |
 | Wall finder | Zoom with buttons, a slider, the mouse wheel, pinch or keys; full-screen wall; a bigger hover card with the logo, type and city. Search by brand name inside a business type, with a link to all results; the directory also filters by type, verified brands and brands with photos. |
 | Brand pages | Owners build their page under My page: a 3:1 cover, a photo gallery with captions and a full-size viewer, their own titled sections, opening hours, a WhatsApp button and a maps link. Free pages hold 4 photos and 2 sections. Page Plus ($24 a year) holds 24 photos and 12 sections, shows the cover on directory cards and lists the brand first among brands of its size. Photos are re-encoded to WebP without EXIF and get random names. |
+| Own web address | A page can open at its owner's own address, such as `www.mybrand.uz`, for $19 a year. The owner buys the address elsewhere; an admin adds it at the hosting (Admin → Web addresses) and passes on the DNS records, and the site checks them every few minutes. Off until an admin says how many addresses the hosting holds: Railway allows 2 for each service on Hobby and 20 on Pro, the site's own included. On such an address only that page answers: signing in, the dashboard and other brands stay on `SITE_URL`, which must be set. |
 | Search engines | `sitemap.xml` with every public page in three languages, `robots.txt`, `hreflang` links, LocalBusiness data on brand pages. Set `SITE_URL` in production. |
 | Directory | Search across name, tagline, description, city and products; category chips, country and city filters, sorting, paging. |
 | Buying space | 7 packages from the doc plus any custom size up to 200 × 200. Click the wall to place it (blue free, red taken) or "find a free spot". Live price, preview with your own logo on the wall. |
@@ -115,6 +116,7 @@ npm run test:listings        # starter pages: list upload, unclaimed pages, clai
 npm run test:agents          # sales agents: codes, commission, refunds, payments to agents, who may see what
 npm run test:setups          # page set-up by our team: asking free or paying, messages, files, checking, refunds, locks
 npm run test:share           # ready-made posts: pictures in three languages, who may draw them, caption, sharing from a phone
+npm run test:address         # own web addresses: buying, DNS records, the page there, what stays closed, ending (ADDRESS_DNS=127.0.0.1:3997 ADDRESS_ORIGIN=http://127.0.0.1:3000)
 npm run test:print           # posters, table cards and stickers: every code scans, sizes, who may draw them, headline choices
 npm run test:safety          # changes to public pages wait for an admin, look-alike names, the "don't pay in advance" note
 npm run test:coupons         # coupons: taking, limits, the shop's phone and camera, two phones at once, undo, numbers, three languages

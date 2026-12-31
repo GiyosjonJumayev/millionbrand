@@ -43,7 +43,8 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
   const bank = o.status === "pending" ? transferFor(o) : "off", rules = bankSettings();
   const found = invoiceOf(o.id), invoice = found?.withdrawn_at ? undefined : found;
   const setupBrand = o.kind === "setup" ? (JSON.parse(o.meta) as { brandId: number }).brandId : 0;
-  const again = setupBrand ? `/dashboard/brand/${setupBrand}/setup` : "/advertise";
+  const addressBrand = o.kind === "address" ? (JSON.parse(o.meta) as { brandId: number }).brandId : 0;
+  const again = setupBrand ? `/dashboard/brand/${setupBrand}/setup` : addressBrand ? `/dashboard/brand/${addressBrand}/address` : "/advertise";
   const boost = o.kind === "placement" && !!(JSON.parse(o.meta || "{}") as { launchBoost?: boolean }).launchBoost;
 
   return (
@@ -99,7 +100,7 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
           <p className="mt-4 text-center text-[15px]"><Link href={href(lang, "/help#topic-pay")} target="_blank" className="font-semibold text-brand-600 hover:underline">{getHelp(lang).needHelp}</Link></p>
         </>
       )}
-      {o.status === "paid" && <Done lang={lang} t={t} text={setupBrand ? t.setup.paidText : c.paid} to={setupBrand ? again : undefined} />}
+      {o.status === "paid" && <Done lang={lang} t={t} text={setupBrand ? t.setup.paidText : addressBrand ? t.address.paidText : c.paid} to={setupBrand || addressBrand ? again : undefined} label={addressBrand ? t.address.nameBtn : undefined} />}
       {o.status === "expired" && <Done lang={lang} t={t} text={invoice ? t.bank.late : c.expired} cta={again} />}
       {o.status === "cancelled" && <Done lang={lang} t={t} text={c.cancelled} cta={again} />}
       {o.status === "refunded" && <Done lang={lang} t={t} text={c.refunded} />}
@@ -107,12 +108,12 @@ export default async function Checkout(props: PageProps<"/[lang]/checkout/[id]">
   );
 }
 
-function Done({ text, cta, to, lang, t }: { text: string; cta?: string; to?: string; lang: Locale; t: Dict }) {
+function Done({ text, cta, to, label, lang, t }: { text: string; cta?: string; to?: string; label?: string; lang: Locale; t: Dict }) {
   return (
     <div className="mt-6 rounded-2xl bg-paper p-5">
       <p className="text-[17px]">{text}</p>
       <div className="mt-4 flex gap-2">
-        <Link href={href(lang, to ?? "/dashboard")} className="btn btn-primary">{to ? t.setup.open : t.checkout.toDashboard}</Link>
+        <Link href={href(lang, to ?? "/dashboard")} className="btn btn-primary">{to ? label ?? t.setup.open : t.checkout.toDashboard}</Link>
         {cta && <Link href={href(lang, cta)} className="btn btn-ghost">{t.checkout.again}</Link>}
       </div>
     </div>

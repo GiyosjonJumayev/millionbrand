@@ -38,6 +38,8 @@ jobs:
           TELEGRAM_WEBHOOK_SECRET: hooksecret
           TELEGRAM_API: http://127.0.0.1:3999
           PROBLEM_ALERTS_PER_HOUR: "1000"
+          ADDRESS_DNS: 127.0.0.1:3997
+          ADDRESS_ORIGIN: http://127.0.0.1:3000
           SUPPORT_TELEGRAM: "@millionbrands_help"
           ANTHROPIC_API_KEY: test
           ANTHROPIC_BASE_URL: http://127.0.0.1:3998
@@ -79,6 +81,7 @@ jobs:
           npm run test:alerts
           npm run test:booking
           npm run test:coupons
+          npm run test:address
       - name: Server log
         if: failure()
         run: cat server.log

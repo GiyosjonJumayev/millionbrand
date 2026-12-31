@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { HttpError, verifyPassword } from "./auth";
 import { documentPath } from "./verification";
 import { dropChanges } from "./changes";
+import { dropAddress } from "./domains";
 import { dropSetups, exportSetups, paidSetupOpen } from "./setups";
 import { upcomingFor } from "./booking";
 import { cancelUnpaid } from "./inventory";
@@ -33,6 +34,7 @@ export function exportAccount(userId: number) {
     assistant_chats: many("SELECT c.brand_id, c.id chat, m.role, m.body, m.created_at FROM assistant_messages m JOIN assistant_chats c ON c.id = m.chat_id WHERE c.brand_id IN (:ids) ORDER BY m.id"),
     offers: many("SELECT * FROM brand_offers WHERE brand_id IN (:ids)"),
     coupons: many("SELECT id, offer_id, brand_id, code, valid_until, used_at, amount, created_at FROM coupons WHERE brand_id IN (:ids)"),
+    web_addresses: many("SELECT brand_id, host, status, live_at, created_at FROM brand_addresses WHERE brand_id IN (:ids)"),
     page_setups: ids.flatMap(exportSetups),
     page_claims: d.prepare("SELECT brand_id, method, name, role, phone, note, status, reason, created_at, decided_at FROM brand_claims WHERE user_id = ?").all(userId),
     sales_agent: agentOf(userId) ? { code: agentOf(userId)!.code, commissions: commissionsOf(userId, 100_000).map((c) => ({ order_id: c.order_id, percent: c.percent, amount_cents: c.amount_cents, state: c.state, created_at: c.created_at })), payouts: payoutsOf(userId) } : null,
@@ -79,6 +81,7 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
     for (const id of ids) {
       d.prepare("UPDATE brands SET status = 'hidden', email = '', phone = '', whatsapp = '', updated_at = datetime('now') WHERE id = ?").run(id);
       dropChanges(id);
+      dropAddress(id);
       dropSetups(id);
       d.prepare("DELETE FROM bookings WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM booking_services WHERE brand_id = ?").run(id);

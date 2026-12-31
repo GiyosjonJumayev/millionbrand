@@ -205,7 +205,7 @@ export function BrandPageView({ page: p, design: d, blocks, slots, t, lang, prev
           ) : main.map(block)}
           <div className="mt-12 border-t border-line pt-5">
             {p.sample && <p className="mb-3 text-sm text-muted">{t.brand.sample}</p>}
-            {p.onWall && <p className="mb-3 text-sm text-muted">{t.builder.onWall} <Link href={`/${lang}/?at=${p.slug}#wall`} className="font-semibold text-brand-600 hover:underline">{t.brand.seeWall}</Link></p>}
+            {p.onWall && <p className="mb-3 text-sm text-muted">{t.builder.onWall} <Link href={p.wallHref} className="font-semibold text-brand-600 hover:underline">{t.brand.seeWall}</Link></p>}
             <ReportBrand brandId={p.id} />
           </div>
         </div>
