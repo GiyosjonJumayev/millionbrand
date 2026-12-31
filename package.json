@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:demo": "node demo/build.mjs",
     "start": "next start",
     "db:reset": "rm -rf data && echo \"Deleted. Sample data is created again on next start (SEED=empty for none).\"",
     "typecheck": "next typegen && tsc --noEmit",
@@ -66,6 +67,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@noble/hashes": "^2.5.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/better-sqlite3": "^9.6.0",
     "@types/fontkit": "^2.0.9",
@@ -75,9 +77,15 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",
     "playwright": "1.63.0",
+    "satori": "^0.67.2",
+    "sql.js": "^1.17.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "topojson-client": "^3.1.0",
+    "typescript": "^5",
+    "world-atlas": "^2.0.2"
   }
 }

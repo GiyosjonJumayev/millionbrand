@@ -20,6 +20,10 @@ The first start creates `data/millionbrands.db` with fictional sample brands so 
 
 Start clean for launch: delete `data/` and run with `SEED=empty ADMIN_PASSWORD=... npm start`.
 
+## Test version in one page
+
+`npm run build && npm run build:demo` makes `demo/out` (index.html, app.js, app.css): the site's own pages, API and SQLite database running inside the visitor's browser, with sample brands and test payments. It needs no server, so it can be published as a Claude page for trying things out. Each browser has its own copy of the data. Email, Telegram, AI, real payments, file downloads and street maps are not in it. A Node or Next.js feature the site starts to use may need a stand-in in `demo/shims`.
+
 ## Languages
 
 The whole site is in **Uzbek (default), Russian and English**. Every page lives under `/uz`, `/ru` or `/en`; a link without one goes to the visitor's last choice, else their browser language, else Uzbek. Each page tells search engines about its other language versions.

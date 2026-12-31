@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" class="demo-inter demo-outfit h-full antialiased">
+<head>
+<meta charset="utf-8">
+<title>Million Brands test site</title>
+<meta name="claude:search" content="Test version of the Million Brands website: a zoomable wall of brand logos with brand pages, a directory, buying a spot, an owner dashboard and an admin panel. Switch between visitor, shop owner and admin in the bar at the top. The brands are samples and payments are not real.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<style>
+:root{color-scheme:light}
+#t-bar{position:relative;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 16px;background:#ffc21a;color:#0b1220;font:14px/1.4 var(--font-inter),system-ui,sans-serif}
+#t-bar b{margin-right:auto}
+#t-bar button{min-height:36px;padding:0 12px;border-radius:8px;font-weight:600;cursor:pointer}
+#t-bar button:disabled{opacity:.4;cursor:default}
+#t-bar button:focus-visible{outline:3px solid #0d1d5c;outline-offset:1px}
+#t-who{display:flex;background:rgba(255,255,255,.55);border-radius:8px}
+#t-who [aria-pressed=true]{background:#0d1d5c;color:#fff}
+#t-note{position:fixed;z-index:90;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:12px;background:#0b1220;color:#fff;font:15px/1.4 system-ui,sans-serif}
+#t-busy{position:fixed;z-index:91;top:0;left:0;height:3px;width:100%;background:#0d1d5c;animation:t 1s ease-in-out infinite alternate}
+@keyframes t{from{opacity:.2}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#t-busy{animation:none}}
+#t-load{display:grid;place-items:center;min-height:70vh;padding:24px;text-align:center;font:17px/1.5 system-ui,sans-serif;color:#475569}
+#t-bar [hidden],#t-note[hidden],#t-busy[hidden]{display:none}
+#site-body{min-height:calc(100vh - 48px)}
+</style>
+</head>
+<body class="font-sans">
+<div id="t-bar" role="region" aria-label="Test controls">
+<b>Test version</b>
+<button id="t-back" type="button" disabled>Back</button>
+<span id="t-who" role="group" aria-label="See the site as">
+<button type="button" data-who="visitor" aria-pressed="true">Visitor</button>
+<button type="button" data-who="owner" aria-pressed="false">Shop owner</button>
+<button type="button" data-who="admin" aria-pressed="false">Admin</button>
+</span>
+<button id="t-reset" type="button">Start over</button>
+</div>
+<div id="t-busy" hidden></div>
+<div id="t-note" role="status" hidden></div>
+<div id="t-load">Setting up the site and its sample brands. This takes a few seconds.</div>
+<div id="site"></div>
+<script src="app.js"></script>
+</body>
+</html>
