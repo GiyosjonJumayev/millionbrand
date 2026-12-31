@@ -47,6 +47,8 @@ const plugin = { name: "demo", setup(b) {
       s += `\nfor (const f of [${names}] as any[]) if (typeof f === "function") f.$$client = true;\n`;
       s = s.replace(/(?<![\w.$])(?:window\.)?location\.(?=(?:href|assign|replace|reload|origin|pathname|search|hash|host)\b)/g, "(globalThis as any).__loc.").replace(/(?<![\w.$])document\.cookie/g, "(globalThis as any).__doc.cookie");
     }
+    // The follow button shows although there is no bot; runtime.js explains a press. Other Telegram features stay off.
+    if (a.path.endsWith("src/lib/followers.ts")) s = s.replace("=> telegramEnabled() &&", "=> true &&");
     return { contents: s, loader: a.path.endsWith("x") ? "tsx" : "ts" };
   });
 } };
@@ -54,7 +56,7 @@ const plugin = { name: "demo", setup(b) {
 const r = await build({
   entryPoints: [path.join(demo, "runtime.jsx")], outfile: path.join(out, "app.js"), bundle: true, format: "iife", platform: "browser", target: "es2022", jsx: "automatic", charset: "utf8",
   minifySyntax: true, minifyWhitespace: true, legalComments: "none", loader: { ".wasm": "binary", ".css": "empty", ".svg": "dataurl" }, inject: [S("globals.js")], plugins: [plugin], metafile: true, logLevel: "warning", logLimit: 30,
-  define: { "process.env.NODE_ENV": '"production"', BUILD: JSON.stringify(new Date().toISOString()), global: "globalThis" }, conditions: ["browser", "import"], mainFields: ["browser", "module", "main"],
+  define: { "process.env.NODE_ENV": '"production"', global: "globalThis" }, conditions: ["browser", "import"], mainFields: ["browser", "module", "main"],
 });
 // The site's compiled styles, with its fonts inside.
 const chunks = path.join(root, ".next/static/chunks");

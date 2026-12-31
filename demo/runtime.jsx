@@ -16,6 +16,7 @@ import { NotFound, Redirect, RouteContext } from "./shims/next.jsx";
 import { enrich } from "./sample.js";
 import { tile } from "./tiles.js";
 import { db } from "@/lib/db";
+import { followMessage } from "@/lib/followers";
 import { createSession, destroySession } from "@/lib/auth";
 
 const ORIGIN = process.env.SITE_URL;
@@ -47,7 +48,7 @@ function save() {
   clearTimeout(timer);
   timer = setTimeout(() => {
     if (busy) return save();
-    const state = { build: BUILD, db: db().bytes(), files: [...files].filter(([k]) => k.startsWith("/data/")).map(([k, v]) => [k, new Uint8Array(v)]), jar: [...store], at: Date.now() };
+    const state = { db: db().bytes(), files: [...files].filter(([k]) => k.startsWith("/data/")).map(([k, v]) => [k, new Uint8Array(v)]), jar: [...store], at: Date.now() };
     kept("readwrite", (s) => s.put(state, "state")).catch(() => {});
   }, 700);
 }
@@ -192,6 +193,14 @@ document.addEventListener("click", (e) => {
   if (h.startsWith("/") || h.startsWith(ORIGIN)) { e.preventDefault(); void navigate(h); }
   else if (h.startsWith("#")) { e.preventDefault(); document.getElementById(decodeURIComponent(h.slice(1)))?.scrollIntoView({ behavior: "smooth" }); }
 });
+// Following a brand happens in the site's Telegram bot, which can't run here: count the follower and say so.
+document.addEventListener("click", (e) => {
+  const h = e.target.closest?.("a[href]")?.getAttribute("href"), bot = `https://t.me/${process.env.TELEGRAM_BOT_NAME}`;
+  if (!h?.startsWith(bot)) return;
+  e.preventDefault();
+  void followMessage(`/start ${new URL(h).searchParams.get("start")}`, "test-visitor", lang(), ORIGIN).then(save);
+  bar.say("On the live site this opens our Telegram bot. The bot isn't in the test version, so no messages are sent. You now count as a follower in the shop owner's numbers.", 12000);
+}, true);
 document.addEventListener("submit", (e) => {
   if (e.defaultPrevented) return;
   e.preventDefault();
@@ -203,7 +212,7 @@ const $ = (id) => document.getElementById(id);
 let quiet;
 const bar = {
   busy(on) { $("t-busy").hidden = !on; },
-  say(text) { $("t-note").textContent = text; $("t-note").hidden = false; clearTimeout(quiet); quiet = setTimeout(() => ($("t-note").hidden = true), 5000); },
+  say(text, ms = 5000) { $("t-note").textContent = text; $("t-note").hidden = false; clearTimeout(quiet); quiet = setTimeout(() => ($("t-note").hidden = true), ms); },
   update() {
     const who = { a: "admin", u: "owner" }[jar.get("mb_who")?.value] ?? "visitor";
     for (const b of document.querySelectorAll("[data-who]")) b.setAttribute("aria-pressed", String(b.dataset.who === who));
@@ -230,9 +239,11 @@ async function start() {
   const SQL = await initSqlJs({ wasmBinary: wasm });
   for (const [k, v] of Object.entries(assets.fonts)) files.set(k, Buffer.from(v, "base64"));
   const old = await kept("readonly", (s) => s.get("state")).catch(() => null);
-  const use = old?.build === BUILD ? old : null;
+  let use = old;
   if (use) { for (const [k, v] of use.files) files.set(k, Buffer.from(v)); for (const [k, v] of use.jar) store.set(k, v); }
   initSqlite(SQL, use?.db);
+  // An older copy of the data is brought up to date by the site's own migrations, as on the server.
+  try { db(); } catch (e) { if (!use) throw e; console.warn(e); use = null; store.clear(); initSqlite(SQL); }
   if (!use) enrich(db());
   root = createRoot($("site"));
   await show("/en");
