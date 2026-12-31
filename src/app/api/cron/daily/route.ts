@@ -5,6 +5,7 @@ import { safeEqual } from "@/lib/payments";
 import { notifyBrandTeam } from "@/lib/telegram";
 import { sendMail, siteUrl } from "@/lib/mail";
 import { sendRecoveryEmails } from "@/lib/revenue";
+import { dropOldChats } from "@/lib/assistant";
 import { dropOldBookings, sendReminders } from "@/lib/booking";
 import { sendDigests } from "@/lib/digest";
 import { sendAdminSummary, tellInvoiceBuyer } from "@/lib/notices";
@@ -74,6 +75,7 @@ export const POST = handle(async (req: Request) => {
   // The server also looks for due booking reminders every five minutes by itself.
   const bookingReminders = await sendReminders(site);
   dropOldBookings();
+  dropOldChats();
   const setupsClosed = closeQuietSetups();
   const waiting = await sendAdminSummary(site);
   const backup = await backupNow().catch((e) => { console.error(JSON.stringify({ level: "error", at: "backup", message: String(e) })); return null; });

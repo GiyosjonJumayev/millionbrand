@@ -216,6 +216,7 @@ export function BrandPageView({ page: p, design: d, blocks, slots, t, lang, prev
         )}
       </div>
       {!preview && !p.unclaimed && <ContactDialog brandId={p.id} name={p.name} verified={p.verified} />}
+      {!preview && slots?.assistant}
     </div>
   );
 

@@ -17,6 +17,7 @@ import { pageData } from "@/lib/pageData";
 import { blocksOf, designOf, pageSteps, photosOf, photoUrl, planOf } from "@/lib/pages";
 import { langOf } from "@/i18n/server";
 import { href, INTL } from "@/i18n/config";
+import { aiOn } from "@/lib/translate";
 import { brandPage } from "../guard";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand
       {!helper && <SetupOffer lang={lang} t={t} id={b.id} />}
       <ImportOffer lang={lang} t={t} brand={b} place="site" />
       <PageBuilder
-        key={b.id} rev={b.page_rev ?? 0} helper={helper}
+        key={b.id} rev={b.page_rev ?? 0} helper={helper} ai={aiOn()}
         tab={TABS.includes(tab as Tab) ? (tab as Tab) : "type"}
         page={pageData(b, lang, t)} draft={{ design: designOf(b), blocks, hours: b.hours ?? "", whatsapp: whatsapp ? `+${whatsapp}` : "" }}
         suggested={TYPE_FOR[b.category] ?? "company"}
