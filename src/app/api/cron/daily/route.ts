@@ -9,6 +9,8 @@ import { dropOldBookings, sendReminders } from "@/lib/booking";
 import { sendDigests } from "@/lib/digest";
 import { sendAdminSummary, tellInvoiceBuyer } from "@/lib/notices";
 import { invoicesToRemind, markReminded } from "@/lib/bank";
+import { lookAtAddresses, remindAddresses } from "@/lib/addressJobs";
+import { dropUnpaid } from "@/lib/domains";
 import { closeQuietSetups } from "@/lib/setups";
 import { backupNow, setState } from "@/lib/ops";
 import { getDict } from "@/i18n/dict";
@@ -18,7 +20,7 @@ import { fill, isLocale } from "@/i18n/config";
  * Daily housekeeping, called by your host's scheduler with
  *   Authorization: Bearer $CRON_SECRET
  * Frees lapsed holds, closes page set-ups the owner said nothing about for a week, and reminds owners two days before a featured week or a category
- * sponsorship ends, and three days before a page plan ends, with a link to renew. Reminds companies of an unpaid invoice two days before it is due. Sends one "your spot is waiting" email with a
+ * sponsorship ends, three days before a page plan ends and two weeks before the paid year of an own web address ends, with a link to renew. Reminds companies of an unpaid invoice two days before it is due. Sends one "your spot is waiting" email with a
  * discount code to people whose checkout lapsed unpaid, sends owners their weekly summary, tells admins what waits for them, and backs up the database.
  */
 export const POST = handle(async (req: Request) => {
@@ -75,8 +77,11 @@ export const POST = handle(async (req: Request) => {
   const bookingReminders = await sendReminders(site);
   dropOldBookings();
   const setupsClosed = closeQuietSetups();
+  const addressReminders = await remindAddresses();
+  const addressesEnded = dropUnpaid();
+  await lookAtAddresses();
   const waiting = await sendAdminSummary(site);
   const backup = await backupNow().catch((e) => { console.error(JSON.stringify({ level: "error", at: "backup", message: String(e) })); return null; });
   setState("last_cron", new Date().toISOString());
-  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length, planReminders: plans.length, invoiceReminders: invoices.length, recoveryEmails, digests, bookingReminders, setupsClosed, waiting, backup: backup?.name ?? null });
+  return Response.json({ ok: true, featuredReminders: featured.length, sponsorReminders: sponsors.length, planReminders: plans.length, invoiceReminders: invoices.length, recoveryEmails, digests, bookingReminders, setupsClosed, addressReminders, addressesEnded, waiting, backup: backup?.name ?? null });
 });

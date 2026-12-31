@@ -14,7 +14,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     lastModified: lastModified ? new Date(lastModified.replace(" ", "T") + "Z") : undefined,
     alternates: { languages: Object.fromEntries(LOCALES.map((l) => [l, `${base}/${l}${path}`])) },
   });
-  const brands = db().prepare("SELECT slug, created_at FROM brands WHERE status = 'live' AND (listing != 1 OR description != '' OR (address != '' AND phone != '')) ORDER BY id").all() as { slug: string; created_at: string }[];
+  // A page with its own web address has its own sitemap there (src/proxy.ts).
+  const brands = db().prepare("SELECT slug, created_at FROM brands WHERE status = 'live' AND (listing != 1 OR description != '' OR (address != '' AND phone != '')) AND NOT EXISTS (SELECT 1 FROM brand_addresses a WHERE a.brand_id = brands.id AND a.status = 'live' AND a.down_since IS NULL AND brands.address_until > datetime('now')) ORDER BY id").all() as { slug: string; created_at: string }[];
   return [
     entry(""),
     entry("/brands"),

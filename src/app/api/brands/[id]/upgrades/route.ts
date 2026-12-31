@@ -2,7 +2,8 @@ import { handle, HttpError, requireUser } from "@/lib/auth";
 import { brandById } from "@/lib/brands";
 import { canManage } from "@/lib/team";
 import { reserveUpgrade } from "@/lib/inventory";
-import { CATEGORY_AD_WEEK_CENTS, FEATURED_WEEK_CENTS, PAGE_PLANS, SEARCH_AD_WEEK_CENTS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, type PaidPlan, type PlanPeriod } from "@/lib/config";
+import { ADDRESS_YEAR_CENTS, CATEGORY_AD_WEEK_CENTS, FEATURED_WEEK_CENTS, PAGE_PLANS, SEARCH_AD_WEEK_CENTS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, type PaidPlan, type PlanPeriod } from "@/lib/config";
+import { addressOffered } from "@/lib/domains";
 import { checkTarget } from "@/lib/ads";
 import { validSpotlightDay } from "@/lib/growth";
 import { limit } from "@/lib/ratelimit";
@@ -25,6 +26,11 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/brands/[
     const plan: PaidPlan = kind;
     const p: PlanPeriod = period === "month" ? "month" : "year";
     const r = reserveUpgrade(user.id, brand.id, kind, 1, brand.category, PAGE_PLANS[plan][p], undefined, undefined, p);
+    return Response.json({ ...r, checkoutUrl: `${base}/checkout/${r.orderId}` });
+  }
+  if (kind === "address") {
+    if (!addressOffered(brand.id)) throw new HttpError(409, "All places for own web addresses are taken right now. Please write to us.");
+    const r = reserveUpgrade(user.id, brand.id, "address", 1, brand.category, ADDRESS_YEAR_CENTS);
     return Response.json({ ...r, checkoutUrl: `${base}/checkout/${r.orderId}` });
   }
   const n = Number(weeks);

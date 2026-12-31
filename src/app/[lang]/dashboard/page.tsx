@@ -57,8 +57,9 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
       {back && (back.status === "paid" ? (
         <div role="status" className="mb-6 rounded-2xl bg-emerald-50 p-5 text-emerald-900" data-testid="paid">
           <p className="font-semibold">{d.paidTitle}</p>
-          <p className="text-[15px]">{back.kind === "placement" ? d.paidText : back.kind === "setup" ? t.setup.paidText : d.paidUpgradeText}</p>
+          <p className="text-[15px]">{back.kind === "placement" ? d.paidText : back.kind === "setup" ? t.setup.paidText : back.kind === "address" ? t.address.paidText : d.paidUpgradeText}</p>
           {back.kind === "setup" && <Link href={href(lang, `/dashboard/brand/${back.brand_id}/setup`)} className="btn btn-primary mt-3">{t.setup.open}</Link>}
+          {back.kind === "address" && <Link href={href(lang, `/dashboard/brand/${back.brand_id}/address`)} className="btn btn-primary mt-3">{t.address.nameBtn}</Link>}
         </div>
       ) : back.status === "pending" && (
         <div role="status" className="mb-6 rounded-2xl bg-sun/20 p-5" data-testid="paying">

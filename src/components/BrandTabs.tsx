@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { href, type Locale } from "@/i18n/config";
+import { addressOf, addressPlaces } from "@/lib/domains";
 import { aiOn } from "@/lib/translate";
 import { SetupBar } from "./SetupBar";
 import { ShowActiveTab } from "./ShowActiveTab";
 import type { Dict } from "@/i18n/dict/en";
 
 /** Tabs across the brand management pages. */
-export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "site" | "setup" | "import" | "catalog" | "booking" | "stats" | "promote" | "offers" | "team" | "verify" }) {
+export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "site" | "setup" | "import" | "catalog" | "booking" | "stats" | "promote" | "address" | "offers" | "team" | "verify" }) {
   const tabs = [
     ["edit", t.dashboard.edit, ""],
     ["site", t.page.tab, "/site"],
@@ -16,6 +17,7 @@ export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: 
     ["booking", t.booking.tab, "/booking"],
     ["stats", t.owner.stats, "/stats"],
     ["promote", t.owner.promote, "/promote"],
+    ...(addressPlaces() > 0 || addressOf(id) || active === "address" ? ([["address", t.address.tab, "/address"]] as const) : []),
     ["offers", t.growth.offersTab, "/offers"],
     ["team", t.owner.team, "/team"],
     ["verify", t.trust.verifyTab, "/verify"],

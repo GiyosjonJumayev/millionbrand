@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { dropAddress } from "./domains";
 import { db, audit } from "./db";
 import { HttpError, type User } from "./auth";
 import { brandById, httpsOrEmpty, isUnclaimed, uniqueSlug, type Brand } from "./brands";
@@ -419,6 +420,7 @@ export function undoClaim(adminId: number, brandId: number) {
       d.prepare(`DELETE FROM ${t} WHERE brand_id = ?`).run(brandId);
     d.prepare("UPDATE brand_verifications SET status = 'rejected', reviewer_id = ?, decided_at = datetime('now') WHERE brand_id = ? AND status = 'pending'").run(adminId, brandId);
     dropChanges(brandId);
+    dropAddress(brandId);
     dropSetups(brandId);
     d.prepare("UPDATE brand_claims SET status = 'undone' WHERE id = ?").run(c.id);
     audit(adminId, "claim_undone", "brand", brandId, { claim: c.id, user: c.user_id });

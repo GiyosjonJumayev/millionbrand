@@ -5,6 +5,7 @@ import { money } from "./config";
 import { refundsDue } from "./reconcile";
 import { brandById } from "./brands";
 import { invoiceNo, invoiceOf, transfersWaiting } from "./bank";
+import { addressesWaiting, KEEP_DAYS, recordName, showHost, type Address } from "./domains";
 import { setupById, setupRules, setupsWaiting, type Setup } from "./setups";
 import { getDict } from "@/i18n/dict";
 import { fill, INTL, isLocale, num, type Locale } from "@/i18n/config";
@@ -66,7 +67,7 @@ async function sendPaid(orderId: number) {
   const vals = (l: Locale) => ({ brand: o.brand, n: o.id, size: `${o.w} × ${o.h}`, amount: money(o.amount_cents, INTL[l]), receipt: `${site}/${l}/receipt/${o.id}`, url: `${site}/${l}/dashboard` });
   await mailUser(o.user_id, (l) => {
     const m = getDict(l).mail;
-    return { subject: fill(back ? m.paidLateSubject : m.paidSubject, vals(l)), body: fill(back ? m.paidLateBody : o.kind === "placement" ? m.paidBody : o.kind === "setup" ? getDict(l).setup.mail.paidBody : m.paidUpgradeBody, vals(l)) };
+    return { subject: fill(back ? m.paidLateSubject : m.paidSubject, vals(l)), body: fill(back ? m.paidLateBody : o.kind === "placement" ? m.paidBody : o.kind === "setup" ? getDict(l).setup.mail.paidBody : m.paidUpgradeBody, o.kind === "address" ? { ...vals(l), url: `${site}/${l}/dashboard/brand/${(JSON.parse(o.meta) as { brandId: number }).brandId}/address` } : vals(l)) };
   });
   const c = db().prepare("SELECT agent_id, amount_cents FROM agent_commissions WHERE order_id = ? AND reversed_at IS NULL").get(orderId) as { agent_id: number; amount_cents: number } | undefined;
   if (c) await tellAgent(c.agent_id, (l) => {
@@ -106,6 +107,26 @@ export async function tellSetupAdmins(s: Setup, key: "adminNew" | "adminFree" | 
     return { subject: fill(m[key][0], vals), body: fill(m[key][1], vals) };
   });
 }
+
+/** About a page's own web address, to its owner and the brand's team. */
+export async function tellAddress(a: Pick<Address, "brand_id" | "host" | "cname" | "txt_name" | "txt_value" | "note">, key: "records" | "declined" | "live" | "down" | "ending", until = "") {
+  const b = a.brand_id ? brandById(a.brand_id) : undefined;
+  if (!b) return;
+  const say: Say = (l) => {
+    const g = getDict(l).address, m = g.mail[key];
+    const rows = [["CNAME", recordName(a.host, a.host), a.cname], ...(a.txt_name ? [["TXT", recordName(a.txt_name, a.host), a.txt_value]] : [])];
+    const vals = { host: showHost(a.host), brand: b.name, note: a.note, date: until.slice(0, 10), days: KEEP_DAYS, url: `${siteUrl()}/${l}/dashboard/brand/${b.id}/address`,
+      records: rows.map(([type, name, value]) => `${g.type}: ${type}\n${g.name}: ${name}\n${g.value}: ${value}`).join("\n\n") };
+    return { subject: fill(m[0], vals), body: fill(m[1], vals) };
+  };
+  await Promise.all([mailUser(b.user_id, say), notifyBrandTeam(b.id, (l) => say(langOf(l)).body)]);
+}
+
+/** An owner named an address: an admin adds it at the hosting. */
+export const tellAddressAdmins = (host: string, brand: string) => tellAdmins((l) => {
+  const m = getDict(l).address.mail.admin, vals = { host: showHost(host), brand, url: `${siteUrl()}/${l}/admin/addresses` };
+  return { subject: fill(m[0], vals), body: fill(m[1], vals) };
+});
 
 /** About an invoice for a bank transfer, to the buyer: by email, and on Telegram to the brand's team. */
 export async function tellInvoiceBuyer(orderId: number, key: "issued" | "due" | "extended" | "cancelled") {
@@ -153,6 +174,7 @@ export function waitingForAdmin() {
     reports: n("SELECT COUNT(*) n FROM reports WHERE status = 'open'"),
     setups: setupsWaiting(),
     transfers: transfersWaiting(),
+    addresses: addressesWaiting(),
     refunds: refundsDue().length,
   };
 }

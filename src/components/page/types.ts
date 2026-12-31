@@ -17,7 +17,7 @@ export type PageData = {
   /** Set when the owner has switched booking on. */
   booking: PublicBooking | null;
   rating: { avg: number; count: number };
-  onWall: boolean;
+  onWall: boolean; wallHref: string;
 };
 
 /** Parts drawn by the server, passed in ready-made. */

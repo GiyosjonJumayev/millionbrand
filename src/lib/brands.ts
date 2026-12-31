@@ -21,6 +21,8 @@ export type Brand = {
   /** Booking settings as JSON (lib/booking.ts). */
   booking?: string;
   profile_rev?: number;
+  /** Own web address paid until (lib/domains.ts). */
+  address_until?: string | null;
   /** 0: made by its owner. 1: a free starter page nobody has claimed yet. 2: a starter page its owner claimed. */
   listing?: number; claimed_at?: string | null;
 };

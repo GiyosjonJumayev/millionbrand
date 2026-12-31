@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Outfit } from "next/font/google";
 import "../globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -7,9 +6,7 @@ import { RefCapture } from "@/components/RefCapture";
 import { I18nProvider } from "@/i18n/client";
 import { LOCALES } from "@/i18n/config";
 import { langOf, alternates } from "@/i18n/server";
-
-const inter = Inter({ variable: "--font-inter", subsets: ["latin", "cyrillic"] });
-const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"], weight: ["500", "700", "800"] });
+import { inter, outfit } from "../fonts";
 
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
