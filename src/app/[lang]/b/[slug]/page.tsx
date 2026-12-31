@@ -14,6 +14,10 @@ import { pageData } from "@/lib/pageData";
 import { campaignVisit } from "@/lib/campaigns";
 import { BrandPageView } from "@/components/page/BrandPageView";
 import { OffersList } from "@/components/page/OffersList";
+import { AssistantChat } from "@/components/page/AssistantChat";
+import { targetOf } from "@/components/page/buttons";
+import { assistantReady } from "@/lib/assistant";
+import { button } from "@/lib/design";
 import { BrandCard } from "@/components/BrandCard";
 import { worthIndexing } from "@/lib/listings";
 
@@ -147,6 +151,8 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
       <BrandPageView page={page} design={design} blocks={blocks} t={t} lang={lang} slots={{
         offers: offers.length > 0 && <OffersList offers={offers} t={t} lang={lang} coupons={couponStates(b, offers, await deviceId())} />,
         reviews: reviewsPart,
+        assistant: assistantReady(b) && <AssistantChat brandId={b.id} name={b.name} raised={design.bar && design.layout !== "narrow"} has={{ hours: !!page.hours, prices: page.items.length > 0, address: !!page.address, booking: !!page.booking?.services.length }}
+          steps={{ call: page.phone, order: page.orders && targetOf(button("order"), page, blocks) || "", book: targetOf(button("book"), page, blocks) ?? "" }} />,
         edit: owned && <Link href={href(lang, `/dashboard/brand/${b.id}/site`)} className="btn bg-white text-[#0b1220] ring-1 ring-black/10">{tb.edit}</Link>,
       }} />
       {/* A free page also shows a few brands that paid to be featured, never from the same line of business. */}

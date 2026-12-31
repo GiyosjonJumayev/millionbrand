@@ -31,7 +31,7 @@ export function WatchCoupon({ code }: { code: string }) {
   useEffect(() => {
     let n = 0;
     const look = async () => {
-      if (document.hidden || !navigator.onLine) return;
+      if (document.hidden) return;
       if (++n > 300) { clearInterval(id); return; }
       const j = await fetch(`/api/coupons/${code}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (j?.used) { clearInterval(id); router.refresh(); }

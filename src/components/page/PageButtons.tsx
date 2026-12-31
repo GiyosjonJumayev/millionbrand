@@ -28,6 +28,8 @@ export const ButtonIcon = ({ kind, size = 18 }: { kind: ButtonKind; size?: numbe
 
 const TAP: Partial<Record<ButtonKind, LeadTap>> = { call: "call", whatsapp: "whatsapp", telegram: "telegram", website: "website", map: "map", link: "link", email: "link" };
 const OPEN = "mb-contact";
+/** Opens the page's contact form, with a message to start from if there is one. */
+export const openContact = (brandId: number, message = "") => window.dispatchEvent(new CustomEvent(OPEN, { detail: { brandId, message } }));
 const TEST: Partial<Record<ButtonKind, string>> = { call: "call", whatsapp: "whatsapp", map: "map", website: "website" };
 
 type Card = { name: string; phone: string; email: string; website: string; address: string };
@@ -64,7 +66,7 @@ export function PageButtons({ brandId, buttons, card, variant, onDark }: { brand
         const inner = <>{variant !== "bar" && <ButtonIcon kind={b.kind} />}<span className={variant === "bar" ? "truncate" : ""}>{text}</span></>;
         const c = `${cls(i)} ${size}`;
         const test = variant === "card" || variant === "stack" ? TEST[b.kind] : undefined;
-        if (b.kind === "message") return <button key={b.id} type="button" className={c} onClick={() => window.dispatchEvent(new CustomEvent(OPEN, { detail: brandId }))}>{inner}</button>;
+        if (b.kind === "message") return <button key={b.id} type="button" className={c} onClick={() => openContact(brandId)}>{inner}</button>;
         if (b.kind === "vcard") return <button key={b.id} type="button" className={c} onClick={() => saveContact(card)}>{inner}</button>;
         const tap = TAP[b.kind];
         const out = /^https?:/.test(b.href);
@@ -90,10 +92,11 @@ export function ContactDialog({ brandId, name, verified }: { brandId: number; na
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [start, setStart] = useState("");
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    const on = (e: Event) => { if ((e as CustomEvent).detail === brandId) { setSent(false); setErr(""); setOpen(true); } };
+    const on = (e: Event) => { const d = (e as CustomEvent).detail; if (d.brandId === brandId) { setSent(false); setErr(""); setStart(d.message); setOpen(true); } };
     window.addEventListener(OPEN, on);
     return () => window.removeEventListener(OPEN, on);
   }, [brandId]);
@@ -121,7 +124,7 @@ export function ContactDialog({ brandId, name, verified }: { brandId: number; na
               <div><label className="label" htmlFor="enq-name">{b.yourName}</label><input id="enq-name" name="name" required autoComplete="name" className="input" /></div>
               <div><label className="label" htmlFor="enq-email">{b.yourEmail}</label><input id="enq-email" name="email" type="email" required autoComplete="email" className="input" /></div>
               <div><label className="label" htmlFor="enq-phone">{b.yourPhone}</label><input id="enq-phone" name="phone" type="tel" autoComplete="tel" className="input" /></div>
-              <div><label className="label" htmlFor="enq-msg">{b.message}</label><textarea id="enq-msg" name="message" required rows={4} className="input" /></div>
+              <div><label className="label" htmlFor="enq-msg">{b.message}</label><textarea id="enq-msg" name="message" required rows={4} defaultValue={start} className="input" /></div>
               {!verified && <PayLater />}
               {err && <p role="alert" className="text-[15px] text-red-700">{err}</p>}
               <button disabled={busy} className="btn btn-primary w-full">{busy ? b.sending : b.send}</button>

@@ -20,6 +20,8 @@ export type Brand = {
   page_rev?: number;
   /** Booking settings as JSON (lib/booking.ts). */
   booking?: string;
+  /** AI assistant settings as JSON (lib/assistant.ts). */
+  assistant?: string;
   profile_rev?: number;
   /** 0: made by its owner. 1: a free starter page nobody has claimed yet. 2: a starter page its owner claimed. */
   listing?: number; claimed_at?: string | null;

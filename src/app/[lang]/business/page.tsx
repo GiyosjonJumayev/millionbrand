@@ -6,6 +6,7 @@ import { perWallVersion } from "@/lib/memo";
 import { FEATURED_WEEK_CENTS, LAUNCH_BOOST_CENTS, PAGE_PLANS, SPONSOR_WEEK_CENTS, SPOTLIGHT_DAY_CENTS, money, priceStep } from "@/lib/config";
 import { PAGE_TYPES } from "@/lib/design";
 import { Sketch } from "@/components/page/Sketch";
+import { aiOn } from "@/lib/translate";
 import { getHelp } from "@/i18n/help";
 import { langOf, alternates } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
@@ -104,7 +105,7 @@ export default async function Business(props: PageProps<"/[lang]/business">) {
               <h3 className="font-display text-xl font-bold">{k === "free" ? t.builder.freeName : k === "plus" ? "Page Plus" : "Page Pro"}</h3>
               <p className="mt-1 font-display text-2xl font-extrabold">{k === "free" ? m(0) : fill(t.builder.biz.from, { price: m(PAGE_PLANS[k].month), year: m(PAGE_PLANS[k].year) })}</p>
               <p className={k === "pro" ? "text-white/75" : "text-muted"}>{t.builder.planFor[k]}</p>
-              <ul className="mt-4 space-y-1.5 text-[16px]">{t.builder.planPoints[k].map((x) => <li key={x} className="flex gap-2"><span aria-hidden="true">✓</span>{x}</li>)}</ul>
+              <ul className="mt-4 space-y-1.5 text-[16px]">{[...t.builder.planPoints[k], ...(k === "pro" && aiOn() ? [t.assistant.planPoint] : [])].map((x) => <li key={x} className="flex gap-2"><span aria-hidden="true">✓</span>{x}</li>)}</ul>
             </div>
           ))}
         </div>

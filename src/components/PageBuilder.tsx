@@ -19,7 +19,7 @@ import { TABS, type Tab } from "./builder/tabs";
 import { Choice, Colours, Field, PlanTag } from "./builder/ui";
 
 type Props = {
-  page: PageData; draft: Draft; rev: number; helper: boolean; slots: PageSlots; tab: Tab; suggested: PageType;
+  page: PageData; draft: Draft; rev: number; helper: boolean; ai: boolean; slots: PageSlots; tab: Tab; suggested: PageType;
   plan: Plan; until: string | null; prices: Prices; limits: Record<Plan, { photos: number; sections: number }>;
   photos: EditorPhoto[]; campaigns: CampaignRow[]; site: string; links: Record<string, string>;
   steps: Record<"cover" | "photos" | "about" | "sections" | "contact" | "hours", boolean>;
@@ -166,7 +166,7 @@ export function PageBuilder(p: Props) {
             )}
             {tab === "photos" && <PhotosTab brandId={p.page.id} cover={p.page.cover} photos={p.photos} limit={p.limits[p.plan].photos} max={p.limits.pro.photos} onPlan={() => go("plan")} />}
             {tab === "adverts" && <AdvertsTab brandId={p.page.id} slug={p.page.slug} design={d} change={change} have={p.plan} campaigns={p.campaigns} site={p.site} onPlan={() => go("plan")} />}
-            {tab === "plan" && <PlanTab brandId={p.page.id} plan={p.plan} until={p.until} prices={p.prices} live={p.page.live} helper={p.helper} dirty={dirty} save={save} />}
+            {tab === "plan" && <PlanTab brandId={p.page.id} plan={p.plan} until={p.until} prices={p.prices} live={p.page.live} helper={p.helper} ai={p.ai} dirty={dirty} save={save} />}
           </div>
         </div>
 

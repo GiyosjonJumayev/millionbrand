@@ -2,6 +2,7 @@ import { HelpList, type HelpTopic } from "@/components/HelpList";
 import { SupportBox } from "@/components/SupportBox";
 import {
   CENTRE, FEATURED_WEEK_CENTS, money, PAGE_PLANS, priceStep, quoteCents, REFERRAL_CREDIT_CENTS, REFERRAL_MIN_CENTS, RESERVATION_MINUTES, SEARCH_AD_WEEK_CENTS, SPOTLIGHT_DAY_CENTS,
+  assistantAllowance,
 } from "@/lib/config";
 import { bankSettings } from "@/lib/bank";
 import { inventoryStats } from "@/lib/inventory";
@@ -42,13 +43,13 @@ export default async function Help(props: PageProps<"/[lang]/help">) {
     unit: m(unit), example: m(quoteCents({ x: 0, y: 0, w: 10, h: 10 }, unit)), centre: CENTRE.multiplier, hold: RESERVATION_MINUTES,
     methods: local && card ? h.payBoth : card ? h.payCard : h.payUz,
     setup: fill(setup.free ? h.setupFree : h.setupPaid, { price: m(setup.cents), days: setup.days }),
-    plus: m(PAGE_PLANS.plus.month), featured: m(FEATURED_WEEK_CENTS), spotlight: m(SPOTLIGHT_DAY_CENTS), search: m(SEARCH_AD_WEEK_CENTS),
+    plus: m(PAGE_PLANS.plus.month), pro: m(PAGE_PLANS.pro.month), answers: assistantAllowance(), featured: m(FEATURED_WEEK_CENTS), spotlight: m(SPOTLIGHT_DAY_CENTS), search: m(SEARCH_AD_WEEK_CENTS),
     min: m(REFERRAL_MIN_CENTS), credit: m(REFERRAL_CREDIT_CENTS),
     claim: t.listings.claimBtn, removeBtn: t.listings.removeBtn, report: t.brand.report, forgot: t.auth.forgot, leadsTitle: t.leads.title,
     bankMin: m(bank.min * 100), bankDays: bank.days, bankMethod: t.bank.optTitle,
   };
   const names = pageName(t);
-  const hidden: QuestionId[] = [...(telegramEnabled() ? [] : ["telegram", "tg"] as const), ...(bank.on ? [] : ["company"] as const), ...(aiOn() ? [] : ["import"] as const)];
+  const hidden: QuestionId[] = [...(telegramEnabled() ? [] : ["telegram", "tg"] as const), ...(bank.on ? [] : ["company"] as const), ...(aiOn() ? [] : ["import", "assistant"] as const)];
   const topics: HelpTopic[] = (Object.keys(TOPICS) as TopicId[]).map((id) => ({
     id: `topic-${id}`,
     title: h.topics[id],

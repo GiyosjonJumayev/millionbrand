@@ -30,6 +30,7 @@ export function exportAccount(userId: number) {
     messages: many("SELECT * FROM enquiries WHERE brand_id IN (:ids)"),
     bookings: many("SELECT id, brand_id, service, minutes, starts_at, ends_at, tz, name, phone, email, guests, note, status, cancelled_by, created_at FROM bookings WHERE brand_id IN (:ids)"),
     booking_services: many("SELECT * FROM booking_services WHERE brand_id IN (:ids)"),
+    assistant_chats: many("SELECT c.brand_id, c.id chat, m.role, m.body, m.created_at FROM assistant_messages m JOIN assistant_chats c ON c.id = m.chat_id WHERE c.brand_id IN (:ids) ORDER BY m.id"),
     offers: many("SELECT * FROM brand_offers WHERE brand_id IN (:ids)"),
     coupons: many("SELECT id, offer_id, brand_id, code, valid_until, used_at, amount, created_at FROM coupons WHERE brand_id IN (:ids)"),
     page_setups: ids.flatMap(exportSetups),
@@ -84,6 +85,8 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
       d.prepare("DELETE FROM coupons WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM coupon_tills WHERE brand_id = ?").run(id);
       d.prepare("UPDATE brands SET booking = '{}' WHERE id = ?").run(id);
+      d.prepare("DELETE FROM assistant_chats WHERE brand_id = ?").run(id);
+      d.prepare("UPDATE brands SET assistant = '{}' WHERE id = ?").run(id);
       d.prepare("DELETE FROM leads WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM enquiries WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM brand_members WHERE brand_id = ?").run(id);
