@@ -59,7 +59,7 @@ export default async function OwnAddressPage(props: Props) {
       <div className="flex justify-end border-b border-line px-4 py-1.5 print:hidden">{languages}</div>
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         <BrandPageView page={page} design={design} blocks={blocks} t={t} lang={lang} slots={{
-          offers: offers.length > 0 && <OffersList offers={offers} t={t} />,
+          offers: offers.length > 0 && <OffersList offers={offers} t={t} lang={lang} takeAt={`${site}${href(lang, `/b/${b.slug}`)}`} />,
           // Writing a review needs an account, and signing in happens on the main site only.
           reviews: (
             <section id="reviews" className="scroll-mt-24" aria-labelledby="reviews-title">

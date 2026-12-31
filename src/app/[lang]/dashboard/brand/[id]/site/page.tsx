@@ -55,7 +55,7 @@ export default async function SitePage(props: PageProps<"/[lang]/dashboard/brand
         links={{ about: at(""), catalog: at("/catalog"), booking: at("/booking"), offers: at("/offers"), contact: at("") }}
         steps={pageSteps(b, photos.length, blocks.filter((x) => isCustom(x.kind) && !isEmpty(x)).length)}
         slots={{
-          offers: <OffersList offers={activeOffers(b.id)} t={t} />,
+          offers: <OffersList offers={activeOffers(b.id)} t={t} lang={lang} />,
           reviews: (
             <section>
               <h2 className="font-display text-2xl font-bold @3xl:text-3xl">{t.growth.reviewsTitle}</h2>

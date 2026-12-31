@@ -831,6 +831,34 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS bookings_status ON bookings(status, starts_at);
   `);
 
+  // Coupons: an offer can hand out personal codes that the shop checks and marks as used (lib/coupons.ts).
+  // `days` is how long one is good for after it is taken, `max_coupons` how many there are (NULL: no limit).
+  if (!has("brand_offers", "coupon")) addCol("ALTER TABLE brand_offers ADD COLUMN coupon INTEGER NOT NULL DEFAULT 0");
+  if (!has("brand_offers", "days")) addCol("ALTER TABLE brand_offers ADD COLUMN days INTEGER NOT NULL DEFAULT 14");
+  if (!has("brand_offers", "max_coupons")) addCol("ALTER TABLE brand_offers ADD COLUMN max_coupons INTEGER");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS coupons (
+      id INTEGER PRIMARY KEY,
+      offer_id INTEGER NOT NULL REFERENCES brand_offers(id) ON DELETE CASCADE,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      code TEXT NOT NULL UNIQUE,
+      device TEXT NOT NULL,
+      valid_until TEXT NOT NULL,
+      used_at TEXT,
+      amount INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS coupons_one ON coupons(offer_id, device);
+    CREATE INDEX IF NOT EXISTS coupons_brand ON coupons(brand_id, used_at);
+    CREATE INDEX IF NOT EXISTS coupons_device ON coupons(device);
+    -- The private link that turns any phone in the shop into a coupon scanner.
+    CREATE TABLE IF NOT EXISTS coupon_tills (
+      brand_id INTEGER PRIMARY KEY REFERENCES brands(id) ON DELETE CASCADE,
+      key TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
   // The AI assistant on a page (lib/assistant.ts): visitors' chats, and how many answers each page used in a month.
   if (!has("brands", "assistant")) addCol("ALTER TABLE brands ADD COLUMN assistant TEXT NOT NULL DEFAULT '{}'");
   db.exec(`

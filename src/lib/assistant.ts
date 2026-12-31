@@ -124,7 +124,7 @@ export function factsFor(b: Brand, notes = assistantOf(b).notes) {
     name: p.name, business_type: p.category, tagline: p.tagline, about: p.about,
     opening_hours: p.hours, address: p.place, phone: p.phone, whatsapp: p.whatsapp, email: p.email, website: p.website, social: p.socials.map(([k, v]) => `${k}: ${v}`),
     notice: design.notice.on ? design.notice.text : "",
-    offers: activeOffers(b.id).map((o) => some({ title: o.title, details: o.details, code: o.code, valid_until: o.ends_at })),
+    offers: activeOffers(b.id).map((o) => some({ title: o.title, details: o.details, code: o.code, how_to_get: o.coupon ? `Personal coupon: take it with the "${t.coupons.get}" button in the "${t.growth.offersTitle}" section of this page, then show it in the shop.` : "", valid_until: o.ends_at })),
     products_and_services: p.items.map((i) => some({ name: i.name, group: i.grp, price: price(i) || "not given", description: brief ? i.description.slice(0, 120) : i.description, sold_out: i.available ? undefined : true })),
     online_booking: s && p.booking ? some({
       services: p.booking.services.map((x) => some({ name: x.name, minutes: x.minutes, price: x.price })),

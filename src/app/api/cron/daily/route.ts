@@ -7,6 +7,7 @@ import { sendMail, siteUrl } from "@/lib/mail";
 import { sendRecoveryEmails } from "@/lib/revenue";
 import { dropOldChats } from "@/lib/assistant";
 import { dropOldBookings, sendReminders } from "@/lib/booking";
+import { couponTotals } from "@/lib/coupons";
 import { sendDigests } from "@/lib/digest";
 import { sendAdminSummary, tellInvoiceBuyer } from "@/lib/notices";
 import { invoicesToRemind, markReminded } from "@/lib/bank";
@@ -33,9 +34,11 @@ export const POST = handle(async (req: Request) => {
   const site = siteUrl(req);
   const remind = async (brandId: number, key: "featuredEnding" | "sponsorEnding" | "planEnding", ends: string, path = "promote") => {
     const b = d.prepare("SELECT b.name, u.email, u.lang FROM brands b JOIN users u ON u.id = b.user_id WHERE b.id = ?").get(brandId) as { name: string; email: string; lang: string };
+    const came = couponTotals(brandId, 90).used;
     const text = (l: string) => {
       const lang = isLocale(l) ? l : "uz";
-      return fill(getDict(lang).mail[key], { brand: b.name, date: ends.slice(0, 10), url: `${site}/${lang}/dashboard/brand/${brandId}/${path}` });
+      const ending = fill(getDict(lang).mail[key], { brand: b.name, date: ends.slice(0, 10), url: `${site}/${lang}/dashboard/brand/${brandId}/${path}` });
+      return came ? `${ending}\n\n${fill(getDict(lang).coupons.renewLine, { n: came })}` : ending;
     };
     await notifyBrandTeam(brandId, text);
     const lang = isLocale(b.lang) ? b.lang : "uz";

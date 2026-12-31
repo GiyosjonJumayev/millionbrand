@@ -416,7 +416,7 @@ export function undoClaim(adminId: number, brandId: number) {
       `UPDATE brands SET ${KEPT.map((k) => `${k} = @${k}`).join(", ")}, user_id = @holder, listing = 1, claimed_at = NULL, rights_confirmed = 0, verified = 0, featured = 0, featured_until = NULL,
          plus_until = NULL, pro_until = NULL, page_design = '{}', whatsapp = '', cover_file = NULL, logo_file = NULL, logo_version = logo_version + 1, status = 'live', updated_at = datetime('now') WHERE id = @id`
     ).run({ ...old, holder: holderId(), id: brandId });
-    for (const t of ["brand_photos", "brand_sections", "page_campaigns", "products_services", "brand_offers", "brand_members", "brand_invites", "leads", "enquiries", "reviews"])
+    for (const t of ["brand_photos", "brand_sections", "page_campaigns", "products_services", "brand_offers", "coupon_tills", "brand_members", "brand_invites", "leads", "enquiries", "reviews"])
       d.prepare(`DELETE FROM ${t} WHERE brand_id = ?`).run(brandId);
     d.prepare("UPDATE brand_verifications SET status = 'rejected', reviewer_id = ?, decided_at = datetime('now') WHERE brand_id = ? AND status = 'pending'").run(adminId, brandId);
     dropChanges(brandId);

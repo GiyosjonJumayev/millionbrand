@@ -92,6 +92,8 @@ export function acceptHandover(user: User, token: string) {
     if (brand.user_id === user.id) throw new HttpError(400, "This link is for the business owner. Send it to them.");
     d.prepare("UPDATE brands SET user_id = ? WHERE id = ?").run(user.id, brand.id);
     d.prepare("DELETE FROM brand_members WHERE brand_id = ? AND user_id = ?").run(brand.id, user.id);
+    // The person who prepared the page may still have the shop's coupon link open.
+    d.prepare("DELETE FROM coupon_tills WHERE brand_id = ?").run(brand.id);
     d.prepare("UPDATE brand_handovers SET used_at = datetime('now') WHERE token_hash = ?").run(sha256(token));
     audit(user.id, "accept_handover", "brand", brand.id, { from: brand.user_id });
     return { brandId: brand.id };

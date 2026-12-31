@@ -8,6 +8,7 @@ import { fill, href } from "@/i18n/config";
 import { PrizeFound, ReplyForm, ReviewForm } from "@/components/Community";
 import { ReviewList } from "@/components/page/ReviewList";
 import { activeOffers, approvedReviews, myReview, prizeOn } from "@/lib/community";
+import { couponStates, deviceId } from "@/lib/coupons";
 import { canManage } from "@/lib/team";
 import { photoUrl, publicPage } from "@/lib/pages";
 import { brandLd, pageData } from "@/lib/pageData";
@@ -106,7 +107,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
       )}
       {prize && <div className="wrap py-6"><PrizeFound huntId={prize.hunt_id} spotId={prize.id} hunt={prize.hunt} prize={prize.prize} code={prize.code} /></div>}
       <BrandPageView page={page} design={design} blocks={blocks} t={t} lang={lang} slots={{
-        offers: offers.length > 0 && <OffersList offers={offers} t={t} />,
+        offers: offers.length > 0 && <OffersList offers={offers} t={t} lang={lang} coupons={couponStates(b, offers, await deviceId())} />,
         reviews: reviewsPart,
         assistant: <AssistantSlot brand={b} page={page} design={design} blocks={blocks} />,
         edit: owned && <Link href={href(lang, `/dashboard/brand/${b.id}/site`)} className="btn bg-white text-[#0b1220] ring-1 ring-black/10">{tb.edit}</Link>,

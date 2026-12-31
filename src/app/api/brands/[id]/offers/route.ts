@@ -3,6 +3,7 @@ import { handle, HttpError, requireUser } from "@/lib/auth";
 import { brandById, type Brand } from "@/lib/brands";
 import { canManage } from "@/lib/team";
 import { screenBrand } from "@/lib/screening";
+import { couponInput } from "@/lib/coupons";
 
 async function managed(ctx: RouteContext<"/api/brands/[id]/offers">) {
   const user = await requireUser();
@@ -11,7 +12,7 @@ async function managed(ctx: RouteContext<"/api/brands/[id]/offers">) {
   return { user, brand };
 }
 
-// An offer or promo code shown on the brand page, e.g. "10% off your first order".
+// An offer, promo code or coupon shown on the brand page, e.g. "10% off your first order".
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/brands/[id]/offers">) => {
   const { user, brand } = await managed(ctx);
   const b = await req.json();
@@ -20,12 +21,13 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/brands/[
   const code = String(b.code ?? "").trim().slice(0, 30);
   const ends = /^\d{4}-\d{2}-\d{2}$/.test(String(b.ends_at ?? "")) ? String(b.ends_at) : null;
   if (title.length < 3) throw new HttpError(400, "Please give the offer a title.");
-  if ((db().prepare("SELECT COUNT(*) n FROM brand_offers WHERE brand_id = ? AND active = 1").get(brand.id) as { n: number }).n >= 5)
+  if ((db().prepare("SELECT COUNT(*) n FROM brand_offers WHERE brand_id = ? AND active = 1 AND (ends_at IS NULL OR ends_at >= date('now'))").get(brand.id) as { n: number }).n >= 5)
     throw new HttpError(400, "A brand can show up to 5 offers at a time.");
+  const c = couponInput(b, ends, brand);
   // The same prohibited-word check as the review queue.
   const flags = await screenBrand({ ...brand, name: "", tagline: title, description: details, website: "", i18n: "{}", verified: 1, logo_file: null } as Brand);
   if (flags.some((f) => f.kind === "banned")) throw new HttpError(400, "This offer mentions something that is not allowed on Million Brands.");
-  const id = Number(db().prepare("INSERT INTO brand_offers (brand_id, title, details, code, ends_at) VALUES (?,?,?,?,?)").run(brand.id, title, details, code, ends).lastInsertRowid);
+  const id = Number(db().prepare("INSERT INTO brand_offers (brand_id, title, details, code, ends_at, coupon, days, max_coupons) VALUES (?,?,?,?,?,?,?,?)").run(brand.id, title, details, c.coupon ? "" : code, ends, c.coupon, c.days, c.max).lastInsertRowid);
   audit(user.id, "offer_create", "brand", brand.id, { offer: id });
   return Response.json({ ok: true, id });
 });

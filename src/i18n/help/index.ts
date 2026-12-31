@@ -13,7 +13,7 @@ export const TOPICS = {
   pay: { how: "", company: "", hold: "/dashboard", waiting: "/dashboard", receipt: "/dashboard", refund: "/legal#refunds" },
   review: { time: "", declined: "", changes: "", badge: "" },
   page: { build: "/dashboard", import: "", setup: "", languages: "", catalog: "", booking: "", assistant: "", plans: "", address: "", starter: "/brands" },
-  customers: { leads: "/dashboard/inbox", telegram: "/dashboard/inbox", stats: "/dashboard/digest", reviews: "" },
+  customers: { leads: "/dashboard/inbox", telegram: "/dashboard/inbox", stats: "/dashboard/digest", coupons: "", reviews: "" },
   grow: { boost: "", qr: "", invite: "/dashboard/invite" },
   account: { password: "/forgot", tg: "", team: "", safe: "/dashboard/security", remove: "/dashboard/security" },
 } as const;
