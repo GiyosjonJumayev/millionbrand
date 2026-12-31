@@ -77,6 +77,7 @@ jobs:
           npm run test:help
           npm run test:alerts
           npm run test:booking
+          npm run test:coupons
       - name: Server log
         if: failure()
         run: cat server.log

@@ -21,12 +21,13 @@ const CSP = [
   "form-action 'self'",
   "object-src 'none'",
 ].join("; ");
+const PERMISSIONS = "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()";
 const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: CSP },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()" },
+  { key: "Permissions-Policy", value: PERMISSIONS },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   ...(process.env.NODE_ENV === "production" && process.env.HSTS !== "off"
     ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]
@@ -46,6 +47,11 @@ const nextConfig: NextConfig = {
       {
         source: "/:lang(uz|ru|en|kk|tr)/tg",
         headers: [{ key: "Content-Security-Policy", value: CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org") }],
+      },
+      // The shop's coupon scanner is the one page that may use the camera.
+      {
+        source: "/:lang(uz|ru|en|kk|tr)/till/:key*",
+        headers: [{ key: "Permissions-Policy", value: PERMISSIONS.replace("camera=()", "camera=(self)") }],
       },
       {
         source: "/sw.js",

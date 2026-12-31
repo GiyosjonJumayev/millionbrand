@@ -2,10 +2,10 @@ import { db } from "./db";
 
 /** Offers, reviews and the treasure hunt: what visitors see on brand pages and the home page. */
 
-export type Offer = { id: number; title: string; details: string; code: string; ends_at: string | null };
+export type Offer = { id: number; title: string; details: string; code: string; ends_at: string | null; coupon: number; days: number; max_coupons: number | null };
 export const activeOffers = (brandId: number) =>
   db().prepare(
-    `SELECT id, title, details, code, ends_at FROM brand_offers WHERE brand_id = ? AND active = 1 AND (ends_at IS NULL OR ends_at >= date('now')) ORDER BY id DESC`
+    `SELECT id, title, details, code, ends_at, coupon, days, max_coupons FROM brand_offers WHERE brand_id = ? AND active = 1 AND (ends_at IS NULL OR ends_at >= date('now')) ORDER BY id DESC`
   ).all(brandId) as Offer[];
 
 export const brandsWithOffers = () =>

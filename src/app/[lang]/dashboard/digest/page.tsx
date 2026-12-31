@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { formatPrice } from "@/lib/price";
 import { digestOn, weekFor, type BrandWeek } from "@/lib/digest";
 import { hasRealEmail } from "@/lib/telegram";
 import { DigestToggle } from "@/components/DigestToggle";
@@ -73,6 +74,7 @@ export default async function DigestPage(props: PageProps<"/[lang]/dashboard/dig
             </div>
             <ul className="mt-4 space-y-1 text-[15px]">
               {(w.leads > 0 || w.waiting > 0) && <li>{fill(g.leads, { n: n(w.leads), waiting: n(w.waiting) })} {w.waiting > 0 && <Link className="font-semibold text-brand-600 hover:underline" href={href(lang, "/dashboard/inbox")}>{g.answer}</Link>}</li>}
+              {w.coupons > 0 && <li>{fill(w.couponSum ? t.coupons.digestSum : t.coupons.digest, { n: n(w.coupons), sum: formatPrice(w.couponSum, w.currency, lang) })}</li>}
               {w.reviews > 0 && <li>{fill(g.reviews, { n: n(w.reviews) })}</li>}
               {(w.adViews > 0 || w.adClicks > 0) && <li>{fill(g.ads, { views: n(w.adViews), clicks: n(w.adClicks) })}</li>}
             </ul>

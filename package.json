@@ -43,6 +43,7 @@
     "test:help": "node tests/help.mjs",
     "test:alerts": "node tests/alerts.mjs",
     "test:booking": "node tests/booking.mjs",
+    "test:coupons": "node tests/coupons.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {

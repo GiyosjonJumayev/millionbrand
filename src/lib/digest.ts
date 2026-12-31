@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "./db";
+import { couponTotals, currencyOf } from "./coupons";
+import { formatPrice } from "./price";
 import { managedBrands } from "./team";
 import { sendMail } from "./mail";
 import { sendTelegram } from "./telegram";
@@ -19,7 +21,7 @@ const CONTACTS = ["website_click", "contact_click", "whatsapp_click", "call_clic
 export type BrandWeek = {
   id: number; name: string; slug: string;
   views: [number, number]; clicks: [number, number]; visits: [number, number]; contacts: [number, number];
-  leads: number; waiting: number; reviews: number; adViews: number; adClicks: number;
+  leads: number; waiting: number; reviews: number; coupons: number; couponSum: number; currency: string; adViews: number; adClicks: number;
   tip: "photos" | "about" | "catalog" | "verify" | "featured" | "spot" | null;
 };
 
@@ -38,6 +40,7 @@ export function weekFor(userId: number): BrandWeek[] {
     const photos = count("SELECT COUNT(*) n FROM brand_photos WHERE brand_id = ?", b.id);
     const items = count("SELECT COUNT(*) n FROM products_services WHERE brand_id = ?", b.id);
     const ads = db().prepare("SELECT COALESCE(SUM(views),0) v, COALESCE(SUM(clicks),0) c FROM ad_slots WHERE brand_id = ? AND status = 'active' AND ends_at > datetime('now', '-7 days')").get(b.id) as { v: number; c: number };
+    const coupons = couponTotals(b.id, 7);
     const featured = !!b.featured_until && b.featured_until > new Date().toISOString().replace("T", " ").slice(0, 19);
     // A claimed starter page isn't on the wall yet.
     const onWall = count("SELECT COUNT(*) n FROM placements WHERE brand_id = ? AND status IN ('reserved','in_review','live')", b.id) > 0;
@@ -48,6 +51,7 @@ export function weekFor(userId: number): BrandWeek[] {
       leads: count("SELECT COUNT(*) n FROM leads WHERE brand_id = ? AND created_at > datetime('now', '-7 days')", b.id),
       waiting: count("SELECT COUNT(*) n FROM leads WHERE brand_id = ? AND status = 'new'", b.id),
       reviews: count("SELECT COUNT(*) n FROM reviews WHERE brand_id = ? AND status = 'approved' AND created_at > datetime('now', '-7 days')", b.id),
+      coupons: coupons.used, couponSum: coupons.sum, currency: currencyOf(b),
       adViews: ads.v, adClicks: ads.c, tip,
     };
   });
@@ -72,6 +76,7 @@ export function digestText(weeks: BrandWeek[], lang: Locale, site: string, offUr
     parts.push(`${t.visits}: ${n(w.visits[0])}${trend(w.visits)}`);
     parts.push(`${t.contacts}: ${n(w.contacts[0])}${trend(w.contacts)}`);
     if (w.leads || w.waiting) parts.push(fill(t.leads, { n: n(w.leads), waiting: n(w.waiting) }));
+    if (w.coupons) parts.push(fill(w.couponSum ? getDict(lang).coupons.digestSum : getDict(lang).coupons.digest, { n: n(w.coupons), sum: formatPrice(w.couponSum, w.currency, lang) }));
     if (w.reviews) parts.push(fill(t.reviews, { n: n(w.reviews) }));
     if (w.adViews || w.adClicks) parts.push(fill(t.ads, { views: n(w.adViews), clicks: n(w.adClicks) }));
     if (w.waiting) parts.push(`${t.answer}: ${site}/${lang}/dashboard/inbox`);
