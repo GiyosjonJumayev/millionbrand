@@ -274,3 +274,30 @@ CREATE TABLE problems (
   first_at TIMESTAMPTZ NOT NULL, last_at TIMESTAMPTZ NOT NULL, next_at TIMESTAMPTZ, told BOOLEAN NOT NULL DEFAULT false, fixed_at TIMESTAMPTZ
 );
 CREATE UNIQUE INDEX problems_open ON problems(key) WHERE fixed_at IS NULL;
+
+-- The AI assistant on a page: visitors' chats (kept 90 days), questions the page didn't answer, and answers used per month
+ALTER TABLE brands ADD COLUMN assistant JSONB NOT NULL DEFAULT '{}';
+CREATE TABLE assistant_chats (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, token TEXT NOT NULL UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX assistant_chats_brand ON assistant_chats(brand_id, id);
+CREATE TABLE assistant_messages (
+  id BIGSERIAL PRIMARY KEY, chat_id BIGINT NOT NULL REFERENCES assistant_chats(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK (role IN ('user','assistant')),
+  body TEXT NOT NULL, missed BOOLEAN NOT NULL DEFAULT false, handled BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX assistant_messages_chat ON assistant_messages(chat_id, id);
+CREATE TABLE assistant_usage (
+  brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, month TEXT NOT NULL, n INT NOT NULL DEFAULT 0, PRIMARY KEY (brand_id, month)
+);
+
+-- A page's own web address. The paid time is on the brand, so changing the address doesn't touch it
+ALTER TABLE brands ADD COLUMN address_until TIMESTAMPTZ;
+ALTER TABLE brands ADD COLUMN address_reminded TIMESTAMPTZ;
+CREATE TABLE brand_addresses (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT REFERENCES brands(id) ON DELETE SET NULL, host TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','records','live','declined','removing')), token TEXT NOT NULL,
+  cname TEXT NOT NULL DEFAULT '', txt_name TEXT NOT NULL DEFAULT '', txt_value TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', seen JSONB NOT NULL DEFAULT '{}',
+  checked_at TIMESTAMPTZ, down_since TIMESTAMPTZ, down_told BOOLEAN NOT NULL DEFAULT false, live_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX brand_addresses_host ON brand_addresses(host) WHERE status <> 'declined';
+CREATE UNIQUE INDEX brand_addresses_brand ON brand_addresses(brand_id) WHERE status <> 'removing';

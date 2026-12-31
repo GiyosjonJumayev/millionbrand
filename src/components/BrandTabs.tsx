@@ -7,7 +7,7 @@ import { ShowActiveTab } from "./ShowActiveTab";
 import type { Dict } from "@/i18n/dict/en";
 
 /** Tabs across the brand management pages. */
-export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "site" | "setup" | "import" | "catalog" | "booking" | "stats" | "promote" | "address" | "offers" | "team" | "verify" }) {
+export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: number; active: "edit" | "site" | "setup" | "import" | "catalog" | "booking" | "assistant" | "stats" | "promote" | "address" | "offers" | "team" | "verify" }) {
   const tabs = [
     ["edit", t.dashboard.edit, ""],
     ["site", t.page.tab, "/site"],
@@ -15,6 +15,7 @@ export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: 
     ...(aiOn() ? ([["import", t.imports.tab, "/import"]] as const) : []),
     ["catalog", t.catalog.tab, "/catalog"],
     ["booking", t.booking.tab, "/booking"],
+    ...(aiOn() ? ([["assistant", t.assistant.tab, "/assistant"]] as const) : []),
     ["stats", t.owner.stats, "/stats"],
     ["promote", t.owner.promote, "/promote"],
     ...(addressPlaces() > 0 || addressOf(id) || active === "address" ? ([["address", t.address.tab, "/address"]] as const) : []),

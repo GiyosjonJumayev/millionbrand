@@ -15,6 +15,7 @@ import { ownUrl } from "@/lib/hosts";
 import { campaignVisit } from "@/lib/campaigns";
 import { BrandPageView } from "@/components/page/BrandPageView";
 import { OffersList } from "@/components/page/OffersList";
+import { AssistantSlot } from "@/components/page/AssistantSlot";
 import { BrandCard } from "@/components/BrandCard";
 import { worthIndexing } from "@/lib/listings";
 
@@ -107,6 +108,7 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
       <BrandPageView page={page} design={design} blocks={blocks} t={t} lang={lang} slots={{
         offers: offers.length > 0 && <OffersList offers={offers} t={t} />,
         reviews: reviewsPart,
+        assistant: <AssistantSlot brand={b} page={page} design={design} blocks={blocks} />,
         edit: owned && <Link href={href(lang, `/dashboard/brand/${b.id}/site`)} className="btn bg-white text-[#0b1220] ring-1 ring-black/10">{tb.edit}</Link>,
       }} />
       {/* A free page also shows a few brands that paid to be featured, never from the same line of business. */}

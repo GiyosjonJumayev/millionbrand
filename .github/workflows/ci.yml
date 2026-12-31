@@ -63,6 +63,7 @@ jobs:
           npm run test:catalog
           npm run test:translate
           npm run test:assist
+          npm run test:assistant
           npm run test:ads
           npm run test:digest
           npm run test:places

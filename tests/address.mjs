@@ -193,6 +193,14 @@ try {
   ok(msg.status === 200 && !!db.prepare("SELECT 1 FROM enquiries WHERE brand_id = ? AND message LIKE '%deliver bread%'").get(a.id), "customers can write from it");
   ok((await at(own, "/api/enquiries", { method: "POST", headers: { ...json, origin: "https://evil.example" }, body: "{}" })).status === 403, "but not through another website");
 
+  // The AI assistant of a Page Pro page works there too. An empty question is refused by the assistant itself, not by the address.
+  const plan = db.prepare("SELECT pro_until, assistant FROM brands WHERE id = ?").get(a.id);
+  db.prepare("UPDATE brands SET pro_until = datetime('now', '+1 day'), assistant = '{\"on\":true}' WHERE id = ?").run(a.id);
+  ok((await at(own, "/en")).text.includes("assistant-open"), "the assistant is on the page there");
+  const asked = await at(own, "/api/assistant", { method: "POST", headers: { ...json, cookie: "mb_lang=en" }, body: JSON.stringify({ brandId: a.id, text: "", lang: "en" }) });
+  ok(asked.status === 400 && asked.text.includes("Please write a question."), "and takes questions");
+  db.prepare("UPDATE brands SET pro_until = ?, assistant = ? WHERE id = ?").run(plan.pro_until, plan.assistant, a.id);
+
   // In a browser
   const v = await open(null, { locale: "en-US" });
   await v.goto(`http://${own}:${PORT}/`);

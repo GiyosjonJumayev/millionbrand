@@ -27,6 +27,7 @@
     "test:catalog": "node tests/catalog.mjs",
     "test:translate": "node tests/translate.mjs",
     "test:assist": "node tests/assist.mjs",
+    "test:assistant": "node tests/assistant.mjs",
     "test:ads": "node tests/ads.mjs",
     "test:digest": "node tests/digest.mjs",
     "test:places": "node tests/places.mjs",

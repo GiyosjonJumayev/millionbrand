@@ -185,7 +185,7 @@ export function langFrom(req: unknown) {
 const HOME_INPUTS = /^\/api\/(admin|brands|listings|orders|payments|cron)\//;
 
 /** What a page on its owner's own web address needs. Everything else, signing in first of all, stays on the main site. */
-const OWN_ADDRESS_APIS = /^\/api\/(leads|enquiries|reports|bookings(\/.*)?|brands\/\d+\/order)$/;
+const OWN_ADDRESS_APIS = /^\/api\/(assistant|leads|enquiries|reports|bookings(\/.*)?|brands\/\d+\/order)$/;
 const closedHere = (req: Request) => !OWN_ADDRESS_APIS.test(new URL(req.url).pathname) && !!ownAddress(req.headers.get("host"));
 
 /**

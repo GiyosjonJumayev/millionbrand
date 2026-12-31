@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { BrandPageView } from "@/components/page/BrandPageView";
+import { AssistantSlot } from "@/components/page/AssistantSlot";
 import { OffersList } from "@/components/page/OffersList";
 import { ReviewList } from "@/components/page/ReviewList";
 import { brandBySlug, localize, logoUrl, track } from "@/lib/brands";
@@ -66,6 +67,7 @@ export default async function OwnAddressPage(props: Props) {
               <a href={`${site}${href(lang, `/b/${b.slug}`)}#reviews`} className="btn btn-ghost mt-4 !whitespace-normal text-center">{g.reviewOnSite}</a>
             </section>
           ),
+          assistant: <AssistantSlot brand={b} page={page} design={design} blocks={blocks} />,
         }} />
       </main>
       <footer className="border-t border-line px-4 py-5 text-center text-sm text-muted">© {new Date().getFullYear()} {b.name} · <a href={`${site}${href(lang, `/b/${b.slug}`)}`} className="underline underline-offset-4 hover:text-ink">{g.madeWith}</a></footer>
