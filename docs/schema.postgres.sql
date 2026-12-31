@@ -274,3 +274,18 @@ CREATE TABLE problems (
   first_at TIMESTAMPTZ NOT NULL, last_at TIMESTAMPTZ NOT NULL, next_at TIMESTAMPTZ, told BOOLEAN NOT NULL DEFAULT false, fixed_at TIMESTAMPTZ
 );
 CREATE UNIQUE INDEX problems_open ON problems(key) WHERE fixed_at IS NULL;
+
+-- The AI assistant on a page: visitors' chats (kept 90 days), questions the page didn't answer, and answers used per month
+ALTER TABLE brands ADD COLUMN assistant JSONB NOT NULL DEFAULT '{}';
+CREATE TABLE assistant_chats (
+  id BIGSERIAL PRIMARY KEY, brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, token TEXT NOT NULL UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX assistant_chats_brand ON assistant_chats(brand_id, id);
+CREATE TABLE assistant_messages (
+  id BIGSERIAL PRIMARY KEY, chat_id BIGINT NOT NULL REFERENCES assistant_chats(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK (role IN ('user','assistant')),
+  body TEXT NOT NULL, missed BOOLEAN NOT NULL DEFAULT false, handled BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX assistant_messages_chat ON assistant_messages(chat_id, id);
+CREATE TABLE assistant_usage (
+  brand_id BIGINT NOT NULL REFERENCES brands(id) ON DELETE CASCADE, month TEXT NOT NULL, n INT NOT NULL DEFAULT 0, PRIMARY KEY (brand_id, month)
+);

@@ -831,6 +831,34 @@ function migrate(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS bookings_status ON bookings(status, starts_at);
   `);
 
+  // The AI assistant on a page (lib/assistant.ts): visitors' chats, and how many answers each page used in a month.
+  if (!has("brands", "assistant")) addCol("ALTER TABLE brands ADD COLUMN assistant TEXT NOT NULL DEFAULT '{}'");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS assistant_chats (
+      id INTEGER PRIMARY KEY,
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      token TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS assistant_chats_brand ON assistant_chats(brand_id, id);
+    CREATE TABLE IF NOT EXISTS assistant_messages (
+      id INTEGER PRIMARY KEY,
+      chat_id INTEGER NOT NULL REFERENCES assistant_chats(id) ON DELETE CASCADE,
+      role TEXT NOT NULL CHECK (role IN ('user','assistant')),
+      body TEXT NOT NULL,
+      missed INTEGER NOT NULL DEFAULT 0,
+      handled INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS assistant_messages_chat ON assistant_messages(chat_id, id);
+    CREATE TABLE IF NOT EXISTS assistant_usage (
+      brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+      month TEXT NOT NULL,
+      n INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (brand_id, month)
+    );
+  `);
+
   // Bank transfer: the invoice and contract of an order. Both sides' details are kept as they were when it was made (lib/bank.ts).
   db.exec(`
     CREATE TABLE IF NOT EXISTS bank_invoices (

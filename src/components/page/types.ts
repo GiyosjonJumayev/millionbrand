@@ -21,7 +21,7 @@ export type PageData = {
 };
 
 /** Parts drawn by the server, passed in ready-made. */
-export type PageSlots = { offers?: React.ReactNode; reviews?: React.ReactNode; edit?: React.ReactNode };
+export type PageSlots = { offers?: React.ReactNode; reviews?: React.ReactNode; assistant?: React.ReactNode; edit?: React.ReactNode };
 
 /** A button with its text and target worked out. `href` is empty for actions on the page itself. */
 export type ReadyButton = { id: string; kind: ButtonKind; label: string; long: string; href: string };

@@ -96,6 +96,12 @@ export const CATALOG_LIMITS = { free: 12, plus: 120, pro: 500 } as const;
 export const IMPORT_MAX_FILES = 12;
 export const IMPORT_MAX_TEXT = 20_000;
 export const IMPORTS_A_DAY = 10;
+/** The AI assistant on Page Pro pages: answers a month for each page, and the longest question, chat and owner's notes. */
+export const assistantAllowance = () => Number(process.env.ASSISTANT_ANSWERS ?? 200) || 0;
+export const ASSISTANT_QUESTION_MAX = 500;
+export const ASSISTANT_CHAT_MAX = 20;
+export const ASSISTANT_NOTES_MAX = 4000;
+export const ASSISTANT_TRIES_A_DAY = 20;
 /** Setting up a page for its owner: the starting price and the working days we promise. Admins change both in Admin → Page set-up. */
 export const SETUP_CENTS = 1900;
 export const SETUP_DAYS = 3;
