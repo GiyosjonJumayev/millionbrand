@@ -1,0 +1,17 @@
+import { sha256, sha512 } from "@noble/hashes/sha2.js";
+import { sha1, md5 } from "@noble/hashes/legacy.js";
+import { hmac } from "@noble/hashes/hmac.js";
+import { scrypt } from "@noble/hashes/scrypt.js";
+const ALG = { sha256, sha512, sha1, md5 };
+const bytes = (d, enc) => new Uint8Array(typeof d === "string" ? Buffer.from(d, enc) : d);
+const chain = (h) => ({ update(d, enc) { h.update(bytes(d, enc)); return this; }, digest(enc) { const b = Buffer.from(h.digest()); return enc ? (enc === "base64url" ? url64(b) : b.toString(enc)) : withUrl(b); } });
+const url64 = (b) => b.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const withUrl = (b) => { const plain = b.toString.bind(b); Object.defineProperty(b, "toString", { value: (e, ...r) => (e === "base64url" ? url64(b) : plain(e, ...r)) }); return b; };
+export const createHash = (a) => chain(ALG[a].create());
+export const createHmac = (a, k) => chain(hmac.create(ALG[a], bytes(k)));
+export const randomBytes = (n) => withUrl(Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(n))));
+export const randomInt = (a, b) => { if (b === undefined) [a, b] = [0, a]; return a + (globalThis.crypto.getRandomValues(new Uint32Array(1))[0] % (b - a)); };
+export const randomUUID = () => globalThis.crypto.randomUUID();
+export const scryptSync = (p, s, n) => Buffer.from(scrypt(bytes(p), bytes(s), { N: 16384, r: 8, p: 1, dkLen: n }));
+export const timingSafeEqual = (a, b) => { if (a.length !== b.length) throw new RangeError("length"); let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; };
+export default { createHash, createHmac, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual };
