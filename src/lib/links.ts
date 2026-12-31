@@ -59,3 +59,14 @@ export function linkCheck(b: Checked): (url: string) => boolean {
     try { const host = new URL(url).host.replace(/^www\./, ""); return known.has(host) && !isShared(host); } catch { return false; }
   };
 }
+
+// ---------- Contacts inside a text ----------
+
+const LINKY = /https?:|www\.|t\.me|\w\.(?:com|uz|ru|net|org|info|xyz|me|io|kz|kg|tr)\b|(?:^|\s)@\w{4,}/i;
+/** Phone and card numbers, told apart from prices such as "1 500 000" and from dates. */
+function hasNumber(s: string) {
+  const runs = s.replace(/\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/g, " ").match(/\+?\d(?:[ \t().\-–]{0,2}\d){8,}/g) ?? [];
+  return runs.some((r) => r.startsWith("+") || r.split(/[-–]/).some((x) => !/^\s*\d{1,3}(?:[ .]\d{3}){0,3}\s*$/.test(x) || x.replace(/\D/g, "").length > 10));
+}
+/** Whether a text holds a link, an @name, or a phone or card number. Those need an admin's check before many people see them. */
+export const hasContact = (s: string) => LINKY.test(s) || hasNumber(s);

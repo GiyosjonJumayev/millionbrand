@@ -7,6 +7,7 @@ import { dropAddress } from "./domains";
 import { dropSetups, exportSetups, paidSetupOpen } from "./setups";
 import { upcomingFor } from "./booking";
 import { cancelUnpaid } from "./inventory";
+import { dropFollowers, followerCount } from "./followers";
 import { agentOf, agentTotals, commissionsOf, payoutsOf } from "./agents";
 
 /** Everything the site keeps about one person, as plain JSON they can download. */
@@ -34,6 +35,9 @@ export function exportAccount(userId: number) {
     assistant_chats: many("SELECT c.brand_id, c.id chat, m.role, m.body, m.created_at FROM assistant_messages m JOIN assistant_chats c ON c.id = m.chat_id WHERE c.brand_id IN (:ids) ORDER BY m.id"),
     offers: many("SELECT * FROM brand_offers WHERE brand_id IN (:ids)"),
     coupons: many("SELECT id, offer_id, brand_id, code, valid_until, used_at, amount, created_at FROM coupons WHERE brand_id IN (:ids)"),
+    // Who they are stays with them: the owner only ever sees the number.
+    followers: ids.map((id) => ({ brand_id: id, on_telegram: followerCount(id) })),
+    brands_i_follow: d.prepare("SELECT b.name, f.lang, f.created_at FROM brand_followers f JOIN brands b ON b.id = f.brand_id JOIN users u ON f.chat_id IN (u.telegram_id, u.telegram_chat_id) WHERE u.id = ?").all(userId),
     web_addresses: many("SELECT brand_id, host, status, live_at, created_at FROM brand_addresses WHERE brand_id IN (:ids)"),
     page_setups: ids.flatMap(exportSetups),
     page_claims: d.prepare("SELECT brand_id, method, name, role, phone, note, status, reason, created_at, decided_at FROM brand_claims WHERE user_id = ?").all(userId),
@@ -87,6 +91,7 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
       d.prepare("DELETE FROM booking_services WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM coupons WHERE brand_id = ?").run(id);
       d.prepare("DELETE FROM coupon_tills WHERE brand_id = ?").run(id);
+      dropFollowers(id);
       d.prepare("UPDATE brands SET booking = '{}' WHERE id = ?").run(id);
       d.prepare("DELETE FROM assistant_chats WHERE brand_id = ?").run(id);
       d.prepare("UPDATE brands SET assistant = '{}' WHERE id = ?").run(id);
@@ -96,6 +101,8 @@ export function deleteAccount(userId: number, proof: { password?: string; telegr
       d.prepare("DELETE FROM brand_invites WHERE brand_id = ?").run(id);
     }
     d.prepare("DELETE FROM brand_members WHERE user_id = ?").run(userId);
+    // The brands this person follows from the Telegram that belongs to the account.
+    d.prepare("DELETE FROM brand_followers WHERE chat_id IN (SELECT telegram_id FROM users WHERE id = @id UNION SELECT telegram_chat_id FROM users WHERE id = @id)").run({ id: userId });
     // Requests to claim a starter page: waiting ones go, decided ones keep no personal details.
     const claims = d.prepare("SELECT file FROM brand_claims WHERE user_id = ? AND file IS NOT NULL").all(userId) as { file: string }[];
     for (const c of claims) fs.rmSync(documentPath(c), { force: true });

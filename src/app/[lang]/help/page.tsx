@@ -50,7 +50,7 @@ export default async function Help(props: PageProps<"/[lang]/help">) {
     bankMin: m(bank.min * 100), bankDays: bank.days, bankMethod: t.bank.optTitle,
   };
   const names = pageName(t);
-  const hidden: QuestionId[] = [...(telegramEnabled() ? [] : ["telegram", "tg"] as const), ...(bank.on ? [] : ["company"] as const), ...(aiOn() ? [] : ["import", "assistant"] as const), ...(addressPlaces() > 0 ? [] : ["address"] as const)];
+  const hidden: QuestionId[] = [...(telegramEnabled() ? [] : ["telegram", "tg", "follow"] as const), ...(bank.on ? [] : ["company"] as const), ...(aiOn() ? [] : ["import", "assistant"] as const), ...(addressPlaces() > 0 ? [] : ["address"] as const)];
   const topics: HelpTopic[] = (Object.keys(TOPICS) as TopicId[]).map((id) => ({
     id: `topic-${id}`,
     title: h.topics[id],

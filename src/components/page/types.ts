@@ -17,6 +17,8 @@ export type PageData = {
   /** Set when the owner has switched booking on. */
   booking: PublicBooking | null;
   rating: { avg: number; count: number };
+  /** Opens our Telegram bot to follow the brand; empty when that isn't possible. `following`: the signed-in visitor already does. */
+  follow: string; following: boolean;
   onWall: boolean; wallHref: string;
 };
 

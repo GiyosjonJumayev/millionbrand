@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { dropFollowers } from "./followers";
 import { dropAddress } from "./domains";
 import { db, audit } from "./db";
 import { HttpError, type User } from "./auth";
@@ -419,6 +420,7 @@ export function undoClaim(adminId: number, brandId: number) {
     for (const t of ["brand_photos", "brand_sections", "page_campaigns", "products_services", "brand_offers", "coupon_tills", "bookings", "booking_services", "assistant_chats", "assistant_usage", "brand_members", "brand_invites", "leads", "enquiries", "reviews"])
       d.prepare(`DELETE FROM ${t} WHERE brand_id = ?`).run(brandId);
     d.prepare("UPDATE brand_verifications SET status = 'rejected', reviewer_id = ?, decided_at = datetime('now') WHERE brand_id = ? AND status = 'pending'").run(adminId, brandId);
+    dropFollowers(brandId);
     dropChanges(brandId);
     dropAddress(brandId);
     dropSetups(brandId);

@@ -1,6 +1,8 @@
 import { MyCoupons } from "@/components/MyCoupons";
 import { SavedList } from "@/components/SavedList";
 import { deviceId } from "@/lib/coupons";
+import { followingUrl } from "@/lib/followers";
+import { telegramEnabled } from "@/lib/telegram";
 import { langOf } from "@/i18n/server";
 
 export async function generateMetadata(props: PageProps<"/[lang]/saved">) {
@@ -16,6 +18,7 @@ export default async function Saved(props: PageProps<"/[lang]/saved">) {
       <p className="mt-2 text-muted">{t.saved.lead}</p>
       <MyCoupons device={await deviceId()} lang={lang} t={t} />
       <SavedList />
+      {telegramEnabled() && <p className="mt-8 text-muted" data-testid="following">{t.follow.savedNote} <a href={followingUrl()} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-600 hover:underline">{t.follow.savedOpen}</a></p>}
     </div>
   );
 }

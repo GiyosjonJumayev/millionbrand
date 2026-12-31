@@ -431,6 +431,7 @@ const en = {
         "When you use the AI helper, import or automatic translation, the texts and pictures you give it are sent to Anthropic, whose Claude service reads them. We don't store the files you import. If a page has an AI assistant, the questions you ask it go to Anthropic too. The business can read the chat, and we delete it after 90 days.",
         "When you book a time with a brand, it sees your name, contact details and note. We use your email or Telegram only for messages about that booking, and delete the booking a year after it ends.",
         "When you take a coupon, we keep no name or number. A random code in your browser makes sure each device gets one coupon per offer. The shop sees only the coupon.",
+        "When you follow a brand on Telegram, we keep your Telegram chat number and language to send you its offers. The brand sees only how many followers it has. Press Stop under any message, and we delete them.",
         "You can download your data or delete your account at any time in Dashboard → Security.",
       ] },
       { id: "listings", t: "Starter pages", body: [
@@ -1586,6 +1587,28 @@ const en = {
     categoryItem: "Ad at the top of {category}, {n} week(s)",
     failed: "Something went wrong. Please try again.",
   },
+  follow: {
+    // On the brand page and the Saved page
+    button: "Follow on Telegram", following: "You follow",
+    savedNote: "Brands you follow on Telegram are listed in our bot.", savedOpen: "See them or stop",
+    // What the bot says
+    open: "Open the page", stop: "Stop offers from {brand}", again: "Follow again", stopAll: "Stop all",
+    started: "You now follow {brand}. When they add an offer, we'll send it here, at most once a day.\n\nTo see everything you follow, send /following.",
+    already: "You already follow {brand}. New offers will come here.",
+    gone: "This brand's page isn't open right now, so you can't follow it.",
+    stopped: "Done. You won't get offers from {brand} any more.", stoppedAll: "Done. You no longer follow any brand and won't get offers.",
+    list: "Brands you follow: {n}. Press one to stop its offers.",
+    none: "You don't follow any brands. To follow one, press “Follow on Telegram” on its page.",
+    newOne: "New offer from {brand}", newMany: "New offers from {brand}", coupon: "Take your coupon on the page.",
+    // The owner's side
+    title: "Followers", total: "Followers on Telegram", fresh: "New in {n} days",
+    lead: "Visitors press “Follow on Telegram” on your page and get your new offers there. You see how many there are, not who they are.",
+    link: "Your follow link", linkHint: "Share it on Instagram or in your channel. It opens our bot, and pressing Start there makes someone your follower.",
+    tell: "Send it to your followers on Telegram ({n})",
+    tellHint: "The message goes out about 10 minutes after you add the offer, between 9:00 and 21:00, at most once a day. Offers added together go in one message.",
+    waiting: "Will be sent to followers soon", sending: "Being sent to followers: {n} so far", sent: "Sent to followers: {n}",
+    digest: "New followers on Telegram: {n}, {total} in all.",
+  },
   coupons: {
     // On the brand page
     get: "Get coupon", getting: "One moment…", show: "Show my coupon", usedHere: "You have used this coupon", gone: "All coupons are taken", failed: "Something went wrong. Please try again.",
@@ -2281,6 +2304,7 @@ const en = {
     "This coupon was already used.": "This coupon was already used.",
     "This coupon has run out.": "This coupon has run out.",
     "It's too late to undo this.": "It's too late to undo this.",
+    "To send this offer to followers, leave out links, @names, and phone and card numbers. The message has a button that opens your page.": "To send this offer to followers, leave out links, @names, and phone and card numbers. The message has a button that opens your page.",
     "The number of coupons must be between 1 and 100,000.": "The number of coupons must be between 1 and 100,000.",
     "The end date has already passed.": "The end date has already passed.",
     "All places for own web addresses are taken right now. Please write to us.": "All places for own web addresses are taken right now. Please write to us.",
