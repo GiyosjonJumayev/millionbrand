@@ -11,11 +11,11 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-`npm run dev` is a try-out copy: the first start creates `data/millionbrands.db` with fictional sample brands, demo accounts and a test checkout.
+`npm run dev` is a try-out copy: the first start creates `data/millionbrands.db` with fictional sample brands and a test checkout. Brand owners sign up for their own account.
 
 | Account | Email | Password |
 |---|---|---|
-| Advertiser (demo) | demo@millionbrands.test | demo1234 |
+| Owner of two sample brands | demo@millionbrands.test | `SAMPLE_OWNER_PASSWORD`; without it nobody can sign in as them |
 | Admin | admin@millionbrands.test | `ADMIN_PASSWORD` or admin1234 |
 
 ### The real site
@@ -24,10 +24,10 @@ npm run dev          # http://localhost:3000
 
 ### Two dashboards
 
-Everyone signs in at the same page and lands on their own dashboard. The public site has no admin or owner buttons, only "Sign in" or "My account".
+Everyone signs in at the same page and lands on their own dashboard. Brand owners sign up before they can add a brand or reserve a spot. The public site has no admin or owner buttons, only "Sign in" or "My account".
 
-- **Admin** (`/admin`): overview, things to review, reports by day, week and month (CSV), business owners, brands, payments, income, bank transfers, and the site's own settings.
-- **Business owner** (`/dashboard`): edit the page, visits today, in 7 and in 30 days with daily, weekly and monthly charts, products, promotion, customers, payments and account.
+- **Admin** (`/admin`): overview, things to review, reports by day, week and month (CSV), brand owners, brands, payments, income, bank transfers, and the site's own settings.
+- **Brand owner** (`/dashboard`): edit the page, visits today, in 7 and in 30 days with daily, weekly and monthly charts, products, promotion, customers, payments and account.
 
 The frame is `components/ConsoleShell.tsx`, the menus are in `lib/consoleNav.ts`, the words in `i18n/console.ts`, the numbers in `lib/reports.ts`. Visits leave out the people who run the page and search robots; days follow Tashkent time.
 

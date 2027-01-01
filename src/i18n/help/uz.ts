@@ -2,7 +2,7 @@ import type { HelpWords } from ".";
 
 const help: HelpWords = {
   title: "Yordam",
-  lead: "Biznes egalari uchun javoblar: joy tanlashdan mijoz topishgacha.",
+  lead: "Brend egalari uchun javoblar: joy tanlashdan mijoz topishgacha.",
   search: "Sizga nimada yordam kerak?",
   noneTitle: "«{q}» bo‘yicha hech narsa topilmadi",
   none: "Bitta so‘z yozib ko‘ring, masalan «qaytarish» yoki «logotip».",
@@ -14,6 +14,7 @@ const help: HelpWords = {
     customers: "Mijozlar va natijalar", grow: "Ko‘proq tashrif buyuruvchi", account: "Hisob va jamoa",
   },
   q: {
+    begin: ["Nimadan boshlayman?", "Bepul hisob oching, shunda o‘z kabinetingiz bo‘ladi. Unda brendingizni qo‘shing: logotip, bir necha so‘z va aloqa ma’lumotlari. Keyin veb-sahifani yarating va devordan joy tanlang.\n\nFaqat joy uchun to‘laysiz. Biz tasdiqlaganimizdan keyin sahifa hammaga ochiladi."],
     what: ["Pul to‘lasam, nima olaman?", "Devorda logotipingiz turadigan blok va uni bosganda ochiladigan o‘z sahifangizni. Sahifada siz haqingizda matn, rasmlar, mahsulotlar, narxlar va aloqa ma’lumotlari uch tilda bo‘ladi. Mijozlar shu yerdan sizga yozadi, siz esa necha kishi kelganini ko‘rasiz.\n\nJoy uchun bir marta to‘laysiz. Oylik to‘lov yo‘q."],
     size: ["Qaysi o‘lchamni tanlay?", "Do‘kon va kafelar ko‘pincha «O‘rta» (5 × 5 birlik) yoki «Biznes» (10 × 10) o‘lchamini oladi. Devor biroz yaqinlashtirilsa, logotip yaxshi o‘qiladi. «Premium» (20 × 20) va undan kattalari butun devor ko‘rinib turganda ham o‘qiladi.\n\nEng kichik o‘lchamlarda avval brendingiz rangi, logotip esa faqat yaqindan ko‘rinadi. Keyinroq logotipingiz yonidan yana joy sotib olishingiz mumkin."],
     price: ["Narx qanday hisoblanadi?", "Eni × bo‘yi × bitta birlik narxi. Bugun bir birlik {unit} turadi. 10 × 10 blokda 100 birlik bor, demak u {example} bo‘ladi. Devor markazidagi birliklar {centre} baravar qimmat, chunki har bir tashrif buyuruvchi markazdan boshlaydi.\n\nDevor to‘lgan sari birlik narxi oshadi. Sotib olgan joyingiz sizniki bo‘lib qoladi, qo‘shimcha to‘lov yo‘q."],

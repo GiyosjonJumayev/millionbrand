@@ -9,7 +9,7 @@ import uz from "./uz";
  * TypeScript complains until all three have it.
  */
 export const TOPICS = {
-  start: { what: "/business", size: "/advertise", price: "/#pricing", logo: "/advertise", forever: "", rules: "/legal#rules" },
+  start: { begin: "/register", what: "/business", size: "/advertise", price: "/#pricing", logo: "/advertise", forever: "", rules: "/legal#rules" },
   pay: { how: "", company: "", hold: "/dashboard", waiting: "/dashboard", receipt: "/dashboard", refund: "/legal#refunds" },
   review: { time: "", declined: "", changes: "", badge: "" },
   page: { build: "/dashboard", import: "", setup: "", languages: "", catalog: "", booking: "", assistant: "", plans: "", address: "", starter: "/brands" },

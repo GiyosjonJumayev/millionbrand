@@ -2,7 +2,7 @@ import type { HelpWords } from ".";
 
 const help: HelpWords = {
   title: "Help",
-  lead: "Answers for business owners, from choosing a spot to getting customers.",
+  lead: "Answers for brand owners, from choosing a spot to getting customers.",
   search: "What do you need help with?",
   noneTitle: "Nothing found for “{q}”",
   none: "Try one word, for example “refund” or “logo”.",
@@ -14,6 +14,7 @@ const help: HelpWords = {
     customers: "Customers and results", grow: "Getting more visitors", account: "Account and team",
   },
   q: {
+    begin: ["How do I start?", "Create a free account and you get your own dashboard. Add your brand there: the logo, a few words and your contacts. Then build its web page and choose a spot on the wall.\n\nYou pay only for the spot. The page opens for everyone once our team has approved it."],
     what: ["What do I get when I pay?", "A block on the wall with your logo, and your own page that opens when people click it. The page has your story, photos, products, prices and contacts in three languages. Customers can write to you from it, and you see how many people came.\n\nYou pay once for the spot. There is no monthly fee."],
     size: ["Which size should I choose?", "Most shops and cafés take Medium (5 × 5 units) or Business (10 × 10). Your logo reads well there once visitors zoom in a little. Premium (20 × 20) and bigger can be read from across the wall.\n\nThe smallest sizes show your brand colour first, and the logo only up close. You can buy more space next to your logo later."],
     price: ["How is the price worked out?", "Width × height × the price of one unit, which is {unit} today. A 10 × 10 block has 100 units, so it costs {example}. Units in the centre of the wall cost {centre} times as much, because every visitor starts there.\n\nThe unit price goes up as the wall fills. What you already bought stays yours, with nothing more to pay."],

@@ -72,7 +72,7 @@ const tr: Partial2<Dict> = {
     visitors: "Ziyaretçiler için",
     visitorSteps: ["Duvarı keşfedin: hareket için sürükleyin, yakınlaştırmak için kaydırın.", "Marka, ürün, kategori veya şehre göre arayın.", "Markanın sayfasını açmak için logosuna tıklayın.", "Web sitelerini ziyaret edin ya da onlara mesaj gönderin."],
     businesses: "İşletmeler için",
-    businessSteps: ["Bir boyut ve duvarda boş bir yer seçin.", "Logonuzu yükleyin ve hikâyenizi anlatın.", "Yerleşiminizi önizleyin, bir kez ödeyin.", "İnceleyip yayınlıyoruz; siz de görüntülenme ve tıklamaları takip ediyorsunuz."],
+    businessSteps: ["Ücretsiz hesap açın.", "Markanızı ekleyin ve web sayfasını hazırlayın.", "Duvarda boş bir yer seçin ve bir kez ödeyin.", "İnceleyip yayınlıyoruz; siz de ziyaretleri her gün görüyorsunuz."],
     pricingTitle: "Birimi 1 $. Bir kez ödeyin, duvarda kalın.",
     pricingLead: "Her paket duvarda bir birim bloğudur. Büyük bloklar logonuzu daha uzaktan gösterir. Merkez bölgedeki birimler daha pahalıdır; diğer her yerde birim fiyatı aynıdır.",
     unitsSize: "{n} birim · {w} × {h}",

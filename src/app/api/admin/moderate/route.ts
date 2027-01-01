@@ -9,7 +9,7 @@ export const POST = handle(async (req: Request) => {
   const { placementId, decision, notes } = await req.json();
   if (decision !== "approved" && decision !== "rejected") throw new HttpError(400, "Choose approve or reject.");
   const why = String(notes ?? "").trim().slice(0, 1000);
-  if (decision === "rejected" && !why) throw new HttpError(400, "Please give the advertiser a reason.");
+  if (decision === "rejected" && !why) throw new HttpError(400, "Please give the brand owner a reason.");
   const refunds = moderate(admin.id, Number(placementId), decision, why);
   const manual = await returnMoney(refunds);
   await announceDecision(Number(placementId), decision, why, siteUrl(req));

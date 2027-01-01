@@ -2,9 +2,8 @@
 
 import { useRef, useState } from "react";
 import { LogoWall, type Rect, type WallHandle } from "./LogoWall";
-import { BrandForm, emptyBrand, type BrandDraft } from "./BrandForm";
+import { BrandForm, createBrand, emptyBrand, type BrandDraft } from "./BrandForm";
 import { LogoCheck } from "./AiHelper";
-import { QuickAccount } from "./QuickAccount";
 import { CENTRE, PACKAGES, RESERVATION_MINUTES, centreOverlap, centsToUzs, money, priceCents, quoteCents, units } from "@/lib/config";
 import { useI18n } from "@/i18n/client";
 import { fill, INTL, num } from "@/i18n/config";
@@ -14,10 +13,9 @@ type Existing = { id: number; name: string; logo: string; status: string; hasLog
 export type PriceInfo = { unitCents: number; until: number; left: number; next: number | null };
 export type Start = { brandId?: number; zone?: "centre"; near?: { x: number; y: number } };
 
-export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, ai = false, guest = false, telegram = false, transferFrom = 0 }: { initialPkg: string; brands: Existing[]; uzsRate: number; price: PriceInfo; start?: Start; ai?: boolean; guest?: boolean; telegram?: boolean; transferFrom?: number }) {
+export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, ai = false, transferFrom = 0 }: { initialPkg: string; brands: Existing[]; uzsRate: number; price: PriceInfo; start?: Start; ai?: boolean; transferFrom?: number }) {
   const wall = useRef<WallHandle>(null);
-  const { lang, t, href } = useI18n();
-  const [isGuest, setIsGuest] = useState(guest);
+  const { lang, t } = useI18n();
   const a = t.advertise;
   const m = (c: number) => money(c, INTL[lang]);
   const startPkg = PACKAGES.find((p) => p.id === initialPkg) ?? (initialPkg === "free" ? null : PACKAGES[3]);
@@ -87,13 +85,7 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, 
     try {
       let id = brandId;
       if (id === "new") {
-        const fd = new FormData();
-        fd.set("data", JSON.stringify(draft));
-        if (logo.file) fd.set("logo", logo.file);
-        const res = await fetch("/api/brands", { method: "POST", body: fd });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error);
-        id = json.id as number;
+        id = await createBrand(draft, logo.file);
         setBrandId(id); // so a retry doesn't create the brand twice
       } else if (needsLogo && newLogo) {
         const fd = new FormData();
@@ -218,8 +210,8 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, 
           )}
           {brandId === "new" && (
             <div className="mt-6">
-              <BrandForm value={draft} onChange={setDraft} logoPreview={logo.url} onLogo={(file, url) => setLogo({ file, url })} logoRequired ai={ai && !isGuest}
-                logoExtra={ai && !isGuest && logo.file ? <LogoCheck key={logo.url ?? ""} file={logo.file} size={sel?.r ?? size} /> : undefined} />
+              <BrandForm value={draft} onChange={setDraft} logoPreview={logo.url} onLogo={(file, url) => setLogo({ file, url })} logoRequired ai={ai}
+                logoExtra={ai && logo.file ? <LogoCheck key={logo.url ?? ""} file={logo.file} size={sel?.r ?? size} /> : undefined} />
             </div>
           )}
           {error && <p role="alert" className="mt-4 text-[15px] text-red-700">{error}</p>}
@@ -261,10 +253,9 @@ export function AdvertiseFlow({ initialPkg, brands, uzsRate, price, start = {}, 
               <p className="mt-3 text-sm text-muted">{fill(a.holdNote, { m: RESERVATION_MINUTES })}</p>
               {transferFrom > 0 && cost >= transferFrom * 100 && <p className="mt-2 text-sm text-muted">{t.bank.planNote}</p>}
               {error && <p role="alert" className="mt-3 text-[15px] text-red-700">{error}</p>}
-              {!isGuest && <button disabled={busy} className="btn btn-primary mt-4 w-full text-lg" onClick={pay}>{busy ? a.holding : fill(a.pay, { price: m(cost) })}</button>}
+              <button disabled={busy} className="btn btn-primary mt-4 w-full text-lg" onClick={pay}>{busy ? a.holding : fill(a.pay, { price: m(cost) })}</button>
               <button className="btn mt-2 w-full text-muted" onClick={() => setStep(1)}>{a.back}</button>
             </div>
-            {isGuest && <QuickAccount telegram={telegram} next={href(`/advertise?pkg=${pkg}`)} onDone={() => { setIsGuest(false); pay(); }} />}
           </aside>
         </div>
       )}

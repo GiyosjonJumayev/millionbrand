@@ -12,7 +12,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/handover/[token
   return { title: t.gifts.ownerTitle, robots: { index: false }, referrer: "no-referrer" as const };
 }
 
-// Where a business owner lands from the private link an admin sent: sign in, then take over the page.
+// Where a brand owner lands from the private link an admin sent: sign in, then take over the page.
 export default async function Handover(props: PageProps<"/[lang]/handover/[token]">) {
   const { lang, t } = await langOf(props.params);
   const g = t.gifts;

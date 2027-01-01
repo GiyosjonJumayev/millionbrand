@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "./db";
 
-// Telegram alerts for business owners. Optional: set TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_NAME
+// Telegram alerts for brand owners. Optional: set TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_NAME
 // and TELEGRAM_WEBHOOK_SECRET, then point the bot's webhook at /api/telegram/webhook
 // with that secret (see README). Without them, everything here quietly does nothing.
 

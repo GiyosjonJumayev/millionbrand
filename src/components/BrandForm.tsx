@@ -27,6 +27,17 @@ export const emptyBrand = (lang: Locale = "uz"): BrandDraft => ({
   rights_confirmed: false,
 });
 
+/** Saves a new brand and gives its id. Nobody else sees it until it has an approved spot. */
+export async function createBrand(draft: BrandDraft, logo: File | null): Promise<number> {
+  const fd = new FormData();
+  fd.set("data", JSON.stringify(draft));
+  if (logo) fd.set("logo", logo);
+  const res = await fetch("/api/brands", { method: "POST", body: fd });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error);
+  return json.id;
+}
+
 type Props = {
   value: BrandDraft;
   onChange: (v: BrandDraft) => void;

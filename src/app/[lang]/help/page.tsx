@@ -28,7 +28,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/help">) {
 
 /** The name of the page an answer leads to, as its own menu calls it. */
 const pageName = (t: Dict): Record<string, string> => ({
-  "/business": t.nav.business, "/advertise": t.nav.getSpot, "/#pricing": t.nav.pricing, "/legal#rules": t.footer.rules, "/legal#refunds": t.footer.refunds,
+  "/business": t.nav.business, "/register": t.auth.createBtn, "/advertise": t.nav.getSpot, "/#pricing": t.nav.pricing, "/legal#rules": t.footer.rules, "/legal#refunds": t.footer.refunds,
   "/dashboard": t.dashboard.title, "/dashboard/inbox": t.leads.title, "/dashboard/digest": t.digest.link, "/dashboard/invite": t.growth.inviteTitle,
   "/dashboard/security": t.security.link, "/forgot": t.auth.forgotTitle, "/brands": t.nav.directory,
 });

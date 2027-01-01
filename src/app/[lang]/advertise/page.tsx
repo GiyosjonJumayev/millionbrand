@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { href } from "@/i18n/config";
 import { currentUser } from "@/lib/auth";
 import { logoUrl } from "@/lib/brands";
 import { managedBrands } from "@/lib/team";
@@ -8,7 +10,6 @@ import { bankSettings } from "@/lib/bank";
 import { AdvertiseFlow, type Start } from "@/components/AdvertiseFlow";
 import { langOf } from "@/i18n/server";
 import { aiOn } from "@/lib/translate";
-import { telegramEnabled } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(props: PageProps<"/[lang]/advertise">) {
@@ -17,12 +18,16 @@ export async function generateMetadata(props: PageProps<"/[lang]/advertise">) {
 }
 
 export default async function Advertise(props: PageProps<"/[lang]/advertise">) {
-  await langOf(props.params);
+  const { lang } = await langOf(props.params);
   const sp = await props.searchParams;
   const pkg = typeof sp.pkg === "string" ? sp.pkg : "business";
   const user = await currentUser();
-  // Visitors plan their spot and brand first; the account is made in the last step, without leaving the page.
-  const brands = (user ? managedBrands(user.id) : [])
+  // An account comes first: sign up or sign in, then come back here with the same choices.
+  if (!user) {
+    const keep = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : []))).toString();
+    redirect(href(lang, `/register?next=${encodeURIComponent(href(lang, `/advertise${keep ? `?${keep}` : ""}`))}`));
+  }
+  const brands = managedBrands(user.id)
     .map((b) => ({ id: b.id, name: b.name, status: b.status, logo: logoUrl(b), hasLogo: !!b.logo_file }));
   // ?brand=ID&grow=1 looks for space next to the brand's block; ?zone=centre looks in the centre zone.
   const start: Start = {};
@@ -36,5 +41,5 @@ export default async function Advertise(props: PageProps<"/[lang]/advertise">) {
   }
   if (sp.zone === "centre") start.zone = "centre";
   const bank = bankSettings();
-  return <AdvertiseFlow initialPkg={pkg} brands={brands} uzsRate={uzsPerUsd()} price={priceStep(inventoryStats().sold)} start={start} ai={aiOn()} guest={!user} telegram={telegramEnabled()} transferFrom={bank.on ? bank.min : 0} />;
+  return <AdvertiseFlow initialPkg={pkg} brands={brands} uzsRate={uzsPerUsd()} price={priceStep(inventoryStats().sold)} start={start} ai={aiOn()} transferFrom={bank.on ? bank.min : 0} />;
 }

@@ -55,6 +55,8 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
   const credit = creditBalance(user.id);
   const claimed = brands.find((b) => b.id === Number(sp.claimed) && b.listing === 2);
 
+  const onWall = brands.some((b) => placementsFor(b.id).length > 0);
+
   return (
     <div className="wrap py-10">
       {back && (back.status === "paid" ? (
@@ -87,7 +89,7 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
         <div className="flex flex-wrap gap-2">
           {unread > 0 && <Link href={href(lang, "/dashboard/inbox")} className="btn btn-ghost">{t.leads.title}<span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white" data-testid="new-leads">{fill(t.leads.newN, { n: unread })}</span></Link>}
           {credit > 0 && <Link href={href(lang, "/dashboard/invite")} className="btn btn-ghost">{t.growth.inviteTitle}<span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">{money(credit, INTL[lang])}</span></Link>}
-          <Link href={href(lang, "/advertise")} className="btn btn-primary">{d.buyMore}</Link>
+          {onWall && <Link href={href(lang, "/advertise")} className="btn btn-primary">{d.buyMore}</Link>}
         </div>
       </div>
 
@@ -95,15 +97,15 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
         <div className="mt-8 rounded-2xl bg-paper p-10 text-center">
           <h2 className="font-display text-2xl font-bold">{d.emptyTitle}</h2>
           <p className="mt-2 text-muted">{d.emptyText}</p>
-          <ol className="mx-auto mt-6 grid max-w-3xl gap-3 text-left sm:grid-cols-2 lg:grid-cols-4" data-testid="first-steps">
-            {t.home.businessSteps.map((step, i) => (
+          <ol className="mx-auto mt-6 grid max-w-3xl gap-3 text-left sm:grid-cols-3" data-testid="first-steps">
+            {t.home.businessSteps.slice(1).map((step, i) => (
               <li key={i} className="flex gap-3 rounded-xl bg-white p-4 text-[15px]">
                 <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-bold text-white">{i + 1}</span>
                 <span>{step}</span>
               </li>
             ))}
           </ol>
-          <Link href={href(lang, "/advertise")} className="btn btn-primary mt-6">{t.nav.getSpot}</Link>
+          <Link href={href(lang, "/dashboard/new")} className="btn btn-primary mt-6" data-testid="add-brand">{c.addBrand}</Link>
         </div>
       )}
 
@@ -138,7 +140,12 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                 </div>
                 <div>
                   <h3 className="font-semibold">{d.placements}</h3>
-                  {spots.length === 0 && (b.listing === 2 ? <SpotNudge lang={lang} t={t} id={b.id} /> : <p className="mt-2 text-[15px] text-muted">{d.noPlacements}</p>)}
+                  {spots.length === 0 && (b.listing === 2 ? <SpotNudge lang={lang} t={t} id={b.id} /> : (
+                    <div className="mt-2 rounded-2xl bg-brand-50 p-4" data-testid="reserve-spot">
+                      <p className="text-[15px]">{d.noPlacements}</p>
+                      <Link href={href(lang, `/advertise?brand=${b.id}`)} className="btn btn-primary mt-3">{c.reserve}</Link>
+                    </div>
+                  ))}
                   <ul className="mt-2 space-y-2">
                     {spots.map((p) => {
                       const label = d.status[p.status] ?? p.status, cls = STATUS_CLASS[p.status] ?? "bg-paper";

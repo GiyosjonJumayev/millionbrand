@@ -89,7 +89,7 @@ export function acceptHandover(user: User, token: string) {
   return d.transaction(() => {
     const brand = handoverBrand(token);
     if (!brand) throw new HttpError(404, "This link has expired or was already used. Ask for a new one.");
-    if (brand.user_id === user.id) throw new HttpError(400, "This link is for the business owner. Send it to them.");
+    if (brand.user_id === user.id) throw new HttpError(400, "This link is for the brand owner. Send it to them.");
     d.prepare("UPDATE brands SET user_id = ? WHERE id = ?").run(user.id, brand.id);
     d.prepare("DELETE FROM brand_members WHERE brand_id = ? AND user_id = ?").run(brand.id, user.id);
     // The person who prepared the page may still have the shop's coupon link open.

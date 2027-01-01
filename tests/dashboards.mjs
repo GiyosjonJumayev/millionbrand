@@ -77,6 +77,43 @@ try {
   await ad.goto(`${B}/en`);
   ok(await until(() => ad.locator('header a[href="/en/admin"]:has-text("My account")').count()), "and for an admin it opens the admin dashboard");
 
+  // A new brand owner: account, own dashboard, brand, web page, and only then a spot
+  const fresh = await open(), me = { email: `new-${uniq()}@example.com`, password: PW };
+  await fresh.goto(`${B}/en/login`);
+  const words = await fresh.locator("main").innerText();
+  ok(!/1234|millionbrands\.test/.test(words), "the sign-in page gives no ready-made login");
+  await fresh.goto(`${B}/en/register`);
+  await fresh.fill("#name", "New Owner"); await fresh.fill("#email", me.email); await fresh.fill("#password", me.password);
+  await fresh.click("main form button.btn-primary");
+  await fresh.waitForURL("**/en/dashboard");
+  ok(await fresh.getByTestId("owner-console").count() === 1 && await fresh.getByTestId("first-steps").count() === 1, "signing up opens the new owner's own dashboard");
+  await fresh.getByTestId("add-brand").click();
+  await fresh.waitForURL("**/en/dashboard/new");
+  await fresh.getByTestId("save-brand").click();
+  ok((await fresh.locator("main [role=alert]").innerText()).includes("logo"), "a brand needs a logo");
+  const title = `First ${uniq()}`;
+  await fresh.setInputFiles("#bf-logo", fileURLToPath(new URL("./fixtures/logo.png", import.meta.url)));
+  await fresh.fill("#bf-name", title); await fresh.selectOption("#bf-category", "food-drink"); await fresh.check("[data-testid=rights]");
+  await fresh.getByTestId("save-brand").click();
+  await fresh.waitForURL(/dashboard\/brand\/\d+\/site/);
+  const mine = db.prepare("SELECT id, slug, status FROM brands WHERE name = ?").get(title);
+  ok(mine.status === "draft" && (await (await ctx()).get(`/en/b/${mine.slug}`)).status() === 404, "the brand is saved, its page editor opens, and nobody else sees it yet");
+  await fresh.goto(`${B}/en/dashboard`);
+  await fresh.getByTestId("reserve-spot").locator("a").click();
+  await fresh.waitForURL(`**/en/advertise?brand=${mine.id}`);
+  ok(true, "the dashboard leads from the brand to reserving its spot");
+  await fresh.goto(`${B}/en/register`);
+  ok(new URL(fresh.url()).pathname === "/en/dashboard", "someone signed in isn't asked to sign up again");
+  const guest = await open();
+  await guest.goto(`${B}/ru/advertise?pkg=small`);
+  ok(new URL(guest.url()).pathname === "/ru/register" && await guest.getByTestId("account-first").count() === 1, "a visitor who wants a spot is asked to sign up first");
+  await guest.locator('main a[href^="/ru/login"]').click();
+  await guest.waitForURL("**/ru/login**");
+  await guest.fill("#email", me.email); await guest.fill("#password", me.password); await guest.click("main form button.btn-primary");
+  await guest.waitForURL("**/ru/advertise?pkg=small");
+  ok(true, "or signs in, and both lead back to the chosen size");
+  ok((await (await ctx()).post("/api/orders", { data: { brandId: mine.id, x: 1, y: 1, w: 1, h: 1 } })).status() === 401, "the order address refuses anyone signed out");
+
   // Kept apart
   const out = await ctx({ maxRedirects: 0 });
   for (const p of ["", "/reports", "/brands", "/users", `/users/${a.user_id}`, "/payments", "/review"]) {

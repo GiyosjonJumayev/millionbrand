@@ -12,7 +12,7 @@ import { getDict } from "@/i18n/dict";
 import { fill, isLocale, num, type Locale } from "@/i18n/config";
 
 /**
- * The weekly summary for business owners: how each of their brands did in the last seven days
+ * The weekly summary for brand owners: how each of their brands did in the last seven days
  * against the seven before, new customers waiting, new reviews, their ads, and one next step.
  * Sent by the daily job to everyone whose last summary is a week old, on Telegram when it's
  * connected and by email otherwise. Owners can switch it off from the dashboard or the link

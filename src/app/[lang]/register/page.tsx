@@ -1,5 +1,8 @@
 import { Suspense } from "react";
 import { AuthForm } from "@/components/AuthForm";
+import { redirect } from "next/navigation";
+import { currentUser } from "@/lib/auth";
+import { href } from "@/i18n/config";
 import { langOf } from "@/i18n/server";
 import { telegramEnabled } from "@/lib/telegram";
 
@@ -10,6 +13,9 @@ export async function generateMetadata(props: PageProps<"/[lang]/register">) {
   return { title: t.auth.titleRegister };
 }
 
-export default function Register() {
+export default async function Register(props: PageProps<"/[lang]/register">) {
+  const { lang } = await langOf(props.params);
+  const user = await currentUser();
+  if (user) redirect(href(lang, user.role === "admin" ? "/admin" : "/dashboard"));
   return <Suspense><AuthForm mode="register" telegram={telegramEnabled()} /></Suspense>;
 }
