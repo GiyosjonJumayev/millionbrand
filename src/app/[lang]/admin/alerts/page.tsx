@@ -1,4 +1,3 @@
-import { AdminNav } from "@/components/AdminNav";
 import { AlertTest, MarkFixed } from "@/components/AlertActions";
 import { TelegramConnect } from "@/components/TelegramConnect";
 import { db } from "@/lib/db";
@@ -28,8 +27,7 @@ export default async function Alerts(props: PageProps<"/[lang]/admin/alerts">) {
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="alerts" />
-      <div className="mx-auto mt-6 max-w-3xl">
+      <div className="mx-auto max-w-3xl">
         <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{a.title}</h1>
         <p className="mt-2 text-muted">{a.lead}</p>
         <p role="status" data-testid="alerts-summary" className={`mt-5 rounded-2xl p-5 text-lg font-semibold ${open.length ? "bg-red-50 text-red-900" : "bg-emerald-50 text-emerald-900"}`}>

@@ -1,4 +1,3 @@
-import { AdminNav } from "@/components/AdminNav";
 import { revenueStats } from "@/lib/revenue";
 import { money, RECOVERY_PERCENT } from "@/lib/config";
 import { adminPage } from "../guard";
@@ -38,8 +37,7 @@ export default async function Revenue(props: PageProps<"/[lang]/admin/revenue">)
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="revenue" />
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{r.adminTitle}</h1>
           <p className="mt-1 text-muted">{r.adminLead}</p>

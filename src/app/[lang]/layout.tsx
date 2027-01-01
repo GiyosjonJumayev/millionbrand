@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "../globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { PublicOnly } from "@/components/PublicOnly";
 import { RefCapture } from "@/components/RefCapture";
 import { I18nProvider } from "@/i18n/client";
 import { LOCALES } from "@/i18n/config";
@@ -35,9 +36,9 @@ export default async function RootLayout(props: LayoutProps<"/[lang]">) {
       <body className="min-h-full flex flex-col font-sans">
         <I18nProvider lang={lang} t={t}>
           <a href="#main" className="sr-only z-50 rounded-lg bg-ink px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">{t.a11y.skip}</a>
-          <Header lang={lang} t={t} />
+          <PublicOnly><Header lang={lang} t={t} /></PublicOnly>
           <main id="main" tabIndex={-1} className="flex-1 outline-none">{props.children}</main>
-          <Footer lang={lang} t={t} />
+          <PublicOnly><Footer lang={lang} t={t} /></PublicOnly>
           <RefCapture />
         </I18nProvider>
       </body>

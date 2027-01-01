@@ -82,7 +82,7 @@ try {
   ok(change()?.data.whatsapp === "998977777777", "saving other things keeps it waiting");
   ok((await (await a.c.get(`/en/dashboard/brand/${a.brandId}/site`)).text()).includes("+998977777777"), "the page editor shows the number that waits");
   ok((await put0(call("+998 93 333 33 33"))).waiting === true && !/tel:\+998933333333/.test(await page()), "a new number on a button waits too");
-  ok(/Number on a button/.test(await (await admin.get("/en/admin", { headers: en })).text()), "the reviewer sees the numbers");
+  ok(/Number on a button/.test(await (await admin.get("/en/admin/review", { headers: en })).text()), "the reviewer sees the numbers");
   await decide("approved");
   ok(row().whatsapp === "998977777777" && /tel:\+998933333333/.test(await page()), "approved numbers show");
   ok((await put0({ whatsapp: "", design: { buttons: [] } })).waiting === false && row().whatsapp === "", "taking a number away needs no check");
@@ -107,7 +107,7 @@ try {
   ok((await a.c.post(`/api/admin/changes/${change().id}`, { data: { decision: "approved", version: change().version } })).status() === 403, "the owner can't approve their own change");
   ok((await decide("rejected")).status() === 400, "declining needs a reason");
   ok((await decide("approved", "", { version: change().version - 1 })).status() === 409, "a change edited after the reviewer opened it can't be approved unseen");
-  ok((await (await admin.get("/en/admin")).text()).includes("phish.example/login"), "the admin page lists the change");
+  ok((await (await admin.get("/en/admin/review")).text()).includes("phish.example/login"), "the admin page lists the change");
   const waitingFile = change().data.logo.file;
   ok((await decide("rejected", "This is another business")).ok() && !change() && row().name === a.name && row().logo_file === before.logo_file, "a declined change leaves the page as it was");
   ok(!fs.existsSync(path.join(process.env.DATA_DIR ?? "data", "uploads", waitingFile)), "the declined logo is deleted");
@@ -179,7 +179,7 @@ try {
   ok((await like("Nurafshan Textile", a.c)) === null, "but not for the brand's own owner");
   const twin = await liveOwner(admin);
   await twin.c.patch(`/api/brands/${twin.brandId}`, { multipart: { data: JSON.stringify({ name: "Uzuum Bonus", category: "food-drink", main_lang: "en" }) } });
-  const queue = await (await admin.get("/en/admin")).text();
+  const queue = await (await admin.get("/en/admin/review")).text();
   ok(/data-flag="trademark"[^>]*>[^<]*(<!-- -->)?[^<]*Uzum/.test(queue), "the reviewer sees the warning on a renamed page");
 
   // ---------- The browser ----------
@@ -224,7 +224,7 @@ try {
   const ac = await browser.newContext({ extraHTTPHeaders: fakeIp(), viewport: { width: 1200, height: 900 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
   await ac.addCookies((await admin.storageState()).cookies);
   const ap = await ac.newPage();
-  await ap.goto(`${B}/en/admin`, { waitUntil: "networkidle" });
+  await ap.goto(`${B}/en/admin/review`, { waitUntil: "networkidle" });
   const card = ap.locator(`[data-change="${twin.brandId}"]`);
   if (process.env.SHOTS) await card.screenshot({ path: `${process.env.SHOTS}/admin-en.png` });
   await card.getByRole("button", { name: "Approve change" }).click();

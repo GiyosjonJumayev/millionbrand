@@ -5,7 +5,7 @@ import { BrandPageView } from "@/components/page/BrandPageView";
 import { AssistantSlot } from "@/components/page/AssistantSlot";
 import { OffersList } from "@/components/page/OffersList";
 import { ReviewList } from "@/components/page/ReviewList";
-import { brandBySlug, localize, logoUrl, track } from "@/lib/brands";
+import { brandBySlug, isRobot, localize, logoUrl, track } from "@/lib/brands";
 import { campaignVisit } from "@/lib/campaigns";
 import { activeOffers, approvedReviews } from "@/lib/community";
 import { ownAddress } from "@/lib/hosts";
@@ -41,8 +41,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function OwnAddressPage(props: Props) {
   const { lang, t } = await langOf(props.params);
   const { b } = await here(props);
-  track([b.id], "profile_view");
-  campaignVisit(b.id, (await props.searchParams).c);
+  if (!isRobot((await headers()).get("user-agent"))) {
+    track([b.id], "profile_view");
+    campaignVisit(b.id, (await props.searchParams).c);
+  }
   const site = siteUrl(), g = t.address;
   const { design, blocks, auto } = publicPage(b, lang);
   const page = pageData(b, lang, t, auto, site);

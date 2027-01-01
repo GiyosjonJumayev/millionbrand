@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { demoMode } from "./mode";
 import { report } from "./problems";
 
 /**
@@ -6,7 +7,7 @@ import { report } from "./problems";
  * confirms payment on the server. No provider marks an order paid from the browser.
  *
  * PAYMENT_PROVIDERS is a comma-separated list of the methods offered at checkout:
- *   demo    built-in test checkout, no real money (default when nothing is set)
+ *   demo    built-in test checkout, no real money (the default on a try-out copy, never offered on the real site: lib/mode.ts)
  *   payme   Payme (Paycom) Merchant API; needs PAYME_MERCHANT_ID and PAYME_KEY
  *   click   Click SHOP API; needs CLICK_SERVICE_ID, CLICK_MERCHANT_ID and CLICK_SECRET_KEY
  *   stripe  Stripe Checkout in US dollars; needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET
@@ -18,10 +19,10 @@ export const PROVIDER_NAMES: Record<ProviderId, string> = { payme: "Payme", clic
 const ALL: ProviderId[] = ["payme", "click", "stripe", "demo"];
 
 export function enabledProviders(): ProviderId[] {
-  const raw = process.env.PAYMENT_PROVIDERS ?? process.env.PAYMENT_PROVIDER ?? "demo";
+  const raw = process.env.PAYMENT_PROVIDERS ?? process.env.PAYMENT_PROVIDER ?? (demoMode() ? "demo" : "");
   const set = new Set(raw.split(",").map((s) => s.trim().toLowerCase()));
-  const list = ALL.filter((p) => set.has(p));
-  return list.length ? list : ["demo"];
+  const list = ALL.filter((p) => set.has(p) && (p !== "demo" || demoMode()));
+  return list.length || !demoMode() ? list : ["demo"];
 }
 export const isEnabled = (p: string): p is ProviderId => (enabledProviders() as string[]).includes(p);
 

@@ -1,6 +1,4 @@
 import { creditBalance } from "@/lib/growth";
-import { agentOf } from "@/lib/agents";
-import { orderItem } from "@/components/orderItem";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
@@ -8,7 +6,7 @@ import { db } from "@/lib/db";
 import { analyticsFor, logoUrl, placementsFor } from "@/lib/brands";
 import { managedBrands } from "@/lib/team";
 import { TelegramConnect } from "@/components/TelegramConnect";
-import { hasRealEmail, telegramEnabled } from "@/lib/telegram";
+import { telegramEnabled } from "@/lib/telegram";
 import { newLeadCount } from "@/lib/leads";
 import { releaseExpired } from "@/lib/inventory";
 import { money } from "@/lib/config";
@@ -16,6 +14,12 @@ import { RefreshUntilPaid } from "@/components/RefreshUntilPaid";
 import { ImportOffer } from "@/components/ImportOffer";
 import { SetupOffer } from "@/components/SetupBar";
 import { SpotNudge } from "@/components/SpotNudge";
+import { BarChart } from "@/components/BarChart";
+import { OrderTable } from "@/components/OrderTable";
+import { PeriodTiles } from "@/components/Visits";
+import { ordersOf } from "@/lib/orders";
+import { buckets, CONTACT_TYPES, eventDays, fillBuckets, totals } from "@/lib/reports";
+import { getConsole } from "@/i18n/console";
 import { langOf } from "@/i18n/server";
 import { fill, href, INTL, num } from "@/i18n/config";
 
@@ -34,19 +38,18 @@ const STATUS_CLASS: Record<string, string> = {
 
 export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
   const { lang, t } = await langOf(props.params);
-  const d = t.dashboard;
+  const d = t.dashboard, c = getConsole(lang), days = buckets("day", lang);
   const fmt = (n: number) => num(n, lang);
   const user = await currentUser();
   if (!user) redirect(href(lang, `/login?next=${href(lang, "/dashboard")}`));
+  // Admins have a dashboard of their own.
+  if (user.role === "admin") redirect(href(lang, "/admin"));
   releaseExpired();
   const sp = await props.searchParams;
   const brands = managedBrands(user.id);
   const unread = newLeadCount(user.id);
   const tg = db().prepare("SELECT telegram_chat_id FROM users WHERE id = ?").get(user.id) as { telegram_chat_id: string | null };
-  const orders = db().prepare(
-    `SELECT o.*, b.name brand, b.id brand_id, p.w, p.h, EXISTS (SELECT 1 FROM bank_invoices i WHERE i.order_id = o.id AND i.withdrawn_at IS NULL) invoiced FROM orders o JOIN placements p ON p.id = o.placement_id JOIN brands b ON b.id = p.brand_id
-     WHERE o.user_id = ? ORDER BY o.id DESC LIMIT 50`
-  ).all(user.id) as { id: number; status: string; amount_cents: number; units: number; created_at: string; brand: string; brand_id: number; w: number; h: number; kind: string; meta: string; invoiced: number }[];
+  const orders = ordersOf(user.id);
   // Payme and Click send people back here whether they paid or not, so the order itself says what happened.
   const back = sp.paid ? orders.find((o) => o.id === Number(sp.paid)) : undefined;
   const credit = creditBalance(user.id);
@@ -78,22 +81,12 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
       )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{d.brands}</h1>
-          <p className="mt-1 text-muted">{hasRealEmail(user.email) ? fill(d.signedIn, { email: user.email }) : fill(t.tgAuth.signedInTg, { name: user.name })}</p>
+          <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{fill(c.hello, { name: user.name })}</h1>
+          <p className="mt-1 text-muted">{c.helloText}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={href(lang, "/dashboard/inbox")} className="btn btn-ghost">
-            {t.leads.title}
-            {unread > 0 && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white" data-testid="new-leads">{fill(t.leads.newN, { n: unread })}</span>}
-          </Link>
-          {agentOf(user.id) && <Link href={href(lang, "/dashboard/agent")} className="btn btn-ghost" data-testid="agent-link">{t.agents.link}</Link>}
-          <Link href={href(lang, "/dashboard/invite")} className="btn btn-ghost">
-            {t.growth.inviteTitle}
-            {credit > 0 && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">{money(credit, INTL[lang])}</span>}
-          </Link>
-          <Link href={href(lang, "/dashboard/digest")} className="btn btn-ghost">{t.digest.link}</Link>
-          <Link href={href(lang, "/dashboard/security")} className="btn btn-ghost">{t.security.link}</Link>
-          <Link href={href(lang, "/help")} className="btn btn-ghost">{t.nav.help}</Link>
+          {unread > 0 && <Link href={href(lang, "/dashboard/inbox")} className="btn btn-ghost">{t.leads.title}<span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white" data-testid="new-leads">{fill(t.leads.newN, { n: unread })}</span></Link>}
+          {credit > 0 && <Link href={href(lang, "/dashboard/invite")} className="btn btn-ghost">{t.growth.inviteTitle}<span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">{money(credit, INTL[lang])}</span></Link>}
           <Link href={href(lang, "/advertise")} className="btn btn-primary">{d.buyMore}</Link>
         </div>
       </div>
@@ -118,12 +111,12 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
 
       <div className="mt-8 space-y-6">
         {brands.map((b) => {
-          const a = analyticsFor(b.id);
-          const max = Math.max(1, ...a.days.map((d) => d.impression));
-          const spots = placementsFor(b.id);
-          const ctr = a.totals.impression ? (a.totals.wall_click / a.totals.impression) * 100 : 0;
+          const visits = eventDays(b.id, ["profile_view"]);
+          const bars = fillBuckets(visits, days);
+          const a = analyticsFor(b.id).totals, spots = placementsFor(b.id);
+          const contacts = totals(eventDays(b.id, CONTACT_TYPES)).month.now;
           return (
-            <section key={b.id} className="card overflow-hidden">
+            <section key={b.id} className="card overflow-hidden" aria-label={b.name}>
               <div className="flex flex-wrap items-center gap-4 border-b border-line p-5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={logoUrl(b)} alt="" className="h-14 w-14 rounded-xl border border-line object-contain" />
@@ -132,31 +125,16 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
                   <p className="text-sm text-muted">{b.status === "live" ? d.live : d.private}{b.my_role === "editor" ? ` · ${t.owner.sharedWithYou}` : ""}</p>
                 </div>
                 <Link href={href(lang, `/b/${b.slug}`)} className="btn btn-ghost">{d.view}</Link>
-                <Link href={href(lang, `/dashboard/brand/${b.id}`)} className="btn btn-ghost">{d.edit}</Link>
-                <Link href={href(lang, `/dashboard/brand/${b.id}/stats`)} className="btn btn-ghost">{t.owner.stats}</Link>
-                <Link href={href(lang, `/dashboard/brand/${b.id}/promote`)} className="btn btn-ghost">{t.owner.promote}</Link>
-                <Link href={href(lang, `/dashboard/brand/${b.id}/team`)} className="btn btn-ghost">{t.owner.team}</Link>
+                <Link href={href(lang, `/dashboard/brand/${b.id}/site`)} className="btn btn-primary">{c.editPage}</Link>
               </div>
               <ImportOffer lang={lang} t={t} brand={b} place="card" />
               <SetupOffer lang={lang} t={t} id={b.id} card />
-              <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="grid gap-8 p-5 lg:grid-cols-[minmax(0,1fr)_300px]">
                 <div className="min-w-0">
-                  <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    {[[d.impressions, a.totals.impression], [d.clicks, a.totals.wall_click], [d.views, a.totals.profile_view], [d.visits, a.totals.website_click]].map(([l, n]) => (
-                      <div key={l as string}><dt className="text-sm text-muted">{l}</dt><dd className="font-display text-2xl font-bold">{fmt(n as number)}</dd></div>
-                    ))}
-                  </dl>
-                  <p className="mt-1 text-sm text-muted">{fill(d.period, { r: ctr.toFixed(1) })}{b.is_sample ? d.sampleNums : ""}</p>
-                  {a.totals.impression === 0 ? (
-                    <p className="mt-4 grid h-28 place-items-center rounded-xl bg-paper text-[15px] text-muted">{d.noData}</p>
-                  ) : (
-                  <div className="mt-4 flex h-28 items-end gap-[3px]" aria-label={d.chart} role="img">
-                    {a.days.map((day) => {
-                      const v = day.impression;
-                      return <div key={day.day} title={fill(d.dayTip, { d: day.day, n: fmt(v) })} className="flex-1 rounded-t bg-brand-500/80 hover:bg-brand-700" style={{ height: `${Math.max(2, (v / max) * 100)}%` }} />;
-                    })}
-                  </div>
-                  )}
+                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4"><h3 className="font-semibold">{c.visitsTitle}</h3><Link href={href(lang, `/dashboard/brand/${b.id}/stats`)} className="text-[15px] font-semibold text-brand-600 hover:underline">{c.allStats}</Link></div>
+                  <PeriodTiles lang={lang} n={totals(visits)} testid="visits" />
+                  <div className="mt-5">{bars.some(Boolean) ? <BarChart title={c.chart.day} bars={days.map((x, i) => ({ ...x, n: bars[i] }))} lang={lang} height={112} table={{ show: c.table, period: c.period, amount: c.pageVisits }} /> : <p className="rounded-xl bg-paper p-5 text-[15px] text-muted">{c.noVisits}</p>}</div>
+                  <p className="mt-4 text-sm text-muted">{c.month}: {d.impressions} {fmt(a.impression)} · {c.wallClicks} {fmt(a.wall_click)} · {c.contacts} {fmt(contacts)}{b.is_sample ? d.sampleNums : ""}</p>
                 </div>
                 <div>
                   <h3 className="font-semibold">{d.placements}</h3>
@@ -182,25 +160,8 @@ export default async function Dashboard(props: PageProps<"/[lang]/dashboard">) {
 
       {orders.length > 0 && (
         <section className="mt-12">
-          <h2 className="font-display text-2xl font-bold">{d.orders}</h2>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-[15px]">
-              <thead className="text-sm text-muted"><tr>{d.cols.map((c, i) => <th key={c} className={i === 0 ? "py-2" : undefined}>{c}</th>)}<th /></tr></thead>
-              <tbody>
-                {orders.map((o) => (
-                  <tr key={o.id} className="border-t border-line">
-                    <td className="py-3">#{o.id}</td>
-                    <td>{new Date(o.created_at.replace(" ", "T") + "Z").toLocaleDateString(INTL[lang])}</td>
-                    <td>{o.brand}</td>
-                    <td>{o.kind === "placement" ? `${o.w} × ${o.h}` : orderItem(o, t)}</td>
-                    <td>{money(o.amount_cents, INTL[lang])}</td>
-                    <td>{o.status === "pending" ? <Link href={href(lang, `/checkout/${o.id}`)} className="font-semibold text-brand-600 hover:underline">{o.invoiced ? t.bank.waitingShort : d.finish}</Link> : d.orderStatus[o.status] ?? o.status}</td>
-                    <td>{o.status !== "pending" && <Link href={href(lang, `/receipt/${o.id}`)} className="text-brand-600 hover:underline">{t.pay.receipt}</Link>}{o.status === "pending" && !!o.invoiced && <Link href={href(lang, `/invoice/${o.id}`)} className="text-brand-600 hover:underline">{t.bank.invoice}</Link>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <div className="flex items-end justify-between gap-4"><h2 className="font-display text-2xl font-bold">{d.orders}</h2>{orders.length > 5 && <Link href={href(lang, "/dashboard/payments")} className="font-semibold text-brand-600 hover:underline">{c.allPayments}</Link>}</div>
+          <OrderTable lang={lang} t={t} orders={orders.slice(0, 5)} />
         </section>
       )}
     </div>

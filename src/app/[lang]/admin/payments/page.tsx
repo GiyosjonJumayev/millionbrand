@@ -2,9 +2,9 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { money } from "@/lib/config";
 import { reconcile } from "@/lib/reconcile";
+import { MarketTable } from "@/components/MarketTable";
 import { RefundButton } from "@/components/RefundButton";
 import { RefundsDue } from "@/components/RefundsDue";
-import { AdminNav } from "@/components/AdminNav";
 import { adminPage } from "../guard";
 import { langOf } from "@/i18n/server";
 import { href, INTL } from "@/i18n/config";
@@ -27,8 +27,7 @@ export default async function Payments(props: PageProps<"/[lang]/admin/payments"
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="payments" />
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{p.payments}</h1>
           <p className="mt-2 text-muted">{p.paymentsLead}</p>
@@ -67,6 +66,7 @@ export default async function Payments(props: PageProps<"/[lang]/admin/payments"
           </li>
         ))}
       </ul>
+      <MarketTable lang={lang} t={t} />
     </div>
   );
 }

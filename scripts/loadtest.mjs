@@ -23,7 +23,7 @@ const B = `http://localhost:${PORT}`;
 const GRID = 1000;
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mb-load-"));
-const env = { ...process.env, DATA_DIR: dir, PORT: String(PORT), SEED: "empty", RATE_LIMITS: "off", NODE_ENV: "production" };
+const env = { ...process.env, DATA_DIR: dir, PORT: String(PORT), SEED: "empty", DEMO_MODE: "true", RATE_LIMITS: "off", NODE_ENV: "production" };
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: ["ignore", "pipe", "inherit"] });
 const stop = () => { server.kill(); fs.rmSync(dir, { recursive: true, force: true }); };
 process.on("exit", stop);

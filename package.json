@@ -48,6 +48,7 @@
     "test:coupons": "node tests/coupons.mjs",
     "test:follow": "node tests/follow.mjs",
     "test:address": "node tests/address.mjs",
+    "test:dashboards": "node tests/dashboards.mjs",
     "telegram:setup": "node scripts/telegram-setup.mjs"
   },
   "dependencies": {

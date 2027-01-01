@@ -23,7 +23,6 @@ export function Header({ lang, t }: { lang: Locale; t: Dict }) {
         <nav className="ml-auto hidden shrink-0 items-center gap-5 text-[15px] font-medium text-muted xl:flex">
           <Link href={h("/brands")} className="hover:text-ink">{t.nav.directory}</Link>
           <Link href={h("/map")} className="hover:text-ink">{t.nav.map}</Link>
-          <Link href={h("/business")} className="hover:text-ink">{t.nav.business}</Link>
           <Link href={h("/#pricing")} className="hover:text-ink">{t.nav.pricing}</Link>
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-1 min-[351px]:gap-1.5 sm:gap-2 xl:ml-0">

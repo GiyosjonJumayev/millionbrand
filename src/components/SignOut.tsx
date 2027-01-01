@@ -2,19 +2,20 @@
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 
-export function SignOut() {
+export function SignOut({ className, label }: { className: string; label: string }) {
   const router = useRouter();
-  const { t, href } = useI18n();
+  const { href } = useI18n();
   return (
     <button
-      className="btn hidden text-muted hover:text-ink lg:inline-flex"
+      type="button"
+      className={className}
       onClick={async () => {
         await fetch("/api/auth/logout", { method: "POST" });
         router.push(href("/"));
         router.refresh();
       }}
     >
-      {t.nav.signOut}
+      {label}
     </button>
   );
 }

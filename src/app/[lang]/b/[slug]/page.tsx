@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { brandBySlug, isUnclaimed, localize, logoUrl, promotedBeside, track } from "@/lib/brands";
+import { brandBySlug, isRobot, isUnclaimed, localize, logoUrl, promotedBeside, track } from "@/lib/brands";
 import { currentUser } from "@/lib/auth";
 import { langOf, alternates, ownAlternates } from "@/i18n/server";
 import { fill, href } from "@/i18n/config";
@@ -45,7 +46,8 @@ export default async function BrandPage(props: PageProps<"/[lang]/b/[slug]">) {
   const user = await currentUser();
   const canSeeDraft = b && user && (user.id === b.user_id || user.role === "admin");
   if (!b || (b.status !== "live" && !canSeeDraft)) notFound();
-  if (b.status === "live") {
+  // Only customers count as visits: not the people who run the page, and not search robots.
+  if (b.status === "live" && !canManage(user, b) && !isRobot((await headers()).get("user-agent"))) {
     track([b.id], "profile_view");
     campaignVisit(b.id, (await props.searchParams).c);
   }

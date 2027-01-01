@@ -17,5 +17,9 @@ export function enrich(db) {
     const ask = db.prepare("INSERT INTO enquiries (brand_id, name, email, phone, message) VALUES (?,?,?,?,?)"), lead = db.prepare("INSERT INTO leads (brand_id, kind, enquiry_id) VALUES (?, 'message', ?)");
     for (const [name, text] of [["Sample customer", "Hello! Can you cater coffee for 40 people next Friday?"], ["Another sample customer", "Do you sell beans by the kilo?"]])
       lead.run(b, Number(ask.run(b, name, "customer@example.com", "+1 555 0100", text).lastInsertRowid));
+    // Visits before the usual 30 days, so the weekly and monthly charts have a year to show.
+    const visits = db.prepare("INSERT OR IGNORE INTO analytics_events (brand_id, type, day, count) SELECT id, 'profile_view', date('now', '+5 hours', ?), ? FROM brands WHERE slug = ?");
+    for (let d = 364; d >= 30; d--) for (const [slug, most] of [["silk-road-coffee", 40], ["tandir-house", 12]])
+      visits.run(`-${d} days`, Math.round(most * (1.1 - d / 420) * (0.75 + 0.25 * Math.sin(d * 0.9) + (d % 7 < 2 ? 0.3 : 0))) + 1, slug);
   })();
 }

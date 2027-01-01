@@ -78,7 +78,7 @@ try {
   await start(bot, id1, `/start login_${token}`);
   await page.waitForURL(/\/en\/dashboard/, { timeout: 10000 }).catch(() => {});
   ok(/\/en\/dashboard/.test(page.url()), "pressing Start in the bot signs the browser in");
-  ok(await page.isVisible("text=Signed in with Telegram as Dilnoza"), "the dashboard greets the Telegram account");
+  ok(await page.isVisible("main h1:has-text('Dilnoza')"), "the dashboard greets the Telegram account");
   const u1 = db.prepare("SELECT * FROM users WHERE telegram_id = ?").get(id1);
   ok(u1 && u1.email === `tg${id1}@telegram.invalid` && u1.telegram_chat_id === id1 && u1.telegram_username === "dilnoza_t" && u1.lang === "uz", "a new account is made with the Telegram name, language and alerts on");
   ok(/Xush kelibsiz, Dilnoza/.test(lastTo(id1)?.text ?? ""), "the bot confirms in the person's language (Uzbek)");

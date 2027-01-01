@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AdminNav } from "@/components/AdminNav";
 import { GiftActions, GiveSpot } from "@/components/GiveSpot";
 import { logoUrl } from "@/lib/brands";
 import { units } from "@/lib/config";
@@ -23,8 +22,7 @@ export default async function Gifts(props: PageProps<"/[lang]/admin/gifts">) {
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="gifts" />
-      <h1 className="mt-6 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.title}</h1>
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.title}</h1>
       <p className="mt-2 max-w-3xl text-muted">{g.lead}</p>
 
       <section className="mt-8" aria-labelledby="given-title">

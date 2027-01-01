@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { db, DATA_DIR } from "./db";
+import { demoMode } from "./mode";
 import { enabledProviders } from "./payments";
 import { verifyPassword } from "./auth";
 import { hasSupport } from "./support";
@@ -99,7 +100,7 @@ export function launchChecks(): Check[] {
     c("bank", bank.on ? "ok" : "warn"),
     c("adminPassword", admins.some((a) => verifyPassword("admin1234", a.password_hash)) ? "fail" : "ok"),
     c("admin2fa", admins.length && admins.every((a) => a.totp_enabled) ? "ok" : "fail", `${admins.filter((a) => a.totp_enabled).length}/${admins.length}`),
-    c("demoMode", env.DEMO_MODE === "false" ? "ok" : "warn"),
+    c("demoMode", !demoMode() ? "ok" : "warn"),
     c("samples", samples ? "fail" : "ok", samples ? String(samples) : undefined),
     c("cron", !env.CRON_SECRET ? "fail" : hoursSince(cron?.updated_at) < 26 ? "ok" : "warn", cron?.updated_at),
     c("backup", hoursSince(backup?.updated_at) < 26 ? "ok" : "warn", backup?.updated_at),

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { AdminNav } from "@/components/AdminNav";
 import { langOf } from "@/i18n/server";
 import { fill, href, num } from "@/i18n/config";
 import { adminPage } from "../guard";
@@ -36,8 +35,7 @@ export default async function Audit(props: PageProps<"/[lang]/admin/audit">) {
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="audit" />
-      <h1 className="mt-6 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{tr.audit}</h1>
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{tr.audit}</h1>
       <p className="mt-2 text-muted">{tr.auditLead}</p>
       <form className="mt-6 flex flex-wrap gap-2" action={href(lang, "/admin/audit")}>
         <label className="sr-only" htmlFor="aa">{tr.action}</label>

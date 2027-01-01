@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminNav } from "@/components/AdminNav";
 import { AdminButton, AdminForm } from "@/components/AdminGrowth";
 import { CommissionList, PayoutList, ShopList } from "@/components/AgentTables";
 import { agentOf, agentRules, agentTotals, commissionsOf, payoutsOf, shopsOf } from "@/lib/agents";
@@ -28,7 +27,6 @@ export default async function AgentDetail(props: PageProps<"/[lang]/admin/agents
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="agents" />
       <Link href={href(lang, "/admin/agents")} className="mt-6 inline-block text-[15px] font-semibold text-brand-600 hover:underline">← {g.tab}</Link>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
         <div>

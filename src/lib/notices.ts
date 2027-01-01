@@ -81,7 +81,7 @@ async function sendPaid(orderId: number) {
   else if (o.kind === "setup") { const s = setupById((JSON.parse(o.meta) as { setupId: number }).setupId); if (s) await tellSetupAdmins(s, "adminNew", s.note); }
   else if (o.kind === "placement") await tellAdmins((l) => {
     const m = getDict(l).mail;
-    return { subject: fill(m.adminReviewSubject, vals(l)), body: fill(m.adminReviewBody, { ...vals(l), url: `${site}/${l}/admin` }) };
+    return { subject: fill(m.adminReviewSubject, vals(l)), body: fill(m.adminReviewBody, { ...vals(l), url: `${site}/${l}/admin/review` }) };
   });
 }
 

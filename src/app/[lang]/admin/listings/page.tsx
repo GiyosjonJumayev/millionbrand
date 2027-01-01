@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { AdminNav } from "@/components/AdminNav";
 import { ClaimDecision, CopyClaimLink, ListingButton, ListingImport } from "@/components/AdminListings";
 import type { Claim } from "@/lib/listings";
 import { langOf } from "@/i18n/server";
@@ -54,8 +53,7 @@ export default async function Listings(props: PageProps<"/[lang]/admin/listings"
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="listings" />
-      <h1 className="mt-6 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{l.title}</h1>
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{l.title}</h1>
       <p className="mt-2 max-w-3xl text-muted">{l.lead}</p>
       <dl className="mt-6 flex flex-wrap gap-x-12 gap-y-4">
         {([[l.unclaimed, counts.open], [l.claimed, counts.taken], [l.toCheck, claims.length + removals.length]] as const).map(([label, n]) => (

@@ -2,21 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
+import { homeOf, useWho } from "./AccountNav";
 import { LangSwitch } from "./LangSwitch";
-
-const readWho = () => /(?:^|;\s*)mb_who=([ua])/.exec(document.cookie)?.[1] ?? "";
 
 /** The site menu on phones and tablets, where the header has no room for the links. */
 export function MobileMenu() {
   const { t, href } = useI18n();
   const path = usePathname();
   const box = useRef<HTMLDetailsElement>(null);
-  const [who, setWho] = useState("");
+  const who = useWho();
   useEffect(() => {
-    setWho(readWho());
     if (box.current) box.current.open = false;
   }, [path]);
   useEffect(() => {
@@ -27,13 +24,11 @@ export function MobileMenu() {
   const links: [string, string][] = [
     [t.nav.directory, "/brands"],
     [t.nav.map, "/map"],
-    [t.nav.business, "/business"],
     [t.nav.pricing, "/#pricing"],
     [t.nav.how, "/#how"],
     [t.nav.help, "/help"],
     [t.nav.saved, "/saved"],
-    ...(who ? ([[t.nav.dashboard, "/dashboard"]] as [string, string][]) : ([[t.nav.signIn, "/login"]] as [string, string][])),
-    ...(who === "a" ? ([[t.nav.admin, "/admin"]] as [string, string][]) : []),
+    [who ? t.nav.account : t.nav.signIn, homeOf(who ?? "")],
   ];
   return (
     <details ref={box} className="group xl:hidden" data-testid="mobile-menu">

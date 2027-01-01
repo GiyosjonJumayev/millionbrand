@@ -8,16 +8,16 @@ fs.mkdirSync(out, { recursive: true });
 
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 const all = walk(app), addr = (f) => "/" + path.relative(app, path.dirname(f)).split(path.sep).join("/");
-const pages = all.filter((f) => f.endsWith("page.tsx") && addr(f).startsWith("/[lang]")), apis = all.filter((f) => f.endsWith("route.ts") && addr(f).startsWith("/api/"));
+const pages = all.filter((f) => f.endsWith("page.tsx") && addr(f).startsWith("/[lang]")), layouts = all.filter((f) => f.endsWith("layout.tsx") && addr(f).startsWith("/[lang]/")), apis = all.filter((f) => f.endsWith("route.ts") && addr(f).startsWith("/api/"));
 const b64 = (f) => fs.readFileSync(f).toString("base64");
 const pub = path.join(root, "public"), fonts = path.join(root, "src/assets/fonts");
 const MIME = { ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp" };
 
 const virtual = {
   "demo:routes": () => [
-    ...pages.map((f, i) => `import * as p${i} from ${JSON.stringify(f)};`), ...apis.map((f, i) => `import * as a${i} from ${JSON.stringify(f)};`),
+    ...pages.map((f, i) => `import * as p${i} from ${JSON.stringify(f)};`), ...layouts.map((f, i) => `import * as l${i} from ${JSON.stringify(f)};`), ...apis.map((f, i) => `import * as a${i} from ${JSON.stringify(f)};`),
     `export { default as Layout } from ${JSON.stringify(path.join(app, "[lang]/layout.tsx"))}; export { default as Missing } from ${JSON.stringify(path.join(app, "[lang]/not-found.tsx"))};`,
-    `export const pages = [${pages.map((f, i) => `[${JSON.stringify(addr(f))}, p${i}]`)}]; export const apis = [${apis.map((f, i) => `[${JSON.stringify(addr(f))}, a${i}]`)}];`,
+    `export const layouts = [${layouts.map((f, i) => `[${JSON.stringify(addr(f))}, l${i}]`)}]; export const pages = [${pages.map((f, i) => `[${JSON.stringify(addr(f))}, p${i}]`)}]; export const apis = [${apis.map((f, i) => `[${JSON.stringify(addr(f))}, a${i}]`)}];`,
   ].join("\n"),
   "demo:assets": () => `export default ${JSON.stringify({
     public: Object.fromEntries(walk(pub).filter((f) => MIME[path.extname(f)]).map((f) => ["/" + path.relative(pub, f), `data:${MIME[path.extname(f)]};base64,${b64(f)}`])),

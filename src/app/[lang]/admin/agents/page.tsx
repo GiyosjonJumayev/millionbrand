@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AdminNav } from "@/components/AdminNav";
 import { AdminForm } from "@/components/AdminGrowth";
 import { agentList, agentRules } from "@/lib/agents";
 import { money } from "@/lib/config";
@@ -23,8 +22,7 @@ export default async function Agents(props: PageProps<"/[lang]/admin/agents">) {
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="agents" />
-      <h1 className="mt-6 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.tab}</h1>
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.tab}</h1>
       <p className="mt-2 max-w-3xl text-muted">{g.adminLead}</p>
 
       <dl className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">

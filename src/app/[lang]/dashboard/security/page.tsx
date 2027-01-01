@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { currentSessionHash, currentUser, sessionsOf } from "@/lib/auth";
 import { deviceName } from "@/lib/security";
 import { AccountData, ChangePassword, SessionList } from "@/components/AccountSecurity";
@@ -19,6 +18,7 @@ export default async function AccountSecurityPage(props: PageProps<"/[lang]/dash
   const { lang, t } = await langOf(props.params);
   const user = await currentUser();
   if (!user) redirect(href(lang, `/login?next=${href(lang, "/dashboard/security")}`));
+  if (user.role === "admin") redirect(href(lang, "/admin/security"));
   const mine = await currentSessionHash();
   const sessions = sessionsOf(user.id).map((s) => ({
     id: s.token_hash.slice(0, 16), device: deviceName(s.ua), ip: s.ip, seen: ago(s.last_seen || s.created_at, lang), current: s.token_hash === mine,
@@ -28,8 +28,7 @@ export default async function AccountSecurityPage(props: PageProps<"/[lang]/dash
   return (
     <div className="wrap py-10">
       <div className="mx-auto max-w-2xl">
-        <Link href={href(lang, "/dashboard")} className="text-sm font-semibold text-brand-700 hover:underline">← {t.dashboard.title}</Link>
-        <h1 className="mt-3 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{s.title}</h1>
+        <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{s.title}</h1>
         <p className="mt-2 text-muted">{s.lead}</p>
         <div className="mt-8 space-y-6">
           {tg.telegram_id && (
@@ -46,7 +45,7 @@ export default async function AccountSecurityPage(props: PageProps<"/[lang]/dash
             <p className="text-[15px] text-muted">{s.mfaLead}</p>
             <TwoFactorSetup enabled={!!user.totp_enabled} />
           </section>}
-          {user.role !== "admin" && <AccountData telegramOnly={!hasRealEmail(user.email)} />}
+          <AccountData telegramOnly={!hasRealEmail(user.email)} />
         </div>
       </div>
     </div>

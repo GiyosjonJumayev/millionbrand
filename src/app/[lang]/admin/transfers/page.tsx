@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { AdminForm } from "@/components/AdminGrowth";
-import { AdminNav } from "@/components/AdminNav";
 import { TransferActions } from "@/components/BankTransfer";
 import { docDate } from "@/components/InvoiceDocs";
 import { orderItem } from "@/components/orderItem";
@@ -51,8 +50,7 @@ export default async function Transfers(props: PageProps<"/[lang]/admin/transfer
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="transfers" />
-      <h1 className="mt-6 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{b.tab}</h1>
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{b.tab}</h1>
       <p className="mt-2 max-w-3xl text-muted">{b.adminLead}</p>
       {!s.on && <p className="mt-5 max-w-3xl rounded-2xl bg-amber-50 p-5 text-amber-950" data-testid="bank-off">{b.offNote}</p>}
       <RefundsDue lang={lang} t={t} />

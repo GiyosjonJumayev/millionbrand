@@ -1,4 +1,5 @@
 import { db, today } from "./db";
+import { siteDay } from "./day";
 import { perWallVersion } from "./memo";
 import { spotlightFor } from "./growth";
 import { HttpError } from "./auth";
@@ -176,6 +177,9 @@ export function countries() {
 /** Everything the wall needs: live placements with brand info, plus held areas drawn as taken. */
 const EVENT_TYPES = new Set(["impression", "wall_click", "profile_view", "website_click", "contact_click", "whatsapp_click", "call_click", "map_click", "telegram_click", "link_click"]);
 
+/** Search engines and link previews, which open pages but are not visitors. */
+export const isRobot = (userAgent: string | null) => /bot|crawl|spider|preview|slurp|facebookexternalhit/i.test(userAgent ?? "");
+
 export function track(brandIds: number[], type: string) {
   if (!EVENT_TYPES.has(type)) throw new HttpError(400, "Unknown event.");
   const st = db().prepare(
@@ -189,13 +193,13 @@ export function track(brandIds: number[], type: string) {
 }
 
 export function analyticsFor(brandId: number, days = 30) {
-  const since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
+  const since = siteDay(days - 1);
   const rows = db()
     .prepare("SELECT day, type, count FROM analytics_events WHERE brand_id = ? AND day >= ? ORDER BY day")
     .all(brandId, since) as { day: string; type: string; count: number }[];
   const totals: Record<string, number> = { impression: 0, wall_click: 0, profile_view: 0, website_click: 0, contact_click: 0 };
   const byDay = new Map<string, Record<string, number>>();
-  for (let i = days - 1; i >= 0; i--) byDay.set(new Date(Date.now() - i * 864e5).toISOString().slice(0, 10), {});
+  for (let i = days - 1; i >= 0; i--) byDay.set(siteDay(i), {});
   for (const r of rows) {
     totals[r.type] += r.count;
     const d = byDay.get(r.day);

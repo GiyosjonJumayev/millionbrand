@@ -11,14 +11,25 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-The first start creates `data/millionbrands.db` with fictional sample brands so the wall isn't empty.
+`npm run dev` is a try-out copy: the first start creates `data/millionbrands.db` with fictional sample brands, demo accounts and a test checkout.
 
 | Account | Email | Password |
 |---|---|---|
 | Advertiser (demo) | demo@millionbrands.test | demo1234 |
 | Admin | admin@millionbrands.test | `ADMIN_PASSWORD` or admin1234 |
 
-Start clean for launch: delete `data/` and run with `SEED=empty ADMIN_PASSWORD=... npm start`.
+### The real site
+
+`npm run build && npm start` runs the real site: an empty wall, no demo accounts, no test payments, and two-step sign-in for admins. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before the first start; without a password one is made up and written to the server log once. Delete `data/` first if it holds sample brands. `DEMO_MODE=true` turns a server into a try-out copy (the tests need that).
+
+### Two dashboards
+
+Everyone signs in at the same page and lands on their own dashboard. The public site has no admin or owner buttons, only "Sign in" or "My account".
+
+- **Admin** (`/admin`): overview, things to review, reports by day, week and month (CSV), business owners, brands, payments, income, bank transfers, and the site's own settings.
+- **Business owner** (`/dashboard`): edit the page, visits today, in 7 and in 30 days with daily, weekly and monthly charts, products, promotion, customers, payments and account.
+
+The frame is `components/ConsoleShell.tsx`, the menus are in `lib/consoleNav.ts`, the words in `i18n/console.ts`, the numbers in `lib/reports.ts`. Visits leave out the people who run the page and search robots; days follow Tashkent time.
 
 ## Test version in one page
 
