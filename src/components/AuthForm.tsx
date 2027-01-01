@@ -9,7 +9,7 @@ import { Honeypot } from "./Honeypot";
 import { SignupCodeField, useSignupCode } from "./SignupCode";
 import { TelegramSignIn } from "./TelegramSignIn";
 
-export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "register"; demoHint?: boolean; telegram?: boolean }) {
+export function AuthForm({ mode, telegram }: { mode: "login" | "register"; telegram?: boolean }) {
   const router = useRouter();
   const { t, href } = useI18n();
   const a = t.auth;
@@ -67,6 +67,7 @@ export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "regist
     <div className="mx-auto w-full max-w-md px-4 py-14">
       <h1 className="font-display text-4xl font-extrabold leading-[1.05]">{mode === "login" ? a.welcome : a.create}</h1>
       <p className="mt-2 text-muted">{mode === "login" ? a.welcomeText : a.createText}</p>
+      {/^(\/\w\w)?\/advertise(\?|$)/.test(wanted) && <p className="mt-4 rounded-xl bg-brand-50 p-4 text-[15px]" data-testid="account-first"><strong>{t.advertise.accountTitle}.</strong> {t.advertise.accountLead}</p>}
       <form method="post" onSubmit={submit} className="relative mt-8 space-y-4">
         {mode === "register" && <Honeypot />}
         {mode === "register" && <div><label className="label" htmlFor="name">{a.name}</label><input id="name" name="name" required autoComplete="name" className="input" /></div>}
@@ -88,13 +89,6 @@ export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "regist
         {mode === "login" ? a.newHere : a.haveAccount}{" "}
         <Link href={`${other}${wanted ? `?next=${encodeURIComponent(wanted)}` : ""}`} className="font-semibold text-brand-600 hover:underline">{mode === "login" ? a.createLink : a.signInLink}</Link>
       </p>
-      {demoHint && mode === "login" && (
-        <div className="mt-8 rounded-xl bg-paper p-4 text-sm text-muted">
-          <p className="font-semibold text-ink">{a.demo}</p>
-          <p className="mt-1">{a.demoAdvertiser}: demo@millionbrands.test / demo1234</p>
-          <p>{a.demoAdmin}: admin@millionbrands.test / admin1234</p>
-        </div>
-      )}
     </div>
   );
 }

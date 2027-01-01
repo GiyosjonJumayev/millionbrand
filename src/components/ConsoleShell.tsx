@@ -11,7 +11,7 @@ import { SignOut } from "./SignOut";
 const ICONS = {
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z", edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", chart: "M5 20V10M12 20V4M19 20v-7", bag: "M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0",
   horn: "M4 10v4h3l8 5V5l-8 5zM18 9a4 4 0 0 1 0 6", people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .8 3 3 3 6",
-  card: "M3 6h18v12H3zM3 10h18M7 15h4", gift: "M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-4-2.5-4S12 7 12 7zm0 0c5 0 5-4 2.5-4S12 7 12 7z",
+  plus: "M12 5v14M5 12h14", card: "M3 6h18v12H3zM3 10h18M7 15h4", gift: "M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-4-2.5-4S12 7 12 7zm0 0c5 0 5-4 2.5-4S12 7 12 7z",
   mail: "M3 6h18v12H3zM3 7l9 7 9-7", lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3", help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.300c-.7.3-1 .8-1 1.700M12 17v.01",
   check: "M5 4h14v16H5zM9 12l2 2 4-4", grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", wrench: "M14 6a4 4 0 0 1 5 5l-9 9-3-3 9-9M4 20l3-3",
   list: "M8 6h12M8 12h12M8 18h12M4 6v.01M4 12v.01M4 18v.01", globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18", bell: "M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4", clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",

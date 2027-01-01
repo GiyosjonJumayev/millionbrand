@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/client";
 
 export const readWho = () => /(?:^|;\s*)mb_who=([ua])/.exec(document.cookie)?.[1] ?? "";
 
-/** Where someone's own dashboard is: admins have theirs, everyone else the business owner's. */
+/** Where someone's own dashboard is: admins have theirs, everyone else the brand owner's. */
 export const homeOf = (who: string) => (who === "a" ? "/admin" : who ? "/dashboard" : "/login");
 
 /**

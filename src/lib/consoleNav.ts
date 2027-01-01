@@ -48,12 +48,15 @@ export function ownerNav(lang: Locale, userId: number, hasBrand: boolean): NavGr
   const c = getConsole(lang);
   return [
     { items: [{ icon: "home", label: c.home, path: "/dashboard" }] },
-    ...(hasBrand ? [{ title: c.myBrand, items: [
+    { title: c.myBrand, items: [
+      ...(hasBrand ? [
       { icon: "edit", label: c.editPage, path: "/site", also: [""], brand: true },
       { icon: "chart", label: c.visits, path: "/stats", brand: true },
       { icon: "bag", label: c.products, path: "/catalog", brand: true },
       { icon: "horn", label: c.promote, path: "/promote", brand: true },
-    ] } satisfies NavGroup] : []),
+      ] satisfies NavGroup["items"] : []),
+      { icon: "plus", label: c.addBrand, path: "/dashboard/new" },
+    ] },
     { title: c.business, items: [
       { icon: "mail", label: c.customers, path: "/dashboard/inbox", badge: newLeadCount(userId), testid: "customers-waiting" },
       { icon: "card", label: c.payments, path: "/dashboard/payments" },

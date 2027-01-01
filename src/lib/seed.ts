@@ -164,7 +164,7 @@ export function seedDatabase(db: Database.Database) {
     // A clean launch database has no demo account with a published password.
     if (!withSamples()) return;
     const demoId = Number(
-      db.prepare("INSERT INTO users (email, name, password_hash) VALUES (?,?,?)").run("demo@millionbrands.test", "Demo advertiser", hash("demo1234")).lastInsertRowid
+      db.prepare("INSERT INTO users (email, name, password_hash) VALUES (?,?,?)").run("demo@millionbrands.test", "Sample brand owner", process.env.SAMPLE_OWNER_PASSWORD ? hash(process.env.SAMPLE_OWNER_PASSWORD) : "disabled").lastInsertRowid
     );
     // Owner of the other sample brands. It has no usable password, so nobody can sign in as it.
     const sampleOwner = Number(

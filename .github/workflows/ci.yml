@@ -10,8 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # The tests use the sample brands, the demo accounts and the test checkout, which the real site never has.
+      # The tests use the sample brands, their owner's account and the test checkout, which the real site never has.
       DEMO_MODE: "true"
+      SAMPLE_OWNER_PASSWORD: demo1234
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

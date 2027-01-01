@@ -200,7 +200,7 @@ document.addEventListener("click", (e) => {
   if (!h?.startsWith(bot)) return;
   e.preventDefault();
   void followMessage(`/start ${new URL(h).searchParams.get("start")}`, "test-visitor", lang(), ORIGIN).then(save);
-  bar.say("On the live site this opens our Telegram bot. The bot isn't in the test version, so no messages are sent. You now count as a follower in the shop owner's numbers.", 12000);
+  bar.say("On the live site this opens our Telegram bot. The bot isn't in the test version, so no messages are sent. You now count as a follower in the brand owner's numbers.", 12000);
 }, true);
 document.addEventListener("submit", (e) => {
   if (e.defaultPrevented) return;
@@ -235,6 +235,8 @@ async function start() {
   // An older copy of the data is brought up to date by the site's own migrations, as on the server.
   try { db(); } catch (e) { if (!use) throw e; console.warn(e); use = null; store.clear(); initSqlite(SQL); }
   if (!use) enrich(db());
+  // Older copies had a shared owner account. Now everyone signs up for their own.
+  db().exec("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE email = 'demo@millionbrands.test'); UPDATE users SET password_hash = 'disabled' WHERE email = 'demo@millionbrands.test'");
   root = createRoot($("site"));
   await show("/en");
   $("t-load")?.remove();
