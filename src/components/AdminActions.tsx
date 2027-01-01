@@ -56,3 +56,18 @@ export function ReportActions({ reportId, brandId, hidden }: { reportId: number;
     </div>
   );
 }
+
+/** Takes a brand's page off the site, or puts it back. Hiding needs a second click. */
+export function HideBrand({ id, hidden, words }: { id: number; hidden: boolean; words: { hide: string; sure: string; show: string } }) {
+  const router = useRouter();
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const go = async () => {
+    if (!hidden && !sure) { setSure(true); return; }
+    setBusy(true); setErr("");
+    try { await post(`/api/admin/brands/${id}`, { status: hidden ? "live" : "hidden" }); router.refresh(); } catch (e) { setErr((e as Error).message); }
+    setBusy(false); setSure(false);
+  };
+  return <><button type="button" disabled={busy} onClick={go} onBlur={() => setSure(false)} className={`btn btn-ghost !px-3 text-sm ${hidden ? "" : "!text-red-700"}`}>{hidden ? words.show : sure ? words.sure : words.hide}</button>{err && <span role="alert" className="text-sm text-red-700">{err}</span>}</>;
+}

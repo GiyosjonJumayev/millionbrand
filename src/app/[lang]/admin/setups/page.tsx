@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { AdminForm } from "@/components/AdminGrowth";
-import { AdminNav } from "@/components/AdminNav";
 import { SetupActions, UseFile } from "@/components/SetupAdmin";
 import { SetupFiles, SetupTalk } from "@/components/SetupTalk";
 import { brandById } from "@/lib/brands";
@@ -61,8 +60,7 @@ export default async function Setups(props: PageProps<"/[lang]/admin/setups">) {
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="setups" />
-      <h1 className="mt-6 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.adminTab}</h1>
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.adminTab}</h1>
       <p className="mt-2 max-w-3xl text-muted">{g.adminLead}</p>
 
       {open.length === 0 && <p className="mt-8 rounded-2xl bg-paper p-6 text-muted">{g.noneOpen}</p>}

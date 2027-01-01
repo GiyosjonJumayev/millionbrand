@@ -1,4 +1,3 @@
-import { AdminNav } from "@/components/AdminNav";
 import { MailTest } from "@/components/MailTest";
 import { BackupButton } from "@/components/BackupButton";
 import { launchChecks, listBackups } from "@/lib/ops";
@@ -26,8 +25,7 @@ export default async function Launch(props: PageProps<"/[lang]/admin/launch">) {
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="launch" />
-      <div className="mx-auto mt-6 max-w-3xl">
+      <div className="mx-auto max-w-3xl">
         <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{o.title}</h1>
         <p className="mt-2 text-muted">{o.lead}</p>
         <p role="status" data-testid="launch-summary" className={`mt-5 rounded-2xl p-5 text-lg font-semibold ${blockers ? "bg-red-50 text-red-900" : "bg-emerald-50 text-emerald-900"}`}>

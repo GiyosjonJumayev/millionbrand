@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { AdminNav } from "@/components/AdminNav";
 import { AdminButton, AdminForm } from "@/components/AdminGrowth";
 import { promoUses } from "@/lib/growth";
 import { inventoryStats } from "@/lib/inventory";
@@ -35,8 +34,7 @@ export default async function Growth(props: PageProps<"/[lang]/admin/growth">) {
 
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="growth" />
-      <h1 className="mt-6 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.adminTab}</h1>
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.adminTab}</h1>
 
       <dl className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         {[[g.upgradeShare, total ? `${Math.round((upgrades / total) * 100)}%` : "—"], ...revenue.map((r) => [kinds[r.kind] ?? r.kind, `${m(r.cents)} · ${num(r.n, lang)}`]), [g.referralsPaid, `${num(referrals.n, lang)} · ${m(referrals.c)}`]].map(([l, v]) => (

@@ -99,7 +99,7 @@ try {
   await u.delete(`/api/orders/${o.orderId}`);
   const adminC = await ctx();
   await adminC.post("/api/auth/login", { data: { email: "admin@millionbrands.test", password: process.env.ADMIN_PASSWORD ?? "admin1234" } });
-  const ad = await (await adminC.get("/en/admin")).text();
+  const ad = await (await adminC.get("/en/admin/payments")).text();
   ok(ad.includes("Countries") && ad.includes("Kazakhstan") && ad.includes("Kaspi Pay"), "admins see payment methods per country");
 
   // Kazakh and Turkish stay off until reviewed

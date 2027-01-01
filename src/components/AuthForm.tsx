@@ -4,22 +4,25 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
+import { homeOf, readWho } from "./AccountNav";
 import { Honeypot } from "./Honeypot";
 import { SignupCodeField, useSignupCode } from "./SignupCode";
-
 import { TelegramSignIn } from "./TelegramSignIn";
+
 export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "register"; demoHint?: boolean; telegram?: boolean }) {
   const router = useRouter();
   const { t, href } = useI18n();
   const a = t.auth;
-  const next = useSearchParams().get("next") || href("/dashboard");
+  const wanted = useSearchParams().get("next") ?? "";
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [mfa, setMfa] = useState(false);
   const signup = useSignupCode();
 
   const done = () => {
-    router.push(/^\/(?![/\\])/.test(next) ? next : href("/dashboard"));
+    // Everyone lands on their own dashboard: admins on the site's, owners on their business's.
+    const home = homeOf(readWho() || "u"), other = home === "/admin" ? /^(\/\w\w)?\/dashboard\/?$/ : /^(\/\w\w)?\/admin(\/|$)/;
+    router.push(/^\/(?![/\\])/.test(wanted) && !other.test(wanted) ? wanted : href(home));
     router.refresh();
   };
 
@@ -83,7 +86,7 @@ export function AuthForm({ mode, demoHint, telegram }: { mode: "login" | "regist
       {telegram && <TelegramSignIn onDone={done} code={mode === "register" ? signup.fields : undefined} />}
       <p className="mt-6 text-center text-[15px] text-muted">
         {mode === "login" ? a.newHere : a.haveAccount}{" "}
-        <Link href={`${other}?next=${encodeURIComponent(next)}`} className="font-semibold text-brand-600 hover:underline">{mode === "login" ? a.createLink : a.signInLink}</Link>
+        <Link href={`${other}${wanted ? `?next=${encodeURIComponent(wanted)}` : ""}`} className="font-semibold text-brand-600 hover:underline">{mode === "login" ? a.createLink : a.signInLink}</Link>
       </p>
       {demoHint && mode === "login" && (
         <div className="mt-8 rounded-xl bg-paper p-4 text-sm text-muted">

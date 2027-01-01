@@ -1,3 +1,4 @@
+import { getConsole } from "@/i18n/console";
 import { HelpList, type HelpTopic } from "@/components/HelpList";
 import { SupportBox } from "@/components/SupportBox";
 import {
@@ -28,7 +29,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/help">) {
 /** The name of the page an answer leads to, as its own menu calls it. */
 const pageName = (t: Dict): Record<string, string> => ({
   "/business": t.nav.business, "/advertise": t.nav.getSpot, "/#pricing": t.nav.pricing, "/legal#rules": t.footer.rules, "/legal#refunds": t.footer.refunds,
-  "/dashboard": t.nav.dashboard, "/dashboard/inbox": t.leads.title, "/dashboard/digest": t.digest.link, "/dashboard/invite": t.growth.inviteTitle,
+  "/dashboard": t.dashboard.title, "/dashboard/inbox": t.leads.title, "/dashboard/digest": t.digest.link, "/dashboard/invite": t.growth.inviteTitle,
   "/dashboard/security": t.security.link, "/forgot": t.auth.forgotTitle, "/brands": t.nav.directory,
 });
 
@@ -46,10 +47,10 @@ export default async function Help(props: PageProps<"/[lang]/help">) {
     setup: fill(setup.free ? h.setupFree : h.setupPaid, { price: m(setup.cents), days: setup.days }),
     plus: m(PAGE_PLANS.plus.month), pro: m(PAGE_PLANS.pro.month), answers: assistantAllowance(), featured: m(FEATURED_WEEK_CENTS), spotlight: m(SPOTLIGHT_DAY_CENTS), search: m(SEARCH_AD_WEEK_CENTS),
     address: m(ADDRESS_YEAR_CENTS), min: m(REFERRAL_MIN_CENTS), credit: m(REFERRAL_CREDIT_CENTS),
-    claim: t.listings.claimBtn, removeBtn: t.listings.removeBtn, report: t.brand.report, forgot: t.auth.forgot, leadsTitle: t.leads.title,
+    claim: t.listings.claimBtn, removeBtn: t.listings.removeBtn, report: t.brand.report, forgot: t.auth.forgot,
     bankMin: m(bank.min * 100), bankDays: bank.days, bankMethod: t.bank.optTitle,
   };
-  const names = pageName(t);
+  const names: Record<string, string> = { ...pageName(t), "/dashboard/inbox": getConsole(lang).customers };
   const hidden: QuestionId[] = [...(telegramEnabled() ? [] : ["telegram", "tg", "follow"] as const), ...(bank.on ? [] : ["company"] as const), ...(aiOn() ? [] : ["import", "assistant"] as const), ...(addressPlaces() > 0 ? [] : ["address"] as const)];
   const topics: HelpTopic[] = (Object.keys(TOPICS) as TopicId[]).map((id) => ({
     id: `topic-${id}`,

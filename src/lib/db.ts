@@ -1,7 +1,8 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
-import { seedDatabase } from "./seed";
+import { ensureAdmin, seedDatabase } from "./seed";
+import { siteDay } from "./day";
 
 /**
  * SQLite keeps the MVP self-contained: `npm run dev` works with no services.
@@ -962,6 +963,9 @@ function migrate(db: Database.Database) {
     CREATE UNIQUE INDEX IF NOT EXISTS brand_addresses_brand ON brand_addresses(brand_id) WHERE status != 'removing';
   `);
 
+  // Reports add up page visits over every brand; this keeps them from reading the counters of the wall.
+  db.exec("CREATE INDEX IF NOT EXISTS analytics_visits ON analytics_events(day, brand_id, count) WHERE type = 'profile_view'");
+
   // Messages sent before leads existed become leads too, once.
   db.exec(`INSERT INTO leads (brand_id, kind, enquiry_id, status, created_at)
     SELECT e.brand_id, 'message', e.id, CASE WHEN e.read_at IS NULL THEN 'new' ELSE 'contacted' END, e.created_at FROM enquiries e
@@ -982,6 +986,7 @@ function open(): Database.Database {
   migrate(db);
   const empty = (db.prepare("SELECT COUNT(*) n FROM users").get() as { n: number }).n === 0;
   if (empty) seedDatabase(db);
+  ensureAdmin(db);
   return db;
 }
 
@@ -998,4 +1003,4 @@ export function audit(actorId: number | null, action: string, entity: string, en
     .run(actorId, action, entity, entityId, JSON.stringify(data));
 }
 
-export const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => siteDay();

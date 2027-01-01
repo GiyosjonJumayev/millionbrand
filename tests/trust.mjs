@@ -98,7 +98,7 @@ try {
   ok((await (await owner.get(`/en/dashboard/brand/${brandId}/verify`)).text()).includes("This brand is verified."), "the owner sees the brand is verified");
   const vmail = db.prepare("SELECT subject FROM mail_outbox WHERE to_email = 'demo@millionbrands.test' ORDER BY id DESC LIMIT 1").get();
   ok(vmail && /verified|проверен|tasdiqlangan/.test(vmail.subject), "the owner gets an email about it");
-  const adminHtml = await (await admin.get("/en/admin")).text();
+  const adminHtml = await (await admin.get("/en/admin/review")).text();
   ok(adminHtml.includes("Verification requests"), "admin page lists verification requests");
 
   // Suspend and reactivate
@@ -123,7 +123,7 @@ try {
   const a2 = await ctx();
   const first = await (await a2.post("/api/auth/login", { data: ADMIN })).json();
   ok(first.mfa === true, "the password alone now asks for a code");
-  ok((await a2.get("/en/admin")).status() === 404, "and does not open the admin area");
+  ok((await a2.get("/en/admin", { maxRedirects: 0 })).headers().location?.includes("/en/login"), "and does not open the admin area");
   ok((await a2.post("/api/auth/2fa", { data: { code: "123456" } })).status() === 401, "a wrong code is refused");
 
   const p = await (await browser.newContext({ locale: "en-US", extraHTTPHeaders: fakeIp() })).newPage();
@@ -134,7 +134,7 @@ try {
   ok(true, "the sign-in page asks for the 6-digit code");
   const code = totp(start.secret, 1);
   await p.fill("#code", code); await p.click("form button");
-  await p.waitForURL("**/en/dashboard");
+  await p.waitForURL("**/en/admin");
   ok(true, "the right code signs the admin in");
   ok((await a2.post("/api/auth/2fa", { data: { code } })).status() === 401, "a code can't be used twice");
 

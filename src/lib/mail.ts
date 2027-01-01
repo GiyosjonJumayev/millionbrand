@@ -1,3 +1,4 @@
+import { demoMode } from "./mode";
 import nodemailer, { type Transporter } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { db } from "./db";
@@ -56,7 +57,7 @@ export async function sendMail(to: string, subject: string, text: string): Promi
 }
 
 /** Whether mail can really be sent: Resend or SMTP is set, or this is a demo or test server where the log stands in. */
-export const mailReady = () => !!process.env.RESEND_API_KEY || !!process.env.SMTP_URL || process.env.DEMO_MODE !== "false";
+export const mailReady = () => !!process.env.RESEND_API_KEY || !!process.env.SMTP_URL || demoMode();
 
 /** Absolute site address for links in messages. */
 export const siteUrl = (req?: Request) => process.env.SITE_URL ?? (req ? new URL(req.url).origin : "http://localhost:3000");

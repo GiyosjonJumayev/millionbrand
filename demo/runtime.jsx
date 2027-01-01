@@ -9,7 +9,7 @@ import { flushSync } from "react-dom";
 import initSqlJs from "sql.js/dist/sql-wasm-browser.js";
 import wasm from "sql.js/dist/sql-wasm-browser.wasm";
 import assets from "demo:assets";
-import { pages, apis, Layout, Missing } from "demo:routes";
+import { pages, apis, layouts, Layout, Missing } from "demo:routes";
 import { initSqlite } from "./shims/sqlite.js";
 import { files } from "./shims/fs.js";
 import { NotFound, Redirect, RouteContext } from "./shims/next.jsx";
@@ -17,7 +17,6 @@ import { enrich } from "./sample.js";
 import { tile } from "./tiles.js";
 import { db } from "@/lib/db";
 import { followMessage } from "@/lib/followers";
-import { createSession, destroySession } from "@/lib/auth";
 
 const ORIGIN = process.env.SITE_URL;
 const strip = (u) => { const x = new URL(u, ORIGIN + (here || "/en")); return x.origin === ORIGIN || x.origin === location.origin ? x.pathname + x.search + x.hash : null; };
@@ -146,6 +145,8 @@ async function page(path) {
   const props = { params: Promise.resolve(hit.params), searchParams: Promise.resolve(searchParams) };
   let body;
   try { body = await resolve(createElement(hit.mod.default, props)); } catch (e) { if (!(e instanceof NotFound)) throw e; body = createElement(Missing); }
+  // The dashboards' own frames (admin/layout.tsx, dashboard/layout.tsx) go around their pages.
+  for (const [at, mod] of layouts) if (hit.path === at || hit.path.startsWith(at + "/")) body = await resolve(await mod.default({ params: props.params, children: body }));
   const tree = await resolve(await Layout({ params: props.params, children: createElement(Fragment, { key: u.pathname }, body) }));
   return { tree, route: { pathname: u.pathname, search: u.search.slice(1), params: hit.params }, u };
 }
@@ -213,20 +214,9 @@ let quiet;
 const bar = {
   busy(on) { $("t-busy").hidden = !on; },
   say(text, ms = 5000) { $("t-note").textContent = text; $("t-note").hidden = false; clearTimeout(quiet); quiet = setTimeout(() => ($("t-note").hidden = true), ms); },
-  update() {
-    const who = { a: "admin", u: "owner" }[jar.get("mb_who")?.value] ?? "visitor";
-    for (const b of document.querySelectorAll("[data-who]")) b.setAttribute("aria-pressed", String(b.dataset.who === who));
-    $("t-back").disabled = !trail.length;
-  },
+  update() { $("t-back").disabled = !trail.length; },
 };
 const lang = () => /^\/(\w\w)(\/|$)/.exec(here)?.[1] ?? "en";
-async function become(who) {
-  await destroySession();
-  const email = { owner: "demo@millionbrands.test", admin: "admin@millionbrands.test" }[who];
-  if (email) await createSession(db().prepare("SELECT id FROM users WHERE email = ?").get(email).id);
-  await navigate(`/${lang()}${{ owner: "/dashboard", admin: "/admin" }[who] ?? ""}`);
-}
-for (const b of document.querySelectorAll("[data-who]")) b.addEventListener("click", () => become(b.dataset.who));
 $("t-back").addEventListener("click", back);
 $("t-reset").addEventListener("click", async () => {
   if ($("t-reset").dataset.sure !== "1") { $("t-reset").dataset.sure = "1"; $("t-reset").textContent = "Erase my changes?"; setTimeout(() => { $("t-reset").dataset.sure = ""; $("t-reset").textContent = "Start over"; }, 4000); return; }

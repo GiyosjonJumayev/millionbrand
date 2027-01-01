@@ -156,9 +156,9 @@ try {
   await phone.waitForLoadState("networkidle");
   ok(!(await phone.isVisible("header a[href='/uz/brands']")), "phone header starts without the link list");
   await phone.click("[data-testid=mobile-menu] summary");
-  ok(await phone.isVisible("[data-testid=mobile-menu] a[href='/uz/business']") && await phone.isVisible("[data-testid=mobile-menu] a[href='/uz/login']"), "phone menu opens with directory, business and sign-in links");
-  await phone.click("[data-testid=mobile-menu] a[href='/uz/business']");
-  await phone.waitForURL("**/uz/business");
+  ok(await phone.isVisible("[data-testid=mobile-menu] a[href='/uz/brands']") && await phone.isVisible("[data-testid=mobile-menu] a[href='/uz/login']"), "phone menu opens with directory and sign-in links");
+  await phone.click("[data-testid=mobile-menu] a[href='/uz/brands']");
+  await phone.waitForURL("**/uz/brands");
   await phone.waitForTimeout(300);
   ok(!(await phone.isVisible("[data-testid=mobile-menu] a[href='/uz/brands']")), "the menu closes after choosing a page");
 } catch (e) {

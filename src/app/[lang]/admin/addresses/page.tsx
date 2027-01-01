@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { AdminButton, AdminForm } from "@/components/AdminGrowth";
-import { AdminNav } from "@/components/AdminNav";
 import { addressPlaces, allAddresses, recordName, showHost, usedPlaces, type AdminAddress } from "@/lib/domains";
 import { famousLike, siteWords } from "@/lib/lookalike";
 import { langOf } from "@/i18n/server";
@@ -34,8 +33,7 @@ export default async function Addresses(props: PageProps<"/[lang]/admin/addresse
   );
   return (
     <div className="wrap py-10">
-      <AdminNav lang={lang} t={t} active="addresses" />
-      <h1 className="mt-6 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.admin}</h1>
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{g.admin}</h1>
       <p className="mt-2 max-w-3xl text-muted">{g.adminLead}</p>
 
       <section className="mt-8">

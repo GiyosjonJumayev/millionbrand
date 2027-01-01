@@ -71,8 +71,9 @@ try {
   const a = await page("en-US");
   await a.goto(B + "/en/login");
   await a.fill("#email", "admin@millionbrands.test"); await a.fill("#password", process.env.ADMIN_PASSWORD ?? "admin1234");
-  await a.click("form button"); await a.waitForURL("**/en/dashboard");
-  await a.goto(B + "/en/admin");
+  await a.click("form button"); await a.waitForURL("**/en/admin");
+  ok(await a.isVisible("[data-testid=admin-console]") && await a.isVisible("[data-testid=numbers]"), "an admin lands on the admin dashboard");
+  await a.goto(B + "/en/admin/review");
   await a.locator("article", { hasText: name }).locator("button:has-text('Approve')").click(); await a.waitForTimeout(800);
   const spot = (await wallLive(a.request, B)).find((x) => x.name === name);
   ok(spot && /^choyxona-/.test(spot.slug), "approved brand is on the wall, with a Latin web address");

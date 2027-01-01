@@ -9,6 +9,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The tests use the sample brands, the demo accounts and the test checkout, which the real site never has.
+      DEMO_MODE: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,6 +86,7 @@ jobs:
           npm run test:coupons
           npm run test:follow
           npm run test:address
+          npm run test:dashboards
       - name: Server log
         if: failure()
         run: cat server.log

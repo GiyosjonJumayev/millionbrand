@@ -27,7 +27,6 @@ export function BrandTabs({ lang, t, id, active }: { lang: Locale; t: Dict; id: 
     <>
     {active !== "setup" && <SetupBar lang={lang} t={t} id={id} />}
     <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pt-6" aria-label={t.dashboard.title}>
-      <Link href={href(lang, "/dashboard")} className="mr-2 shrink-0 rounded-full px-3 py-2 text-sm font-medium text-muted hover:bg-paper">← {t.dashboard.title}</Link>
       {tabs.map(([k, label, path]) => (
         <Link key={k} href={href(lang, `/dashboard/brand/${id}${path}`)} aria-current={active === k ? "page" : undefined}
           className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${active === k ? "bg-ink text-white" : "text-ink hover:bg-paper"}`}>{label}</Link>

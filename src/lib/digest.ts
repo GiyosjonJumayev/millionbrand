@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "./db";
+import { siteDay } from "./day";
+import { CONTACT_TYPES } from "./reports";
 import { couponTotals, currencyOf } from "./coupons";
 import { followerCount, newFollowers } from "./followers";
 import { formatPrice } from "./price";
@@ -17,8 +19,6 @@ import { fill, isLocale, num, type Locale } from "@/i18n/config";
  * at the bottom of every summary.
  */
 
-const CONTACTS = ["website_click", "contact_click", "whatsapp_click", "call_click", "map_click", "telegram_click", "link_click"];
-
 export type BrandWeek = {
   id: number; name: string; slug: string;
   views: [number, number]; clicks: [number, number]; visits: [number, number]; contacts: [number, number];
@@ -27,9 +27,8 @@ export type BrandWeek = {
 };
 
 const sum = (brandId: number, types: string[], from: number, to: number) => {
-  const day = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const r = db().prepare(`SELECT COALESCE(SUM(count), 0) n FROM analytics_events WHERE brand_id = ? AND day > ? AND day <= ? AND type IN (${types.map(() => "?").join(",")})`)
-    .get(brandId, day(from), day(to), ...types) as { n: number };
+    .get(brandId, siteDay(from), siteDay(to), ...types) as { n: number };
   return r.n;
 };
 const count = (sql: string, ...args: unknown[]) => (db().prepare(sql).get(...args) as { n: number }).n;
@@ -48,7 +47,7 @@ export function weekFor(userId: number): BrandWeek[] {
     const tip: BrandWeek["tip"] = !onWall && photos ? "spot" : !photos ? "photos" : (b.description ?? "").length < 80 ? "about" : !items ? "catalog" : !b.verified ? "verify" : !featured ? "featured" : null;
     return {
       id: b.id, name: b.name, slug: b.slug,
-      views: pair(["impression"]), clicks: pair(["wall_click"]), visits: pair(["profile_view"]), contacts: pair(CONTACTS),
+      views: pair(["impression"]), clicks: pair(["wall_click"]), visits: pair(["profile_view"]), contacts: pair(CONTACT_TYPES),
       leads: count("SELECT COUNT(*) n FROM leads WHERE brand_id = ? AND created_at > datetime('now', '-7 days')", b.id),
       waiting: count("SELECT COUNT(*) n FROM leads WHERE brand_id = ? AND status = 'new'", b.id),
       reviews: count("SELECT COUNT(*) n FROM reviews WHERE brand_id = ? AND status = 'approved' AND created_at > datetime('now', '-7 days')", b.id),

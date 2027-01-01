@@ -1,13 +1,15 @@
 import type Database from "better-sqlite3";
 import crypto from "node:crypto";
 import { CATEGORIES, GRID } from "./config";
+import { siteDay } from "./day";
+import { building, demoMode, withSamples } from "./mode";
 import { sampleLogoSvg, saveSampleLogo } from "./logo";
 import en from "@/i18n/dict/en";
 
 /**
  * Sample data so the wall is not empty in development and demos.
  * Every sample brand is fictional, flagged is_sample = 1, and uses example.com links and 555 numbers.
- * `npm run db:reset -- --empty` starts a clean database for launch.
+ * Only a try-out copy gets them (lib/mode.ts); the real site starts empty.
  */
 
 type Hero = [name: string, cat: string, country: string, city: string, color: string, tagline: string, about: string, items: [string, string][], w: number, h: number];
@@ -137,6 +139,19 @@ function hash(pw: string) {
   return `scrypt$${salt.toString("hex")}$${crypto.scryptSync(pw, salt, 64).toString("hex")}`;
 }
 
+/**
+ * The first admin, made when there is none yet. ADMIN_EMAIL should be a real inbox: password resets and sign-in
+ * alerts go there. Without ADMIN_PASSWORD the real site makes one up and writes it to the server log once;
+ * only a try-out copy has the published password.
+ */
+export function ensureAdmin(db: Database.Database) {
+  if (building() || db.prepare("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1").get()) return;
+  const email = (process.env.ADMIN_EMAIL || "admin@millionbrands.test").trim().toLowerCase();
+  const made = process.env.ADMIN_PASSWORD || demoMode() ? "" : crypto.randomBytes(12).toString("base64url");
+  const added = db.prepare("INSERT OR IGNORE INTO users (email, name, password_hash, role) VALUES (?,?,?, 'admin')").run(email, "Platform admin", hash(process.env.ADMIN_PASSWORD || made || "admin1234"));
+  if (made && added.changes) console.log(`\nAdmin account created. Email: ${email}  Password: ${made}\nChange it after signing in (Security), and set ADMIN_EMAIL to a real inbox before the first start.\n`);
+}
+
 export function seedDatabase(db: Database.Database) {
   const r = rng(20261218);
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
@@ -145,12 +160,9 @@ export function seedDatabase(db: Database.Database) {
     const insCat = db.prepare("INSERT OR IGNORE INTO categories (slug, name) VALUES (?, ?)");
     for (const c of CATEGORIES) insCat.run(c.slug, en.categories[c.slug as keyof typeof en.categories]);
 
-    const adminPw = process.env.ADMIN_PASSWORD ?? "admin1234";
-    // ADMIN_EMAIL should be a real inbox at launch: password resets and sign-in alerts go there.
-    const adminEmail = (process.env.ADMIN_EMAIL || "admin@millionbrands.test").trim().toLowerCase();
-    db.prepare("INSERT INTO users (email, name, password_hash, role) VALUES (?,?,?, 'admin')").run(adminEmail, "Platform admin", hash(adminPw));
+    ensureAdmin(db);
     // A clean launch database has no demo account with a published password.
-    if (process.argv.includes("--empty") || process.env.SEED === "empty") return;
+    if (!withSamples()) return;
     const demoId = Number(
       db.prepare("INSERT INTO users (email, name, password_hash) VALUES (?,?,?)").run("demo@millionbrands.test", "Demo advertiser", hash("demo1234")).lastInsertRowid
     );
@@ -237,7 +249,7 @@ export function seedDatabase(db: Database.Database) {
       // Sample analytics for the last 30 days, scaled by size.
       const base = Math.sqrt(b.w * b.h);
       for (let d = 0; d < 30; d++) {
-        const day = new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+        const day = siteDay(d);
         const imp = Math.round(base * (40 + r() * 60) * (1 + (30 - d) / 60));
         insEv.run(id, day, "impression", imp);
         insEv.run(id, day, "wall_click", Math.round(imp * (0.01 + r() * 0.02)));

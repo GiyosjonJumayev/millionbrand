@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { ownAddress } from "./hosts";
 import { db } from "./db";
+import { demoMode } from "./mode";
 import { reportError } from "./problems";
 import { tError } from "@/i18n/dict";
 import { isLocale, LANG_COOKIE, DEFAULT_LOCALE } from "@/i18n/config";
@@ -120,10 +121,10 @@ export async function requireUser(): Promise<User> {
 
 /**
  * Admins must turn on two-step sign-in when ADMIN_2FA=required, which is the default
- * once DEMO_MODE=false (a real launch). ADMIN_2FA=optional turns the rule off.
+ * on the real site (lib/mode.ts). ADMIN_2FA=optional turns the rule off.
  */
 export const twoFactorRequired = () =>
-  process.env.ADMIN_2FA === "required" || (process.env.ADMIN_2FA !== "optional" && process.env.DEMO_MODE === "false");
+  process.env.ADMIN_2FA === "required" || (process.env.ADMIN_2FA !== "optional" && !demoMode());
 
 export const needsTwoFactorSetup = (u: User) => u.role === "admin" && !u.totp_enabled && twoFactorRequired();
 

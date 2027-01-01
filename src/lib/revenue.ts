@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { db, audit } from "./db";
+import { dayOf, siteDay } from "./day";
 import { isFree } from "./inventory";
 import { RECOVERY_PERCENT, money } from "./config";
 import { sendMail } from "./mail";
@@ -65,7 +66,7 @@ export function revenueStats(days = 30) {
   const sum = (where: string, ...args: unknown[]) =>
     d.prepare(`SELECT COALESCE(SUM(amount_cents),0) cents, COUNT(*) n FROM orders WHERE status = 'paid' ${where}`).get(...args) as { cents: number; n: number };
   const totals = {
-    today: sum("AND paid_at >= date('now')"),
+    today: sum(`AND ${dayOf("paid_at")} = ?`, siteDay()),
     week: sum("AND paid_at >= datetime('now', '-7 days')"),
     period: sum("AND paid_at >= datetime('now', ?)", since),
     all: sum(""),
@@ -81,9 +82,9 @@ export function revenueStats(days = 30) {
      WHERE p.status = 'succeeded' AND o.paid_at >= datetime('now', ?) GROUP BY 1 ORDER BY cents DESC`
   ).all(since) as { provider: string; n: number; cents: number }[];
   const daily = d.prepare(
-    `SELECT date(paid_at) day, COALESCE(SUM(amount_cents),0) cents, COUNT(*) n FROM orders
-     WHERE status = 'paid' AND paid_at >= date('now', ?) GROUP BY 1 ORDER BY 1`
-  ).all(`-${days - 1} days`) as { day: string; cents: number; n: number }[];
+    `SELECT ${dayOf("paid_at")} day, COALESCE(SUM(amount_cents),0) cents, COUNT(*) n FROM orders
+     WHERE status = 'paid' AND ${dayOf("paid_at")} >= ? GROUP BY 1 ORDER BY 1`
+  ).all(siteDay(days - 1)) as { day: string; cents: number; n: number }[];
   const funnel = d.prepare(
     `SELECT COUNT(*) started, SUM(status = 'paid' OR status = 'refunded') paid FROM orders WHERE kind = 'placement' AND created_at >= datetime('now', ?)`
   ).get(since) as { started: number; paid: number | null };
@@ -104,7 +105,7 @@ export function revenueStats(days = 30) {
   // Fill missing days with zero so the chart has one bar per day.
   const map = new Map(daily.map((r) => [r.day, r]));
   const series = Array.from({ length: days }, (_, i) => {
-    const day = new Date(Date.now() - (days - 1 - i) * 864e5).toISOString().slice(0, 10);
+    const day = siteDay(days - 1 - i);
     return map.get(day) ?? { day, cents: 0, n: 0 };
   });
   return {

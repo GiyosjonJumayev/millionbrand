@@ -5,6 +5,11 @@ import { couponTotals, currencyOf } from "@/lib/coupons";
 import { FollowerNumbers } from "@/components/FollowerNumbers";
 import { followerCount, newFollowers } from "@/lib/followers";
 import { BrandTabs } from "@/components/BrandTabs";
+import { BarChart } from "@/components/BarChart";
+import { PeriodTiles, ViewTabs } from "@/components/Visits";
+import { siteDay } from "@/lib/day";
+import { buckets, eventDays, fillBuckets, totals as periodTotals, viewOf } from "@/lib/reports";
+import { getConsole } from "@/i18n/console";
 import { langOf } from "@/i18n/server";
 import { fill, href, num } from "@/i18n/config";
 import { brandPage } from "../guard";
@@ -16,7 +21,7 @@ export async function generateMetadata(props: PageProps<"/[lang]/dashboard/brand
 }
 
 const TYPES = ["impression", "wall_click", "profile_view", "website_click", "contact_click"] as const;
-const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString().slice(0, 10);
+const iso = (msAgo: number) => siteDay(Math.round(msAgo / 864e5));
 
 function totals(brandId: number, from: string, to: string) {
   const rows = db().prepare("SELECT type, SUM(count) n FROM analytics_events WHERE brand_id = ? AND day >= ? AND day <= ? GROUP BY type").all(brandId, from, to) as { type: string; n: number }[];
@@ -28,6 +33,8 @@ export default async function Stats(props: PageProps<"/[lang]/dashboard/brand/[i
   const o = t.owner;
   const sp = await props.searchParams;
   const days = [7, 30, 90].includes(Number(sp.days)) ? Number(sp.days) : 30;
+  const c = getConsole(lang), view = viewOf(sp.view);
+  const visits = eventDays(brand.id, ["profile_view"]), list = buckets(view, lang), bars = fillBuckets(visits, list);
   const now = totals(brand.id, iso((days - 1) * 864e5), iso(0));
   const prev = totals(brand.id, iso((2 * days - 1) * 864e5), iso(days * 864e5));
   const daily = db().prepare("SELECT day, type, count FROM analytics_events WHERE brand_id = ? AND day >= ? AND type = 'impression'").all(brand.id, iso((days - 1) * 864e5)) as { day: string; type: string; count: number }[];
@@ -46,18 +53,31 @@ export default async function Stats(props: PageProps<"/[lang]/dashboard/brand/[i
     <>
       <BrandTabs lang={lang} t={t} id={brand.id} active="stats" />
       <div className="mx-auto max-w-5xl px-4 py-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="font-display text-4xl font-extrabold leading-[1.05]">{fill(o.statsTitle, { name: brand.name })}</h1>
-          <div className="flex items-center gap-2" role="group" aria-label={o.range}>
+        <h1 className="font-display text-4xl font-extrabold leading-[1.05]">{fill(o.statsTitle, { name: brand.name })}</h1>
+        <section className="mt-6" aria-labelledby="visits-title">
+          <h2 id="visits-title" className="font-display text-2xl font-bold">{c.visitsTitle}</h2>
+          <p className="mt-1 max-w-3xl text-[15px] text-muted">{c.visitsLead}</p>
+          <div className="mt-4"><PeriodTiles lang={lang} n={periodTotals(visits)} testid="visits" /></div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-semibold">{c.chart[view]}</h3>
+            <ViewTabs lang={lang} view={view} to={(v) => href(lang, `/dashboard/brand/${brand.id}/stats?view=${v}&days=${days}`)} />
+          </div>
+          <div className="mt-4">{bars.some(Boolean) ? <BarChart title={c.chart[view]} bars={list.map((b, i) => ({ ...b, n: bars[i] }))} lang={lang} table={{ show: c.table, period: c.period, amount: c.pageVisits }} /> : <p className="rounded-xl bg-paper p-5 text-muted">{c.noVisits}</p>}</div>
+          {view !== "day" && <p className="mt-2 text-sm text-muted">{c.running}</p>}
+        </section>
+
+        <div id="funnel" className="mt-12 flex flex-wrap items-end justify-between gap-4">
+          <h2 className="font-display text-2xl font-bold">{o.funnel}</h2>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={o.range}>
             {[7, 30, 90].map((d) => (
-              <Link key={d} href={href(lang, `/dashboard/brand/${brand.id}/stats?days=${d}`)} aria-current={d === days ? "true" : undefined}
-                className={`rounded-full border px-3 py-1.5 text-sm font-medium ${d === days ? "border-brand-600 bg-brand-600 text-white" : "border-line hover:bg-paper"}`}>{fill(o.days, { n: d })}</Link>
+              <Link key={d} href={href(lang, `/dashboard/brand/${brand.id}/stats?days=${d}&view=${view}#funnel`)} aria-current={d === days ? "true" : undefined}
+                className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium ${d === days ? "border-brand-600 bg-brand-600 text-white" : "border-line hover:bg-paper"}`}>{fill(o.days, { n: d })}</Link>
             ))}
             <a href={`/api/brands/${brand.id}/stats?days=${days}`} className="btn btn-ghost !min-h-9 text-sm">{o.download}</a>
           </div>
         </div>
 
-        <dl className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-5">
+        <dl className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-5">
           {steps.map((s) => {
             const c = change(s.k);
             return (
@@ -87,8 +107,7 @@ export default async function Stats(props: PageProps<"/[lang]/dashboard/brand/[i
         )}
 
         <section className="card mt-6 p-5">
-          <h2 className="font-display text-xl font-bold">{o.funnel}</h2>
-          <ol className="mt-4 space-y-2">
+          <ol className="space-y-2" aria-label={o.funnel}>
             {steps.map((s, i) => {
               // Against the largest step, not the first: a page opened from a QR code has more views than its logo has on the wall.
               const pct = (s.n / Math.max(1, ...steps.map((x) => x.n))) * 100;

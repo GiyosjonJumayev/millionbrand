@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -23,8 +22,7 @@ export default async function Inbox(props: PageProps<"/[lang]/dashboard/inbox">)
   const brands = db().prepare("SELECT id, name FROM brands WHERE user_id = ? OR id IN (SELECT brand_id FROM brand_members WHERE user_id = ?) ORDER BY name").all(user.id, user.id) as { id: number; name: string }[];
   return (
     <div className="wrap py-10">
-      <Link href={href(lang, "/dashboard")} className="text-sm font-medium text-muted hover:underline">← {t.dashboard.title}</Link>
-      <h1 className="mt-2 font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{t.leads.title}</h1>
+      <h1 className="font-display text-[clamp(32px,4vw,44px)] font-extrabold leading-[1.05]">{t.leads.title}</h1>
       <p className="mt-2 max-w-2xl text-muted">{t.leads.lead}</p>
       <LeadInbox initial={leadsFor(user.id)} summary={leadSummary(user.id)} brands={brands}
         alerts={me.telegram_chat_id ? (me.lead_alerts as "all" | "messages" | "off") : null} />
